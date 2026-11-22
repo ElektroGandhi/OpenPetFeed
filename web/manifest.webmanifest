@@ -1,0 +1,12 @@
+{
+  "name": "OpenCatFeed",
+  "short_name": "CatFeed",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fbf5ec",
+  "theme_color": "#fbf5ec",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

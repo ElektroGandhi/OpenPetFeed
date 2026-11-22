@@ -1,0 +1,23 @@
+menu "OpenCatFeed"
+
+    choice APP_MODE
+        prompt "Firmware mode"
+        default APP_MODE_HUB
+        config APP_MODE_HUB
+            bool "Hub (pairs with and controls the feeder)"
+        config APP_MODE_SNIFFER
+            bool "Passive sniffer (never transmits)"
+    endchoice
+
+    config APP_CHANNEL
+        int "IEEE 802.15.4 channel"
+        range 11 26
+        default 15
+
+    config APP_USE_CATFEEDER_ADDR
+        bool "Use the hub address from mretallack/catfeeder (proven to pair)"
+        default y
+        help
+            If disabled, the C6's own IEEE 802.15.4 EUI-64 is used.
+
+endmenu

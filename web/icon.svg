@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0b0f14"/>
+  <!-- cat ears -->
+  <path d="M150 210 L188 110 L238 186 Z" fill="#2ed3b7"/>
+  <path d="M362 210 L324 110 L274 186 Z" fill="#2ed3b7"/>
+  <!-- head / bowl rim -->
+  <ellipse cx="256" cy="236" rx="150" ry="58" fill="#2ed3b7"/>
+  <!-- bowl -->
+  <path d="M106 246 Q118 392 256 400 Q394 392 406 246 Z" fill="#ffa94d"/>
+  <ellipse cx="256" cy="244" rx="134" ry="40" fill="#0b0f14"/>
+  <!-- food -->
+  <ellipse cx="256" cy="252" rx="104" ry="24" fill="#c97a2c"/>
+  <circle cx="226" cy="246" r="10" fill="#e8a25a"/>
+  <circle cx="262" cy="240" r="9" fill="#e8a25a"/>
+  <circle cx="292" cy="250" r="10" fill="#e8a25a"/>
+</svg>

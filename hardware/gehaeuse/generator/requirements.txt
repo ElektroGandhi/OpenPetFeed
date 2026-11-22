@@ -1,0 +1,6 @@
+# Mindestversionen; getestet mit numpy 2.5, scikit-image 0.26, manifold3d 3.5, matplotlib 3.11 (Python 3.13)
+numpy>=2.0
+scikit-image>=0.24      # Marching Cubes
+manifold3d>=3.0         # Boolesche Operationen, Schnitte
+matplotlib>=3.8         # Vorschauen, Schnitte, Prüfbilder
+# optional: lib3mf>=2.3 zum Prüfen der Standard-3MF

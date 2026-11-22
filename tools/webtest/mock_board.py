@@ -1,0 +1,54 @@
+# Mock of the board API for web/index.html tests: python mock_board.py <web-dir> <port>
+import http.server, json, sys, time, os
+WEB, PORT = sys.argv[1], int(sys.argv[2])
+board = {'name': '', 'jpg': b'', 'thumb': b'', 'v': 0, 'log': [], 'down': False}
+now = int(time.time())
+STATE = {'paired': True, 'online': True, 'decoded': True, 'battery_v': 5.6, 'fw': 406, 'bowls': 2,
+         'left_g': 32.0, 'right_g': 18.5, 'target_l': 40, 'target_r': 40, 'lid_open': False,
+         'close_delay': 'normal', 'tare_acks': 0, 'now': now, 'version': '1.0.0'}
+EVENTS = [{'t': now - 3600 * h, 'action': 1, 'secs': 40 + h, 'l_from': 40, 'l_to': 36, 'r_from': 30, 'r_to': 29} for h in range(1, 6)]
+SETTINGS = {'brightness': 80, 'night_on': False, 'night_from': '22:00', 'night_to': '06:30', 'wet_l': False, 'wet_r': False}
+def cat(): return {'name': board['name'], 'photo': bool(board['jpg']), 'thumb': bool(board['thumb']), 'v': board['v']}
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, code, body, ctype='application/json'):
+        if isinstance(body, (dict, list)): body = json.dumps(body).encode()
+        self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+    def do_GET(self):
+        p = self.path.split('?')[0]
+        if p == '/__down': board['down'] = True; return self.send(200, {'down': True})
+        if p == '/__up': board['down'] = False; return self.send(200, {'down': False})
+        if board['down'] and p.startswith('/api/'): return self.send(503, b'', 'text/plain')   # board switched off
+        if p in ('/', '/index.html'): return self.send(200, open(os.path.join(WEB, 'index.html'), 'rb').read(), 'text/html; charset=utf-8')
+        if p == '/api/state': return self.send(200, STATE)
+        if p == '/api/events': return self.send(200, EVENTS)
+        if p == '/api/settings': return self.send(200, SETTINGS)
+        if p == '/api/cat': return self.send(200, cat())
+        if p == '/api/photo': return self.send(200, board['jpg'], 'image/jpeg') if board['jpg'] else self.send(404, b'kein Foto', 'text/plain')
+        if p == '/__board': return self.send(200, {**cat(), 'jpg_len': len(board['jpg']), 'thumb_len': len(board['thumb']), 'log': board['log']})
+        fp = os.path.join(WEB, p.lstrip('/'))
+        if os.path.isfile(fp): return self.send(200, open(fp, 'rb').read(), 'application/octet-stream')
+        self.send(404, b'', 'text/plain')
+    def do_POST(self):
+        p, q = (self.path.split('?') + [''])[:2]
+        body = self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        if p == '/api/cat':
+            n = json.loads(body or b'{}').get('name', '')
+            if not n or len(n.encode()) >= 49: return self.send(400, b'Name ungueltig', 'text/plain')
+            board['name'] = n; board['v'] += 1; board['log'].append('name'); return self.send(200, cat())
+        if p == '/api/photo':
+            kind = 'thumb' if 'kind=thumb' in q else 'jpg'
+            if kind == 'thumb' and len(body) != 96 * 96 * 2: return self.send(400, b'thumb size', 'text/plain')
+            if kind == 'jpg' and (len(body) > 104 * 1024 or body[:2] != b'\xff\xd8'): return self.send(400, b'jpg', 'text/plain')
+            board[kind] = body; board['v'] += 1; board['log'].append(kind); return self.send(200, cat())
+        if p == '/api/settings': SETTINGS.update(json.loads(body or b'{}')); return self.send(200, SETTINGS)
+        if p == '/api/target':
+            j = json.loads(body or b'{}')
+            if not (0 <= j.get('grams', -1) <= 500): return self.send(200, {'ok': False})
+            STATE['target_r' if j.get('bowl') else 'target_l'] = j['grams']; return self.send(200, {'ok': True})
+        self.send(404, b'', 'text/plain')
+    def do_DELETE(self):
+        if self.path.split('?')[0] == '/api/photo':
+            board['jpg'] = board['thumb'] = b''; board['v'] += 1; board['log'].append('delete'); return self.send(200, cat())
+        self.send(404, b'', 'text/plain')
+http.server.ThreadingHTTPServer(('127.0.0.1', PORT), H).serve_forever()

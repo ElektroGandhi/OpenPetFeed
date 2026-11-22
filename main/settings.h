@@ -1,0 +1,18 @@
+// User settings for the display (set from the web app, stored in NVS "ui"/"set")
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef struct {
+    uint8_t brightness;              // backlight 5..100 %
+    bool night_on;                   // backlight off during the night window
+    uint16_t night_from, night_to;   // minutes of the day (window may wrap midnight)
+    bool wet[2];                     // wet-food bowl: once empty, its eye copies the other eye
+} settings_t;
+
+void settings_init(void);
+void settings_get(settings_t *out);
+void settings_set(const settings_t *in);   // validates, stores, applies at the next UI refresh
+
+bool settings_night_now(void);             // inside the night window right now

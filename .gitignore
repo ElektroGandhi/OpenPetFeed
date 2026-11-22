@@ -1,0 +1,14 @@
+build/
+managed_components/
+sdkconfig
+sdkconfig.old
+captures/
+backup/
+.venv/
+__pycache__/
+*.pyc
+*.pkl
+hardware/gehaeuse/generator/out/
+hardware/gehaeuse/out/
+hardware/gehaeuse/.venv/
+node_modules/

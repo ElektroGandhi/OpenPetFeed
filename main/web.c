@@ -1,0 +1,604 @@
+// API (used by web/index.html):
+//   GET  /api/state         current feeder state
+//   GET  /api/events        lid cycles / meals from the persistent log, newest first (?limit=N)
+//   POST /api/tare          {}                     -> {ok, tare_acks}; confirmation shows as tare_acks+1 in /api/state
+//   POST /api/target        {bowl:0|1, grams}      -> {ok}
+//   POST /api/close_delay   {mode:fast|normal|slow}-> {ok}
+//   GET  /api/settings      display settings (times as "HH:MM")
+//   POST /api/settings      any subset of those fields -> the full settings
+//   GET  /api/cat           {name, photo, thumb, v}  name/photo of the cat stored on the board
+//   POST /api/cat           {name}                   -> same as GET
+//   GET  /api/photo         JPEG (404 if none)
+//   POST /api/photo?kind=jpg|thumb   raw body: JPEG (<= 104 KB) or 96x96 RGB565 big-endian (18432 B)
+//   DELETE /api/photo       removes the photo (JPEG and thumbnail)
+//   GET  /wifi, POST /wifi  Wi-Fi setup page (also served at / to everyone who comes in over the setup network)
+//   GET  /mqtt, POST /mqtt  Home Assistant / MQTT broker (password never shown again)
+// Full description: docs/API.md. There is no login: OpenCatFeed belongs into the own (home) Wi-Fi only.
+#include "web.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include "cJSON.h"
+#include "esp_app_desc.h"
+#include "esp_http_server.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "hub.h"
+#include "catlog.h"
+#include "settings.h"
+#include "net.h"
+#include "catinfo.h"
+#include "mqtt_ha.h"
+#include "lwip/sockets.h"
+
+static const char *TAG = "web";
+
+#define EMBED(name) \
+    extern const uint8_t name##_start[] asm("_binary_" #name "_start"); \
+    extern const uint8_t name##_end[] asm("_binary_" #name "_end");
+EMBED(index_html)
+EMBED(manifest_webmanifest)
+EMBED(icon_180_png)
+EMBED(icon_512_png)
+
+// ---------------------------------------------------------------- helpers
+static esp_err_t send_json(httpd_req_t *req, cJSON *j)
+{
+    char *s = cJSON_PrintUnformatted(j);
+    cJSON_Delete(j);
+    if (!s) return httpd_resp_send_500(req);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    esp_err_t r = httpd_resp_sendstr(req, s);
+    free(s);
+    return r;
+}
+
+// Reads the whole request body into buf (NUL-terminated). false when it is longer than n-1 bytes
+// or the connection breaks - never silently cut.
+static bool read_body(httpd_req_t *req, char *buf, size_t n)
+{
+    if (req->content_len >= n) return false;
+    size_t got = 0;
+    int timeouts = 0;
+    while (got < req->content_len) {
+        int r = httpd_req_recv(req, buf + got, req->content_len - got);
+        if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;
+        if (r <= 0) return false;
+        got += (size_t)r;
+    }
+    buf[got] = 0;
+    return true;
+}
+
+static cJSON *read_json(httpd_req_t *req)
+{
+    char buf[256];
+    return read_body(req, buf, sizeof buf) ? cJSON_Parse(buf) : NULL;
+}
+
+static double round1(float v) { return ((int)(v * 10.0f + (v < 0 ? -0.5f : 0.5f))) / 10.0; }
+
+static const char *delay_name(uint16_t ms)
+{
+    switch (ms) {
+    case 0: return "fast";
+    case 4000: return "normal";
+    case 20000: return "slow";
+    default: return "unknown";
+    }
+}
+
+// ---------------------------------------------------------------- static files
+static esp_err_t send_blob(httpd_req_t *req, const char *type, const uint8_t *start, const uint8_t *end, bool cache)
+{
+    httpd_resp_set_type(req, type);
+    httpd_resp_set_hdr(req, "Cache-Control", cache ? "max-age=86400" : "no-cache");
+    // EMBED_TXTFILES appends a NUL byte; binary files do not
+    size_t len = end - start;
+    if (strcmp(type, "image/png") != 0 && len && start[len - 1] == 0) len--;
+    return httpd_resp_send(req, (const char *)start, len);
+}
+
+static esp_err_t h_setup_page(httpd_req_t *req);
+
+// Did this request come in over the setup network (access point)? Then "/" is the Wi-Fi page.
+static bool via_setup_net(httpd_req_t *req)
+{
+    if (net_state() == NET_SETUP) return true;
+    uint32_t ap = net_setup_ip();
+    if (!ap) return false;
+    struct sockaddr_storage a;
+    socklen_t n = sizeof a;
+    if (getsockname(httpd_req_to_sockfd(req), (struct sockaddr *)&a, &n) != 0) return false;
+    if (a.ss_family == AF_INET) return ((struct sockaddr_in *)&a)->sin_addr.s_addr == ap;
+#if LWIP_IPV6
+    if (a.ss_family == AF_INET6) {   // the server listens on IPv6, IPv4 clients appear as ::ffff:a.b.c.d
+        const struct sockaddr_in6 *s6 = (const struct sockaddr_in6 *)&a;
+        uint32_t v4;
+        memcpy(&v4, &s6->sin6_addr.s6_addr[12], 4);
+        return s6->sin6_addr.s6_addr[10] == 0xff && s6->sin6_addr.s6_addr[11] == 0xff && v4 == ap;
+    }
+#endif
+    return false;
+}
+
+static esp_err_t h_index(httpd_req_t *req)
+{
+    if (via_setup_net(req)) return h_setup_page(req);
+    return send_blob(req, "text/html; charset=utf-8", index_html_start, index_html_end, false);
+}
+static esp_err_t h_manifest(httpd_req_t *req)
+{
+    return send_blob(req, "application/manifest+json", manifest_webmanifest_start, manifest_webmanifest_end, true);
+}
+static esp_err_t h_icon180(httpd_req_t *req) { return send_blob(req, "image/png", icon_180_png_start, icon_180_png_end, true); }
+static esp_err_t h_icon512(httpd_req_t *req) { return send_blob(req, "image/png", icon_512_png_start, icon_512_png_end, true); }
+
+// ---------------------------------------------------------------- API
+static esp_err_t h_state(httpd_req_t *req)
+{
+    hub_dev_info_t d;
+    bool have = hub_get_dev(0, &d);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "paired", have);
+    cJSON_AddBoolToObject(j, "online", have && d.online);
+    cJSON_AddBoolToObject(j, "decoded", have && d.decoded);
+    cJSON_AddBoolToObject(j, "need_restart", have && d.need_restart);
+    cJSON_AddNumberToObject(j, "battery_v", have ? round1(d.battery_v) : 0);
+    cJSON_AddNumberToObject(j, "fw", have ? d.fw : 0);
+    cJSON_AddNumberToObject(j, "bowls", have && d.bowls ? d.bowls : 2);
+    cJSON_AddNumberToObject(j, "left_g", have ? round1(fmaxf(0, d.left_g - d.zero_l)) : 0);
+    cJSON_AddNumberToObject(j, "right_g", have ? round1(fmaxf(0, d.right_g - d.zero_r)) : 0);
+    cJSON_AddNumberToObject(j, "target_l", have ? d.target_l : 0);
+    cJSON_AddNumberToObject(j, "target_r", have ? d.target_r : 0);
+    cJSON_AddBoolToObject(j, "lid_open", have && d.lid_open);
+    cJSON_AddStringToObject(j, "close_delay", have ? delay_name(d.close_delay_ms) : "unknown");
+    cJSON_AddNumberToObject(j, "tare_acks", hub_tare_acks());
+    cJSON_AddNumberToObject(j, "now", (double)time(NULL));
+    cJSON_AddStringToObject(j, "version", esp_app_get_description()->version);   // firmware of the hub
+    return send_json(req, j);
+}
+
+// Streams the persistent history (newest first) as a JSON array, in chunks.
+// Optional ?limit=N (default 3000, about a year of normal use).
+static esp_err_t h_events(httpd_req_t *req)
+{
+    hub_dev_info_t d;
+    float zl = 0, zr = 0;
+    if (hub_get_dev(0, &d)) { zl = d.zero_l; zr = d.zero_r; }
+    int limit = 3000;
+    char q[32], v[12];
+    if (httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK && httpd_query_key_value(q, "limit", v, sizeof v) == ESP_OK)
+        limit = atoi(v) > 0 ? atoi(v) : limit;
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    static catlog_entry_t batch[64];          // static: keep the httpd task stack small
+    static char out[64 * 140 + 8];
+    uint32_t skip = 0;
+    bool first = true;
+    httpd_resp_send_chunk(req, "[", 1);
+    while (skip < (uint32_t)limit) {
+        int want = limit - skip < 64 ? limit - skip : 64;
+        int n = catlog_read(batch, want, skip);
+        if (n <= 0) break;
+        size_t pos = 0;
+        for (int i = 0; i < n; i++) {
+            pos += snprintf(out + pos, sizeof out - pos,
+                            "%s{\"t\":%lld,\"action\":%u,\"secs\":%u,\"l_from\":%.1f,\"l_to\":%.1f,\"r_from\":%.1f,\"r_to\":%.1f}",
+                            first ? "" : ",", (long long)batch[i].unix_t, batch[i].action, batch[i].secs,
+                            fmaxf(0, batch[i].l_from - zl), fmaxf(0, batch[i].l_to - zl),
+                            fmaxf(0, batch[i].r_from - zr), fmaxf(0, batch[i].r_to - zr));
+            first = false;
+        }
+        if (httpd_resp_send_chunk(req, out, pos) != ESP_OK) return ESP_FAIL;
+        skip += n;
+        if (n < want) break;
+    }
+    httpd_resp_send_chunk(req, "]", 1);
+    return httpd_resp_send_chunk(req, NULL, 0);
+}
+
+static esp_err_t h_tare(httpd_req_t *req)
+{
+    uint32_t before = hub_tare_acks();
+    bool ok = hub_cmd_zero(-1, 3);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "ok", ok);
+    cJSON_AddNumberToObject(j, "tare_acks", before);
+    return send_json(req, j);
+}
+
+static esp_err_t h_target(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *bowl = in ? cJSON_GetObjectItem(in, "bowl") : NULL;
+    cJSON *grams = in ? cJSON_GetObjectItem(in, "grams") : NULL;
+    bool ok = false;
+    if (cJSON_IsNumber(bowl) && cJSON_IsNumber(grams) && grams->valuedouble >= 0 && grams->valuedouble <= 500)
+        ok = hub_cmd_target(-1, bowl->valueint ? 1 : 0, (float)grams->valuedouble);
+    cJSON_Delete(in);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "ok", ok);
+    return send_json(req, j);
+}
+
+static esp_err_t h_close_delay(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *mode = in ? cJSON_GetObjectItem(in, "mode") : NULL;
+    int ms = -1;
+    if (cJSON_IsString(mode)) {
+        if (!strcmp(mode->valuestring, "fast")) ms = 0;
+        else if (!strcmp(mode->valuestring, "normal")) ms = 4000;
+        else if (!strcmp(mode->valuestring, "slow")) ms = 20000;
+    }
+    cJSON_Delete(in);
+    bool ok = ms >= 0 && hub_cmd_close_delay(-1, (uint16_t)ms);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "ok", ok);
+    return send_json(req, j);
+}
+
+// ---------------------------------------------------------------- display settings
+static void add_hhmm(cJSON *j, const char *k, uint16_t m)
+{
+    char b[12];
+    snprintf(b, sizeof b, "%02u:%02u", (m / 60) % 24, m % 60);
+    cJSON_AddStringToObject(j, k, b);
+}
+
+static void get_hhmm(cJSON *in, const char *k, uint16_t *m)
+{
+    cJSON *v = cJSON_GetObjectItem(in, k);
+    unsigned h, mi;
+    if (cJSON_IsString(v) && sscanf(v->valuestring, "%u:%u", &h, &mi) == 2 && h < 24 && mi < 60) *m = h * 60 + mi;
+}
+
+static void get_bool(cJSON *in, const char *k, bool *b)
+{
+    cJSON *v = cJSON_GetObjectItem(in, k);
+    if (cJSON_IsBool(v)) *b = cJSON_IsTrue(v);
+}
+
+static esp_err_t send_settings(httpd_req_t *req)
+{
+    settings_t s;
+    settings_get(&s);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "brightness", s.brightness);
+    cJSON_AddBoolToObject(j, "night_on", s.night_on);
+    add_hhmm(j, "night_from", s.night_from);
+    add_hhmm(j, "night_to", s.night_to);
+    cJSON_AddBoolToObject(j, "wet_l", s.wet[0]);
+    cJSON_AddBoolToObject(j, "wet_r", s.wet[1]);
+    return send_json(req, j);
+}
+
+static esp_err_t h_settings_get(httpd_req_t *req) { return send_settings(req); }
+
+static esp_err_t h_settings_set(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    if (in) {
+        settings_t s;
+        settings_get(&s);
+        cJSON *b = cJSON_GetObjectItem(in, "brightness");
+        if (cJSON_IsNumber(b)) s.brightness = b->valueint < 5 ? 5 : b->valueint > 100 ? 100 : b->valueint;
+        get_bool(in, "night_on", &s.night_on);
+        get_hhmm(in, "night_from", &s.night_from);
+        get_hhmm(in, "night_to", &s.night_to);
+        get_bool(in, "wet_l", &s.wet[0]);
+        get_bool(in, "wet_r", &s.wet[1]);
+        settings_set(&s);
+        cJSON_Delete(in);
+    }
+    return send_settings(req);
+}
+
+// ---------------------------------------------------------------- cat name / photo
+static esp_err_t send_cat(httpd_req_t *req)
+{
+    char name[CATINFO_NAME_MAX];
+    catinfo_get_name(name, sizeof name);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddStringToObject(j, "name", name);
+    cJSON_AddBoolToObject(j, "photo", catinfo_photo_len(CATINFO_JPG) > 0);
+    cJSON_AddBoolToObject(j, "thumb", catinfo_photo_len(CATINFO_THUMB) > 0);
+    cJSON_AddNumberToObject(j, "v", catinfo_version());
+    return send_json(req, j);
+}
+
+static esp_err_t h_cat_get(httpd_req_t *req) { return send_cat(req); }
+
+static esp_err_t h_cat_set(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *n = in ? cJSON_GetObjectItem(in, "name") : NULL;
+    bool ok = cJSON_IsString(n) && n->valuestring[0] && catinfo_set_name(n->valuestring);
+    cJSON_Delete(in);
+    if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Name ungueltig");
+    return send_cat(req);
+}
+
+static esp_err_t h_photo_get(httpd_req_t *req)
+{
+    size_t len = catinfo_photo_len(CATINFO_JPG);
+    if (!len) return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "kein Foto");
+    httpd_resp_set_type(req, "image/jpeg");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    static char buf[1024];   // httpd runs one request at a time
+    for (size_t off = 0; off < len;) {
+        size_t n = len - off < sizeof buf ? len - off : sizeof buf;
+        if (!catinfo_photo_read(CATINFO_JPG, off, buf, n)) return httpd_resp_send_chunk(req, NULL, 0);
+        if (httpd_resp_send_chunk(req, buf, n) != ESP_OK) return ESP_FAIL;
+        off += n;
+    }
+    return httpd_resp_send_chunk(req, NULL, 0);
+}
+
+static esp_err_t h_photo_set(httpd_req_t *req)
+{
+    char q[32], kind[8] = "jpg";
+    if (httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK) httpd_query_key_value(q, "kind", kind, sizeof kind);
+    catinfo_kind_t k = strcmp(kind, "thumb") == 0 ? CATINFO_THUMB : CATINFO_JPG;
+    if (!catinfo_photo_begin(k, req->content_len))
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Foto zu gross oder falsches Format");
+    static char buf[1024];
+    size_t left = req->content_len;
+    int timeouts = 0;
+    while (left > 0) {
+        int r = httpd_req_recv(req, buf, left < sizeof buf ? left : sizeof buf);
+        if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;   // the phone stalls: give up after ~15 s
+        if (r <= 0 || !catinfo_photo_write(buf, (size_t)r)) {
+            catinfo_photo_abort();   // the previous photo stays
+            return httpd_resp_send_500(req);
+        }
+        timeouts = 0;
+        left -= (size_t)r;
+    }
+    if (!catinfo_photo_end()) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Foto ungueltig");
+    return send_cat(req);
+}
+
+static esp_err_t h_photo_delete(httpd_req_t *req)
+{
+    if (!catinfo_photo_clear()) return httpd_resp_send_500(req);
+    return send_cat(req);
+}
+
+// ---------------------------------------------------------------- small pages (Wi-Fi, MQTT) in the app's look
+static const char PAGE_HEAD[] =
+    "<!doctype html><html lang=de><head><meta charset=utf-8>"
+    "<meta name=viewport content='width=device-width,initial-scale=1'>"
+    "<meta name=theme-color content='#fbf5ec' media='(prefers-color-scheme: light)'>"
+    "<meta name=theme-color content='#12131f' media='(prefers-color-scheme: dark)'>"
+    "<link rel=icon href=/icon-180.png><title>OpenCatFeed</title><style>"
+    ":root{color-scheme:light;--bg:#fbf5ec;--card:#fffdf9;--line:#e6d6c0;--text:#2b1d12;--muted:#6f5b49;"
+    "--accent:#a8550f;--on:#fff;--bad:#b3261e}"
+    "@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12131f;--card:#1c1e2e;--line:#363a55;"
+    "--text:#f3ecff;--muted:#b4aed0;--accent:#ffa255;--on:#21140a;--bad:#ff8a80}}"
+    "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);"
+    "font:18px/1.4 ui-rounded,'SF Pro Rounded',-apple-system,BlinkMacSystemFont,Nunito,'Segoe UI',Roboto,sans-serif}"
+    "main{max-width:520px;margin:0 auto;padding:12px 16px 32px}h1{font-size:1.8rem;margin:16px 4px 12px}"
+    ".card{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:18px;margin-bottom:14px}"
+    "label{display:block;margin:16px 0 6px;font-weight:650}"
+    "input{width:100%;font:inherit;font-size:1.1rem;padding:14px;border-radius:14px;border:1px solid var(--line);"
+    "background:var(--bg);color:var(--text);min-height:52px}"
+    "button{width:100%;margin-top:22px;padding:16px;font:inherit;font-size:1.1rem;font-weight:700;border:0;"
+    "border-radius:16px;background:var(--accent);color:var(--on);min-height:54px;cursor:pointer}"
+    "p{color:var(--muted);margin:8px 4px}.card p{margin:0 0 6px}a{color:var(--accent);font-weight:650}"
+    ".msg{padding:12px 14px;border-radius:14px;margin:0 0 12px;font-weight:650;border:2px solid var(--bad);color:var(--bad)}"
+    ".msg.ok{border-color:var(--line);color:var(--text)}.links a{display:inline-block;padding:12px 4px}"
+    "</style></head><body><main>";
+static const char PAGE_TAIL[] = "</main></body></html>";
+
+static void html_escape(const char *in, char *out, size_t n)
+{
+    size_t o = 0;
+    for (; *in && o + 7 < n; in++) {
+        const char *r = *in == '<' ? "&lt;" : *in == '>' ? "&gt;" : *in == '&' ? "&amp;" : *in == '\'' ? "&#39;" : *in == '"' ? "&quot;" : NULL;
+        if (r) { strcpy(out + o, r); o += strlen(r); }
+        else out[o++] = *in;
+    }
+    out[o] = 0;
+}
+
+static void url_decode(char *s)
+{
+    char *o = s;
+    for (; *s; s++, o++) {
+        if (*s == '+') *o = ' ';
+        else if (*s == '%' && s[1] && s[2]) {
+            char hex[3] = {s[1], s[2], 0};
+            *o = (char)strtol(hex, NULL, 16);
+            s += 2;
+        } else *o = *s;
+    }
+    *o = 0;
+}
+
+// One field of an application/x-www-form-urlencoded body, decoded. Missing field = "".
+// false when the value does not fit into out (n-1 bytes after decoding) - never cut silently.
+static bool form_field(const char *body, const char *key, char *out, size_t n)
+{
+    char enc[300];   // a field may come %-encoded: up to 3 bytes per character
+    esp_err_t e = httpd_query_key_value(body, key, enc, sizeof enc);
+    if (e == ESP_ERR_NOT_FOUND) { out[0] = 0; return true; }
+    if (e != ESP_OK) return false;
+    url_decode(enc);
+    if (strlen(enc) >= n) return false;
+    strcpy(out, enc);
+    return true;
+}
+
+static void page_msg(httpd_req_t *req, const char *msg, bool ok)
+{
+    if (!msg) return;
+    httpd_resp_sendstr_chunk(req, ok ? "<div class='msg ok'>" : "<div class=msg role=alert>");
+    httpd_resp_sendstr_chunk(req, msg);
+    httpd_resp_sendstr_chunk(req, "</div>");
+}
+
+// ---------------------------------------------------------------- Wi-Fi setup
+static esp_err_t send_wifi_page(httpd_req_t *req, const char *err, const char *ssid_value)
+{
+    bool setup = via_setup_net(req);
+    if (err) httpd_resp_set_status(req, "400 Bad Request");
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_sendstr_chunk(req, PAGE_HEAD);
+    httpd_resp_sendstr_chunk(req, "<h1>WLAN einrichten</h1><div class=card>"
+                                  "<p>Das Heim-WLAN, in dem OpenCatFeed erreichbar sein soll (2,4&nbsp;GHz).</p>");
+    page_msg(req, err, false);
+    char esc[200];
+    html_escape(ssid_value ? ssid_value : net_ssid(), esc, sizeof esc);
+    httpd_resp_sendstr_chunk(req, "<form method=post action=/wifi><label for=s>WLAN-Name</label>"
+                                  "<input id=s name=ssid required maxlength=32 autocapitalize=none autocorrect=off "
+                                  "autocomplete=off spellcheck=false list=nets value='");
+    httpd_resp_sendstr_chunk(req, esc);
+    httpd_resp_sendstr_chunk(req, "'><datalist id=nets>");
+    static char nets[16][33];   // httpd handles one request at a time
+    int n = net_scan_results(nets, 16);
+    for (int i = 0; i < n; i++) {
+        html_escape(nets[i], esc, sizeof esc);
+        httpd_resp_sendstr_chunk(req, "<option value='");
+        httpd_resp_sendstr_chunk(req, esc);
+        httpd_resp_sendstr_chunk(req, "'>");
+    }
+    httpd_resp_sendstr_chunk(req, "</datalist><label for=p>Passwort</label>"
+                                  "<input id=p name=pass type=password maxlength=64 autocomplete=off>"
+                                  "<button>Speichern und verbinden</button></form></div>"
+                                  "<p>Danach startet OpenCatFeed neu und ist im Heim-WLAN unter <b>http://opencatfeed.local</b> "
+                                  "erreichbar &ndash; oder unter der IP-Adresse, die das Display auf der Hub-Seite zeigt.</p>");
+    httpd_resp_sendstr_chunk(req, setup ? "<p class=links><a href=/mqtt>Home Assistant (MQTT)</a></p>"
+                                        : "<p class=links><a href=/>&larr; Zur App</a> &nbsp; <a href=/mqtt>Home Assistant (MQTT)</a></p>");
+    httpd_resp_sendstr_chunk(req, PAGE_TAIL);
+    return httpd_resp_sendstr_chunk(req, NULL);
+}
+
+static esp_err_t h_setup_page(httpd_req_t *req) { return send_wifi_page(req, NULL, NULL); }
+
+static esp_err_t h_setup_save(httpd_req_t *req)
+{
+    char body[700];   // ssid (32) and password (64), each up to 3x when %-encoded
+    char ssid[33], pass[65];
+    if (!read_body(req, body, sizeof body)) return send_wifi_page(req, "Eingabe zu lang oder unvollst&auml;ndig.", NULL);
+    if (!form_field(body, "ssid", ssid, sizeof ssid)) return send_wifi_page(req, "Der WLAN-Name ist zu lang (h&ouml;chstens 32 Zeichen).", NULL);
+    if (!form_field(body, "pass", pass, sizeof pass)) return send_wifi_page(req, "Das Passwort ist zu lang (h&ouml;chstens 63 Zeichen).", ssid);
+    if (!ssid[0]) return send_wifi_page(req, "Bitte den WLAN-Namen eintragen.", NULL);
+    size_t pl = strlen(pass);
+    if (pl && (pl < 8 || pl > 64)) return send_wifi_page(req, "WLAN-Passw&ouml;rter haben 8 bis 63 Zeichen.", ssid);
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_sendstr_chunk(req, PAGE_HEAD);
+    httpd_resp_sendstr_chunk(req, "<h1>Gespeichert</h1><div class=card><p>OpenCatFeed startet neu und verbindet sich mit "
+                                  "dem WLAN.</p><p>Wechsle zur&uuml;ck in dein Heim-WLAN und &ouml;ffne "
+                                  "<b>http://opencatfeed.local</b>.</p><p>Klappt es nicht, &ouml;ffnet sich nach etwa einer "
+                                  "halben Minute wieder das Einrichtungs-WLAN.</p></div>");
+    httpd_resp_sendstr_chunk(req, PAGE_TAIL);
+    httpd_resp_sendstr_chunk(req, NULL);
+    net_save_and_restart(ssid, pass);
+    return ESP_OK;
+}
+
+// ---------------------------------------------------------------- MQTT / Home Assistant
+static esp_err_t send_mqtt_page(httpd_req_t *req, const char *msg, bool ok, const mqtt_cfg_t *shown)
+{
+    mqtt_cfg_t c;
+    mqtt_ha_load(&c);
+    if (!shown) shown = &c;
+    char uri[300], user[200];
+    html_escape(shown->uri, uri, sizeof uri);
+    html_escape(shown->user, user, sizeof user);
+    if (msg && !ok) httpd_resp_set_status(req, "400 Bad Request");
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_sendstr_chunk(req, PAGE_HEAD);
+    httpd_resp_sendstr_chunk(req, "<h1>Home Assistant</h1><div class=card>");
+    page_msg(req, msg, ok);
+    char st[200];
+    snprintf(st, sizeof st, "<p>Status: <b>%s</b></p>",
+             !c.uri[0] ? "aus (kein Broker eingetragen)" : mqtt_ha_connected() ? "verbunden" : "nicht verbunden");
+    httpd_resp_sendstr_chunk(req, st);
+    httpd_resp_sendstr_chunk(req, "<form method=post action=/mqtt><label for=u>Broker</label>"
+                                  "<input id=u name=uri maxlength=95 autocapitalize=none autocorrect=off spellcheck=false "
+                                  "placeholder='mqtt://homeassistant.local:1883' value='");
+    httpd_resp_sendstr_chunk(req, uri);
+    httpd_resp_sendstr_chunk(req, "'><label for=n>Benutzer</label><input id=n name=user maxlength=47 autocapitalize=none "
+                                  "autocorrect=off autocomplete=off value='");
+    httpd_resp_sendstr_chunk(req, user);
+    httpd_resp_sendstr_chunk(req, "'><label for=w>Passwort</label><input id=w name=pass type=password maxlength=63 "
+                                  "autocomplete=new-password placeholder='");
+    httpd_resp_sendstr_chunk(req, c.pass[0] ? "gespeichert &ndash; leer lassen = unver&auml;ndert" : "");
+    httpd_resp_sendstr_chunk(req, "'><button>Speichern und verbinden</button></form></div>"
+                                  "<p>Broker leer lassen schaltet MQTT aus. Das Ger&auml;t &bdquo;OpenCatFeed&ldquo; erscheint in "
+                                  "Home Assistant von selbst (MQTT-Integration). Verschl&uuml;sselte Verbindungen (mqtts://) "
+                                  "werden nicht unterst&uuml;tzt.</p><p class=links><a href=/>&larr; Zur App</a></p>");
+    httpd_resp_sendstr_chunk(req, PAGE_TAIL);
+    return httpd_resp_sendstr_chunk(req, NULL);
+}
+
+static esp_err_t h_mqtt_page(httpd_req_t *req) { return send_mqtt_page(req, NULL, false, NULL); }
+
+static esp_err_t h_mqtt_save(httpd_req_t *req)
+{
+    char body[700];   // uri (95), user (47), password (63), each up to 3x when %-encoded
+    mqtt_cfg_t old, c;
+    mqtt_ha_load(&old);
+    memset(&c, 0, sizeof c);
+    if (!read_body(req, body, sizeof body)) return send_mqtt_page(req, "Eingabe zu lang oder unvollst&auml;ndig.", false, NULL);
+    if (!form_field(body, "uri", c.uri, sizeof c.uri)) return send_mqtt_page(req, "Broker-Adresse zu lang (h&ouml;chstens 95 Zeichen).", false, NULL);
+    if (!form_field(body, "user", c.user, sizeof c.user)) return send_mqtt_page(req, "Benutzername zu lang (h&ouml;chstens 47 Zeichen).", false, &c);
+    if (!form_field(body, "pass", c.pass, sizeof c.pass)) return send_mqtt_page(req, "Passwort zu lang (h&ouml;chstens 63 Zeichen).", false, &c);
+    if (!c.pass[0] && c.uri[0]) strcpy(c.pass, old.pass);   // empty field keeps the stored password
+    if (!strncmp(c.uri, "mqtts://", 8))
+        return send_mqtt_page(req, "mqtts:// (TLS) wird nicht unterst&uuml;tzt &ndash; bitte mqtt:// verwenden.", false, &c);
+    if (c.uri[0] && (strncmp(c.uri, "mqtt://", 7) || !c.uri[7]))
+        return send_mqtt_page(req, "Die Broker-Adresse beginnt mit mqtt://, z.&nbsp;B. mqtt://homeassistant.local:1883", false, &c);
+    if (!mqtt_ha_save(&c)) return send_mqtt_page(req, "Speichern fehlgeschlagen.", false, &c);
+    return send_mqtt_page(req, c.uri[0] ? "Gespeichert &ndash; verbindet sich." : "Gespeichert &ndash; MQTT ist aus.", true, NULL);
+}
+
+// ---------------------------------------------------------------- start
+void web_start(void)
+{
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.max_uri_handlers = 24;
+    cfg.stack_size = 6144;
+    cfg.lru_purge_enable = true;
+    httpd_handle_t srv;
+    if (httpd_start(&srv, &cfg) != ESP_OK) {
+        ESP_LOGE(TAG, "http server failed");
+        return;
+    }
+    const httpd_uri_t uris[] = {
+        {.uri = "/", .method = HTTP_GET, .handler = h_index},
+        {.uri = "/index.html", .method = HTTP_GET, .handler = h_index},
+        {.uri = "/manifest.webmanifest", .method = HTTP_GET, .handler = h_manifest},
+        {.uri = "/icon-180.png", .method = HTTP_GET, .handler = h_icon180},
+        {.uri = "/icon-512.png", .method = HTTP_GET, .handler = h_icon512},
+        {.uri = "/api/state", .method = HTTP_GET, .handler = h_state},
+        {.uri = "/api/events", .method = HTTP_GET, .handler = h_events},
+        {.uri = "/api/tare", .method = HTTP_POST, .handler = h_tare},
+        {.uri = "/api/target", .method = HTTP_POST, .handler = h_target},
+        {.uri = "/api/close_delay", .method = HTTP_POST, .handler = h_close_delay},
+        {.uri = "/api/settings", .method = HTTP_GET, .handler = h_settings_get},
+        {.uri = "/api/settings", .method = HTTP_POST, .handler = h_settings_set},
+        {.uri = "/api/cat", .method = HTTP_GET, .handler = h_cat_get},
+        {.uri = "/api/cat", .method = HTTP_POST, .handler = h_cat_set},
+        {.uri = "/api/photo", .method = HTTP_GET, .handler = h_photo_get},
+        {.uri = "/api/photo", .method = HTTP_POST, .handler = h_photo_set},
+        {.uri = "/api/photo", .method = HTTP_DELETE, .handler = h_photo_delete},
+        {.uri = "/mqtt", .method = HTTP_GET, .handler = h_mqtt_page},
+        {.uri = "/mqtt", .method = HTTP_POST, .handler = h_mqtt_save},
+        {.uri = "/wifi", .method = HTTP_GET, .handler = h_setup_page},
+        {.uri = "/wifi", .method = HTTP_POST, .handler = h_setup_save},
+    };
+    _Static_assert(sizeof uris / sizeof uris[0] <= 24, "raise max_uri_handlers");
+    for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) httpd_register_uri_handler(srv, &uris[i]);
+    ESP_LOGI(TAG, "http server running");
+}

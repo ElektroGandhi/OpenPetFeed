@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OpenCatFeed</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="CatFeed">
+<meta name="theme-color" content="#fbf5ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12131f" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* OpenCatFeed web app — structure follows the original feeder app (pet tile, timeline,
+   insights, product screen), own name, colours and icons. Large type on purpose. */
+/* Cat look: ginger + cream by day, night blue by night, rounded type, paw-print background */
+:root {
+  color-scheme: light;
+  --bg: #fbf5ec; --card: #fffdf9; --line: #efe2d0; --text: #2b1d12; --muted: #6f5b49;
+  --accent: #e8873a; --accent-soft: #fde6cf; --warm: #2fa592; --warm-soft: #d7f1eb;
+  /* text and buttons in the accent colours: contrast >= 4.5:1 (WCAG AA) */
+  --ink: #a24f0c; --warm-ink: #17695c; --btn: #b45a12; --on-btn: #fff; --btn-left: #1d7d6d;
+  --ok: #2f7d45; --bad: #c0392b; --shadow: 0 2px 4px rgba(120,70,20,.06), 0 8px 24px rgba(120,70,20,.07);
+  --paw: rgba(232,135,58,.07);
+  /* the two bowls, everywhere (display, eyes, app): left teal, right orange */
+  --left: var(--warm); --left-soft: var(--warm-soft); --left-ink: var(--warm-ink);
+  --right: var(--accent); --right-soft: var(--accent-soft); --right-ink: var(--ink);
+  --r: 26px;
+  font-size: 18px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #12131f; --card: #1c1e2e; --line: #2c2f45; --text: #f3ecff; --muted: #b4aed0;
+    --accent: #ffa255; --accent-soft: #3b2a1e; --warm: #4fd1bb; --warm-soft: #173833;
+    --ink: #ffb070; --warm-ink: #6fe0cc; --btn: #ffa255; --on-btn: #21140a; --btn-left: #4fd1bb;
+    --ok: #5ad06c; --bad: #ff6b6b; --shadow: none; --paw: rgba(255,162,85,.05);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12131f; --card: #1c1e2e; --line: #2c2f45; --text: #f3ecff; --muted: #b4aed0;
+  --accent: #ffa255; --accent-soft: #3b2a1e; --warm: #4fd1bb; --warm-soft: #173833;
+  --ink: #ffb070; --warm-ink: #6fe0cc; --btn: #ffa255; --on-btn: #21140a; --btn-left: #4fd1bb;
+  --ok: #5ad06c; --bad: #ff6b6b; --shadow: none; --paw: rgba(255,162,85,.05);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Nunito", "Segoe UI", Roboto, sans-serif; }
+body { padding: env(safe-area-inset-top, 0px) 0 0; min-height: 100vh; position: relative;
+  background-image: var(--pawbg); background-size: 120px 120px; }
+main { padding: 8px 16px calc(96px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto; }
+h1 { font-size: 2rem; margin: 18px 4px 14px; letter-spacing: -.02em; }
+h2 { font-size: 1.15rem; margin: 26px 4px 10px; color: var(--muted); font-weight: 600; }
+.card { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow);
+  border: 1px solid var(--line); padding: 18px; margin-bottom: 14px; }
+.row { display: flex; align-items: center; gap: 12px; }
+.grow { flex: 1; min-width: 0; }
+.muted { color: var(--muted); }
+.big { font-size: 2.2rem; font-weight: 700; letter-spacing: -.02em; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  font-size: .9rem; font-weight: 600; background: var(--accent-soft); color: var(--ink); }
+.pill.warm { background: var(--warm-soft); color: var(--warm-ink); }
+.pill.off { background: var(--line); color: var(--muted); }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+button { font: inherit; border: 0; cursor: pointer; }
+.btn { width: 100%; padding: 16px; border-radius: 16px; font-size: 1.1rem; font-weight: 700;
+  background: var(--btn); color: var(--on-btn); display: block; text-align: center; }
+.btn.warm, .btn.left { background: var(--btn-left); }
+.btn.ghost { background: var(--line); color: var(--text); }
+.btn:disabled { opacity: .45; }
+.demo { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; z-index: 5;
+  background: var(--btn-left); color: var(--on-btn); font-size: .75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.offline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; padding: 12px 14px;
+  border-radius: 18px; border: 2px solid var(--bad); background: var(--card); font-weight: 650; }
+.offline .grow { min-width: 12em; }
+.offline button { padding: 10px 16px; min-height: 44px; border-radius: 999px; background: var(--line); color: var(--text); font-weight: 700; }
+.hint { display: block; width: 100%; margin-top: 14px; padding: 12px 14px; border-radius: 16px; text-align: left;
+  background: var(--accent-soft); color: var(--text); font-weight: 600; min-height: 44px; }
+.field { width: 100%; font: inherit; font-size: 1.2rem; padding: 14px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); min-height: 52px; }
+/* on/off switch (button role=switch) */
+.switch { position: relative; width: 64px; height: 44px; padding: 0; background: none; flex: none; }
+.switch::before { content: ""; position: absolute; left: 4px; right: 4px; top: 7px; bottom: 7px; border-radius: 999px;
+  background: var(--line); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 10px; left: 7px; width: 24px; height: 24px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .15s; }
+.switch[aria-checked="true"]::before { background: var(--btn); }
+.switch[aria-checked="true"]::after { transform: translateX(26px); }
+a.kv { color: inherit; text-decoration: none; min-height: 44px; align-items: center; }
+a.kv b { color: var(--ink); }
+
+/* pet tile */
+.pet-head { display: flex; align-items: center; gap: 14px; }
+.avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--accent-soft); color: var(--ink);
+  display: grid; place-items: center; font-size: 1.8rem; font-weight: 800; flex: none; overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pet-name { font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
+.pet-head .who { background: none; color: inherit; text-align: left; padding: 0; min-height: 44px; }
+.kebab { width: 48px; height: 48px; border-radius: 50%; background: var(--line); color: var(--text); font-size: 1.4rem; }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+.stat { background: var(--bg); border-radius: 14px; padding: 12px 10px; text-align: center; }
+.stat b { display: block; font-size: 1.45rem; }
+.stat span { font-size: .8rem; color: var(--muted); }
+
+/* bowls */
+.bowls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bowls.single { grid-template-columns: 1fr; }
+.bowl { text-align: center; }
+.bowl svg { width: 100%; max-width: 170px; }
+.bowl .g { font-size: 1.8rem; font-weight: 800; }
+.bowl .t { color: var(--muted); font-size: .9rem; }
+.bowl .t b.l { color: var(--left-ink); } .bowl .t b.r { color: var(--right-ink); }
+
+/* timeline */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 2px 2px 10px; }
+.chip { padding: 10px 16px; min-height: 44px; border-radius: 999px; background: var(--card); border: 1px solid var(--line);
+  font-weight: 600; white-space: nowrap; color: var(--text); }
+.chip.on { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
+.day { font-weight: 700; margin: 18px 4px 8px; color: var(--muted); }
+.ev { display: flex; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.ev:last-child { border-bottom: 0; }
+.ev-ico { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none;
+  background: var(--accent-soft); color: var(--ink); }
+.ev-ico.warm { background: var(--warm-soft); color: var(--warm-ink); }
+.ev-ico.off { background: var(--line); color: var(--muted); }
+.ev-title { font-weight: 650; }
+.ev-sub { color: var(--muted); font-size: .88rem; margin-top: 2px; }
+.ev-time { color: var(--muted); font-size: .9rem; text-align: right; flex: none; }
+.ev-g { font-weight: 800; font-size: 1.05rem; }
+
+/* insights */
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--line); border-radius: 14px; padding: 4px; gap: 4px; }
+.seg button { padding: 10px 0; min-height: 44px; border-radius: 10px; background: transparent; color: var(--text); font-weight: 650; }
+.seg button.on { background: var(--card); box-shadow: var(--shadow); }
+.chart { width: 100%; height: 190px; display: block; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; box-shadow: var(--shadow); }
+.tile b { display: block; font-size: 1.5rem; margin-top: 4px; }
+.tile span { color: var(--muted); font-size: .85rem; }
+.tile b small { display: block; font-size: .8rem; font-weight: 600; color: var(--muted); margin-top: 2px; }
+.tile b { overflow-wrap: anywhere; }
+
+/* product */
+.kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.kv > span { min-width: 0; }
+.kv:last-child { border-bottom: 0; }
+.stepper { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 10px; margin: 10px 0 14px; }
+.stepper button { height: 56px; border-radius: 16px; background: var(--line); color: var(--text); font-size: 1.6rem; font-weight: 700; }
+.stepper output { text-align: center; font-size: 2rem; font-weight: 800; }
+.opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.opts button { padding: 14px 4px; border-radius: 14px; background: var(--line); color: var(--text); font-weight: 650; }
+.opts button.on { background: var(--btn); color: var(--on-btn); }
+.opts button.on.left { background: var(--btn-left); }
+.set-in { font: inherit; font-size: 1.1rem; padding: 8px 12px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); }
+input[type=range].set-in { width: 100%; padding: 0; border: 0; background: none; accent-color: var(--accent); height: 36px; margin-top: 6px; }
+.kv.sub { padding: 8px 0 8px 14px; }
+.kv.dim { opacity: .45; }
+
+/* tab bar */
+nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; background: var(--card); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
+nav button { background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-size: .78rem; font-weight: 650; padding: 6px 0; }
+nav button svg { width: 28px; height: 28px; }
+nav button.on { color: var(--ink); }
+
+/* sheet + toast */
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 8; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; background: var(--card);
+  border-radius: 24px 24px 0 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto; }
+.grab { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 14px; }
+.sheet h3 { font-size: 1.3rem; margin: 0 0 14px; }
+.sheet .btn { margin-top: 10px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  z-index: 10; background: var(--text); color: var(--bg); padding: 14px 22px; border-radius: 999px; font-weight: 700;
+  max-width: calc(100% - 32px); text-align: center; }
+/* cat bits */
+h1 { display: flex; align-items: center; gap: 10px; }
+h1 .catlogo { width: 40px; height: 40px; flex: none; }
+.avatar { position: relative; overflow: visible !important; }
+.avatar::before, .avatar::after { content: ""; position: absolute; top: -10px; width: 0; height: 0;
+  border-left: 13px solid transparent; border-right: 13px solid transparent; border-bottom: 22px solid var(--accent-soft); }
+.avatar::before { left: 2px; transform: rotate(-18deg); }
+.avatar::after { right: 2px; transform: rotate(18deg); }
+.avatar .face { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; position: relative; z-index: 1;
+  background: var(--accent-soft); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.mood { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 14px; border-radius: 20px; background: var(--bg); }
+.mood svg { width: 56px; height: 56px; flex: none; }
+.mood b { display: block; font-size: 1.15rem; }
+.bowlpic { width: 100%; max-width: 170px; display: block; margin: 0 auto; }
+.empty { text-align: center; padding: 26px 10px; color: var(--muted); }
+.empty svg { width: 120px; height: 80px; display: block; margin: 0 auto 10px; }
+.tile .ti { width: 26px; height: 26px; color: var(--ink); }
+nav button svg { width: 30px; height: 30px; }
+svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<div id="demo" class="demo" hidden>Demo-Daten</div>
+<main id="view"></main>
+<nav id="tabs">
+  <button data-tab="home"><svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><circle cx="6" cy="10.5" r="2.1"/><circle cx="10" cy="6.5" r="2.1"/><circle cx="14" cy="6.5" r="2.1"/><circle cx="18" cy="10.5" r="2.1"/></svg>Heute</button>
+  <button data-tab="timeline"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h15M7 8v8M11 8v8M15 8v8M18 12l4-4M18 12l4 4"/><circle cx="3" cy="12" r="1.5"/></svg>Verlauf</button>
+  <button data-tab="insights"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="12" r="8"/><path d="M4 9c4 1 10 1 14-3M3.5 14c5 1 11 0 15-5M7 19c3-2 8-4 11-9"/><path d="M18 18c2 1 3 2 3 3"/></svg>Einblicke</button>
+  <button data-tab="feeder"><svg class="i" viewBox="0 0 24 24"><path d="M3 11h18l-2 7a2 2 0 0 1-2 1.5H7A2 2 0 0 1 5 18z"/><path d="M6 11 L7 6 L10 9 M18 11 L17 6 L14 9"/></svg>Napf</button>
+</nav>
+<div id="overlay"></div>
+
+<script>
+'use strict';
+/* ------------------------------------------------------------------ data layer
+   Talks to the board, API description: docs/API.md. Demo data only when opened as a file or with ?demo
+   (e.g. for screenshots); on the phone a lost connection shows the last known values and a hint.        */
+const ACT = { ANIMAL_OPEN: 0, ANIMAL_CLOSED: 1, INTRUDER: 2, MANUAL_OPEN: 4, MANUAL_CLOSED: 5, TARE: 6 };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('ocf.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('ocf.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let demo = false;
+const DEMO_OK = location.protocol === 'file:' || /[?&]demo\b/.test(location.search);
+let offline = false, lastOk = 0;                            // board not reachable / last successful load
+let cat = { name: '', photo: false, thumb: false, v: 0 };   // name/photo stored on the board
+const TARGET_MAX = 500;                                      // grams, same limit as the board
+const NAME_MAX_BYTES = 48;                                   // UTF-8 bytes the board stores
+let state = null;
+let events = [];
+
+function demoData() {
+  // 30 days of plausible cat behaviour: 5-9 visits a day, mostly from the left bowl
+  const now = Date.now() / 1000, ev = [];
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let d = 29; d >= 0; d--) {
+    const day0 = Math.floor((now - d * 86400) / 86400) * 86400;
+    const visits = 5 + Math.floor(rnd() * 5);
+    for (let v = 0; v < visits; v++) {
+      const hours = [6.5, 7.2, 9, 12.5, 16, 18.5, 20, 22.5, 2.5];
+      const t = day0 + (hours[v % hours.length] + rnd() * 1.2) * 3600 - 3600;
+      if (t > now) continue;
+      const ate = rnd() > .18;
+      const fromL = 30 + rnd() * 40, fromR = 15 + rnd() * 25;
+      const eatL = ate ? 3 + rnd() * 12 : rnd() * .6, eatR = ate && rnd() > .55 ? 1 + rnd() * 6 : rnd() * .4;
+      ev.push({ t, action: ACT.ANIMAL_CLOSED, secs: Math.round(ate ? 40 + rnd() * 200 : 5 + rnd() * 15),
+        l_from: fromL, l_to: fromL - eatL, r_from: fromR, r_to: fromR - eatR, tag: 'Katze' });
+    }
+    if (d % 2 === 0) ev.push({ t: day0 + 7.8 * 3600, action: ACT.MANUAL_CLOSED, secs: 12, l_from: 8, l_to: 60, r_from: 4, r_to: 35 });
+  }
+  ev.sort((a, b) => b.t - a.t);
+  const last = ev.find(e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.MANUAL_CLOSED);
+  return {
+    state: { online: true, battery_v: 6.2, fw: 406, bowls: 2, left_g: last.l_to, right_g: last.r_to,
+      target_l: 60, target_r: 35, lid_open: false, close_delay: 'normal' },
+    events: ev
+  };
+}
+
+async function api(path, body) {
+  const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, Object.assign({ cache: 'no-store' }, opt));
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+let settings = { brightness: 80, night_on: false, night_from: '22:00', night_to: '06:30',
+  wet_l: false, wet_r: false };
+async function load() {
+  try {
+    [state, events] = await Promise.all([api('/api/state'), api('/api/events')]);
+    demo = false; offline = false; lastOk = Date.now();
+    try { settings = await api('/api/settings'); } catch (e) { }
+    try { cat = await api('/api/cat'); migrateCat(); } catch (e) { }
+  } catch (e) {
+    if (DEMO_OK) { if (!state) { const d = demoData(); state = d.state; events = d.events; demo = true; } }
+    else offline = true;   // keep showing the last values, with a hint
+  }
+  document.getElementById('demo').hidden = !demo;
+  // do not rebuild the page while a setting is being edited (slider, time field)
+  if (document.activeElement && document.activeElement.matches('input[data-set]')) return;
+  render();
+}
+async function saveSetting(patch) {
+  Object.assign(settings, patch);
+  try {
+    if (!demo) settings = await api('/api/settings', patch);
+    toast('✓ Gespeichert');
+  } catch (e) { toast('Senden fehlgeschlagen'); }
+}
+
+/* ------------------------------------------------------------------ derived values */
+const meals = () => events.filter(e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER);
+// rounded to 0.1 g like the device: 12.3 - 11.3 must be 1.0 g, not 0.999...
+const eaten = e => Math.round((Math.max(0, (e.l_from - e.l_to)) + Math.max(0, (e.r_from - e.r_to))) * 10) / 10;
+const EAT_MIN = 1;   // scale noise is about ±1 g
+const isMeal = e => eaten(e) >= EAT_MIN;
+const startOfDay = t => { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime() / 1000; };
+const today0 = () => startOfDay(Date.now() / 1000);
+const g = v => Math.round(v) + ' g';
+const fmtTime = t => new Date(t * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const fmtDur = s => s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60 ? (s % 60) + ' s' : '');
+function ago(t) {
+  const s = Date.now() / 1000 - t;
+  if (s < 90) return 'gerade eben';
+  if (s < 3600) return 'vor ' + Math.round(s / 60) + ' min';
+  if (s < 86400) return 'vor ' + Math.round(s / 3600) + ' Std.';
+  return 'vor ' + Math.round(s / 86400) + ' Tagen';
+}
+function dayLabel(t0) {
+  const diff = Math.round((today0() - t0) / 86400);
+  if (diff === 0) return 'Heute';
+  if (diff === 1) return 'Gestern';
+  return new Date(t0 * 1000).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ------------------------------------------------------------------ small widgets */
+function ring(value, target, color) {
+  const pct = Math.max(0, Math.min(1, target > 0 ? value / target : 0));
+  const r = 52, c = 2 * Math.PI * r, arc = c * .75;
+  return `<svg viewBox="0 0 140 140" aria-hidden="true">
+    <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--line)" stroke-width="14" stroke-linecap="round"
+      stroke-dasharray="${arc} ${c}" transform="rotate(135 70 70)"/>
+    <circle cx="70" cy="70" r="${r}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round"
+      stroke-dasharray="${arc * pct} ${c}" transform="rotate(135 70 70)"/>
+  </svg>`;
+}
+// Own drawings (SVG), no third-party artwork
+const CATLOGO = `<svg class="catlogo" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 26 L16 8 L28 20 Q32 19 36 20 L48 8 L52 26 Q56 34 52 44 Q46 56 32 56 Q18 56 12 44 Q8 34 12 26 Z" fill="var(--accent)"/>
+  <ellipse cx="24" cy="34" rx="3.2" ry="4.2" fill="var(--card)"/><ellipse cx="40" cy="34" rx="3.2" ry="4.2" fill="var(--card)"/>
+  <path d="M29 42 L32 45 L35 42 Z" fill="var(--card)"/><path d="M8 40 h10 M8 45 l10 -2 M56 40 h-10 M56 45 l-10 -2" stroke="var(--card)" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+const PAW = '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><circle cx="6" cy="10.5" r="2.1"/><circle cx="10" cy="6.5" r="2.1"/><circle cx="14" cy="6.5" r="2.1"/><circle cx="18" cy="10.5" r="2.1"/></svg>';
+// mood faces: 0 content, 1 neutral, 2 hungry
+function moodFace(m) {
+  const mouth = ['M24 41 Q28 45 32 41 Q36 45 40 41', 'M26 43 h12', 'M27 45 Q32 39 37 45'][m];
+  const eyes = m === 0
+    ? '<path d="M19 31 q4 -4 8 0 M37 31 q4 -4 8 0" stroke="var(--text)" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+    : '<ellipse cx="23" cy="31" rx="3.4" ry="' + (m === 2 ? 5 : 4) + '" fill="var(--text)"/><ellipse cx="41" cy="31" rx="3.4" ry="' + (m === 2 ? 5 : 4) + '" fill="var(--text)"/>';
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 24 L14 6 L26 18 Q32 16 38 18 L50 6 L54 24 Q60 36 54 46 Q46 58 32 58 Q18 58 10 46 Q4 36 10 24 Z" fill="var(--accent)"/>
+    ${eyes}<path d="M30 37 L32 39 L34 37 Z" fill="var(--text)"/><path d="${mouth}" stroke="var(--text)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <path d="M4 36 h12 M5 42 l11 -3 M60 36 h-12 M59 42 l-11 -3" stroke="var(--text)" stroke-width="1.4" stroke-linecap="round" opacity=".55"/></svg>`;
+}
+// bowl with ears, filled with kibble according to pct (0..1)
+function bowlPic(pct, color, id) {
+  pct = Math.max(0, Math.min(1, pct));
+  const top = 92 - pct * 46;
+  let kib = '';
+  for (let k = 0; k < Math.round(pct * 14); k++) {
+    const x = 42 + (k * 37) % 76, y = top + 4 + (k * 13) % 10;
+    kib += `<ellipse cx="${x}" cy="${y}" rx="5" ry="3.6" fill="#c97a2c" opacity=".9"/>`;
+  }
+  return `<svg class="bowlpic" viewBox="0 0 160 120" aria-hidden="true">
+    <defs><clipPath id="c${id}"><path d="M22 44 Q26 104 80 106 Q134 104 138 44 Z"/></clipPath></defs>
+    <path d="M30 42 L40 14 L58 36 Z M130 42 L120 14 L102 36 Z" fill="${color}"/>
+    <ellipse cx="80" cy="44" rx="60" ry="14" fill="${color}"/>
+    <path d="M22 44 Q26 104 80 106 Q134 104 138 44 Z" fill="var(--line)"/>
+    <g clip-path="url(#c${id})"><rect x="0" y="${top}" width="160" height="120" fill="#e0a05e"/>${kib}</g>
+    <path d="M22 44 Q26 104 80 106 Q134 104 138 44" fill="none" stroke="${color}" stroke-width="6"/>
+    <ellipse cx="80" cy="44" rx="60" ry="14" fill="none" stroke="${color}" stroke-width="6"/>
+    <path d="M54 76 l0 0 M106 76 l0 0" stroke="${color}"/></svg>`;
+}
+const SLEEPCAT = `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M14 66 Q10 40 40 36 Q50 22 62 34 L70 22 L76 36 Q104 38 106 62 Q106 72 92 72 H24 Q14 72 14 66 Z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="3"/>
+  <path d="M56 50 q4 3 8 0 M72 50 q4 3 8 0" stroke="var(--accent)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M100 66 Q118 62 112 44" stroke="var(--accent)" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <text x="84" y="22" font-size="14" font-weight="700" fill="var(--muted)">z</text><text x="94" y="12" font-size="11" font-weight="700" fill="var(--muted)">z</text></svg>`;
+const icon = {
+  cat: PAW,
+  sniff: '<svg class="i" viewBox="0 0 24 24"><path d="M5 4l3 4h8l3-4v9a7 7 0 0 1-14 0z"/><path d="M9 12h.01M15 12h.01M11 15l1 1 1-1"/></svg>',
+  hand: '<svg class="i" viewBox="0 0 24 24"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.5-1.5L8 13"/></svg>',
+  scale: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16l-2 12H6z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>',
+  eye: '<svg class="i" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'
+};
+
+/* ------------------------------------------------------------------ views */
+const petName = () => (!demo && cat.name) || store.get('name', null) || 'Meine Katze';
+const petPhoto = () => (!demo && cat.photo) ? '/api/photo?v=' + cat.v : store.get('photo', null);
+
+function moodOf(lastMeal) {
+  if (!lastMeal) return [2, 'Noch nichts gefuttert', 'Der Napf wartet schon.'];
+  const h = (Date.now() / 1000 - lastMeal.t) / 3600;
+  if (h < 3) return [0, 'Satt und zufrieden', 'Schnurr! Gefuttert ' + ago(lastMeal.t)];
+  if (h < 7) return [1, 'Alles im grünen Bereich', 'Letzte Mahlzeit ' + ago(lastMeal.t)];
+  return [2, 'Bald wieder hungrig?', 'Miau? Letzte Mahlzeit ' + ago(lastMeal.t)];
+}
+
+function viewHome() {
+  const s = state, all = meals();
+  const todays = all.filter(e => e.t >= today0());
+  const todayG = todays.reduce((a, e) => a + eaten(e), 0);
+  const lastMeal = all.find(isMeal);
+  const photo = petPhoto();
+  const [mood, moodTitle, moodText] = moodOf(lastMeal);
+  const lid = !s.online ? ['Napf schläft (offline)', 'off'] : s.lid_open ? ['Klappe offen', 'warm'] : ['Klappe zu', ''];
+  const tl = s.target_l > 0 ? s.target_l : 60, tr = s.target_r > 0 ? s.target_r : 60;
+  return `<h1>${CATLOGO}Heute</h1>
+  <section class="card">
+    <div class="pet-head">
+      <button class="avatar who" data-act="profile" aria-label="Name und Foto ändern"><div class="face">${photo ? `<img src="${photo}" alt="">` : esc(petName()[0] || '?')}</div></button>
+      <button class="grow who" data-act="profile">
+        <div class="pet-name">${esc(petName())}</div>
+        <div class="muted">${lastMeal ? 'gefuttert ' + ago(lastMeal.t) : 'noch nichts gefuttert'}</div>
+      </button>
+      <button class="kebab" data-act="quick" aria-label="Schnellaktionen">⋯</button>
+    </div>
+    ${!demo && !cat.name && !store.get('name', null) ? '<button class="hint" data-act="profile">Tipp: Hier Name und Foto deiner Katze eintragen.</button>' : ''}
+    <div class="mood">${moodFace(mood)}<div><b>${moodTitle}</b><span class="muted">${moodText}</span></div></div>
+    <div class="stats3">
+      <div class="stat"><b>${g(todayG)}</b><span>heute gefuttert</span></div>
+      <div class="stat"><b>${todays.filter(isMeal).length}</b><span>Mahlzeiten</span></div>
+      <div class="stat"><b>${todays.length}</b><span>Napf-Besuche</span></div>
+    </div>
+  </section>
+  <h2>Im Napf</h2>
+  <section class="card">
+    <div class="bowls ${s.bowls === 1 ? 'single' : ''}">
+      <div class="bowl">${bowlPic(s.left_g / tl, 'var(--left)', 'l')}
+        <div class="g">${g(s.left_g)}</div><div class="t"><b class="l">${s.bowls === 1 ? 'Napf' : 'Links'}</b> · Ziel ${g(s.target_l)}</div></div>
+      ${s.bowls === 1 ? '' : `<div class="bowl">${bowlPic(s.right_g / tr, 'var(--right)', 'r')}
+        <div class="g">${g(s.right_g)}</div><div class="t"><b class="r">Rechts</b> · Ziel ${g(s.target_r)}</div></div>`}
+    </div>
+    <div style="margin-top:14px;text-align:center"><span class="pill ${lid[1]}">${lid[0]}</span></div>
+  </section>
+  ${lastMeal ? `<h2>Letzte Mahlzeit</h2><section class="card">${eventRow(lastMeal)}</section>`
+    : `<section class="card empty">${SLEEPCAT}Noch keine Mahlzeit heute.<br>Zzz …</section>`}`;
+}
+
+function eventRow(e) {
+  let ico, cls, title, sub;
+  const eat = eaten(e);
+  if (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) {
+    const meal = eat >= EAT_MIN;
+    ico = icon.cat; cls = meal ? '' : 'off';
+    if (!meal) ico = icon.sniff;
+    title = meal ? `${esc(petName())} hat gefuttert` : `${esc(petName())} hat nur geschnuppert`;
+    sub = fmtDur(e.secs) + (meal && state.bowls !== 1
+      ? ` · L ${g(Math.max(0, e.l_from - e.l_to))} · R ${g(Math.max(0, e.r_from - e.r_to))}` : '');
+    if (e.action === ACT.INTRUDER) { title = 'Fremde Katze am Napf!'; cls = 'warm'; }
+  } else if (e.action === ACT.MANUAL_CLOSED) {
+    ico = icon.hand; cls = 'warm'; title = 'Napf aufgefüllt';
+    sub = state.bowls === 1 ? g(e.l_to) : `L ${g(e.l_to)} · R ${g(e.r_to)}`;
+  } else if (e.action === ACT.TARE) {
+    ico = icon.scale; cls = 'off'; title = 'Waage auf null'; sub = '';
+  } else {
+    ico = icon.eye; cls = 'off'; title = 'Klappe geöffnet'; sub = '';
+  }
+  const showG = (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) && eat >= EAT_MIN;
+  return `<div class="ev"><div class="ev-ico ${cls}">${ico}</div>
+    <div class="grow"><div class="ev-title">${title}</div><div class="ev-sub">${sub}</div></div>
+    <div class="ev-time">${showG ? `<div class="ev-g">−${g(eat)}</div>` : ''}${fmtTime(e.t)}</div></div>`;
+}
+
+let tlFilter = 'all';
+function viewTimeline() {
+  const f = { all: () => true, meals: e => (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) && isMeal(e),
+    visits: e => e.action === ACT.ANIMAL_CLOSED && !isMeal(e), refill: e => e.action === ACT.MANUAL_CLOSED }[tlFilter];
+  const list = events.filter(e => e.action !== ACT.ANIMAL_OPEN && e.action !== ACT.MANUAL_OPEN).filter(f).slice(0, 300);
+  let html = `<h1>${CATLOGO}Verlauf</h1><div class="chips">
+    ${[['all', 'Alle'], ['meals', 'Gefuttert'], ['visits', 'Geschnuppert'], ['refill', 'Aufgefüllt']]
+      .map(([k, l]) => `<button class="chip ${tlFilter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}</div>`;
+  if (!list.length) return html + `<section class="card empty">${SLEEPCAT}Hier ist noch nichts passiert.</section>`;
+  let cur = null;
+  for (const e of list) {
+    const d0 = startOfDay(e.t);
+    if (d0 !== cur) { if (cur !== null) html += '</section>'; cur = d0; html += `<div class="day">${dayLabel(d0)}</div><section class="card" style="padding:4px 18px">`; }
+    html += eventRow(e);
+  }
+  return html + '</section>';
+}
+
+let range = 7;
+function viewInsights() {
+  const all = meals(), t0 = today0() - (range - 1) * 86400;
+  const inRange = all.filter(e => e.t >= t0), eatenRange = inRange.filter(isMeal);
+  // grams per day
+  const days = [];
+  for (let i = 0; i < range; i++) {
+    const a = t0 + i * 86400;
+    days.push(inRange.filter(e => e.t >= a && e.t < a + 86400).reduce((s, e) => s + eaten(e), 0));
+  }
+  // time of day
+  const hours = new Array(24).fill(0);
+  eatenRange.forEach(e => { hours[new Date(e.t * 1000).getHours()] += eaten(e); });
+  // nerd stats over the whole log
+  const allMeals = all.filter(isMeal), amounts = allMeals.map(eaten);
+  const sumL = allMeals.reduce((s, e) => s + Math.max(0, e.l_from - e.l_to), 0);
+  const sumR = allMeals.reduce((s, e) => s + Math.max(0, e.r_from - e.r_to), 0);
+  const total = sumL + sumR;
+  const lidCycles = events.filter(e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.MANUAL_CLOSED || e.action === ACT.INTRUDER).length;
+  const avgDur = allMeals.length ? allMeals.reduce((s, e) => s + e.secs, 0) / allMeals.length : 0;
+  const longest = allMeals.reduce((m, e) => Math.max(m, e.secs), 0);
+  // value + small share line, so it fits the tile at large font sizes
+  const fav = state.bowls === 1 ? 'Eine' : sumL >= sumR
+    ? `Links<small>${Math.round(100 * sumL / (total || 1))} % der Menge</small>`
+    : `Rechts<small>${Math.round(100 * sumR / (total || 1))} % der Menge</small>`;
+  const tiles = [
+    ['Ø pro Tag', g(days.reduce((a, b) => a + b, 0) / range)],
+    ['Lieblingsschale', fav],
+    ['Ø pro Mahlzeit', amounts.length ? g(amounts.reduce((a, b) => a + b, 0) / amounts.length) : '–'],
+    ['Größte Mahlzeit', amounts.length ? g(Math.max(...amounts)) : '–'],
+    ['Kleinste Mahlzeit', amounts.length ? g(Math.min(...amounts)) : '–'],
+    ['Besuche mit Futtern', allMeals.length],
+    ['Nur geschnuppert', all.length - allMeals.length],
+    ['Gesamt gefuttert', total >= 1000 ? (total / 1000).toFixed(1).replace('.', ',') + ' kg' : g(total)],
+    ['Klappe auf/zu', lidCycles],
+    ['Ø Futterzeit', fmtDur(Math.round(avgDur))],
+    ['Längstes Festmahl', fmtDur(longest)],
+    ['Mahlzeiten/Tag', (eatenRange.length / range).toFixed(1).replace('.', ',')]
+  ];
+  return `<h1>${CATLOGO}Einblicke</h1>
+  <div class="seg">${[[1, 'Tag'], [7, 'Woche'], [30, 'Monat'], [180, '6 Mon.']]
+    .map(([v, l]) => `<button class="${range === v ? 'on' : ''}" data-range="${v}">${l}</button>`).join('')}</div>
+  <h2>${range === 1 ? 'Heute gefuttert' : 'Futter pro Tag'}</h2>
+  <section class="card">${range === 1 ? `<div class="big">${g(days[0])}</div><div class="muted">${eatenRange.length} Mahlzeiten</div>` : bars(days, range)}</section>
+  <h2>Wann knurrt der Magen?</h2>
+  <section class="card">${hourChart(hours)}</section>
+  <h2>Für Katzennerds</h2>
+  <div class="grid2">${tiles.map(([l, v]) => `<div class="tile"><div class="ti">${PAW}</div><span>${l}</span><b>${v}</b></div>`).join('')}</div>`;
+}
+
+function bars(vals, n) {
+  const W = 340, H = 190, pad = 22, max = Math.max(10, ...vals) * 1.1;
+  const bw = (W - pad) / vals.length;
+  const t0 = today0() - (n - 1) * 86400;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gramm pro Tag">`;
+  [0, .5, 1].forEach(f => {
+    const y = H - pad - f * (H - pad - 10);
+    s += `<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="0" y="${y + 4}" font-size="10" fill="var(--muted)">${Math.round(max * f)}</text>`;
+  });
+  vals.forEach((v, i) => {
+    const h = (v / max) * (H - pad - 10), x = pad + i * bw + bw * .15;
+    s += `<rect x="${x}" y="${H - pad - h}" width="${bw * .7}" height="${Math.max(h, 1)}" rx="${Math.min(4, bw * .3)}" fill="var(--accent)"><title>${g(v)}</title></rect>`;
+    if (n <= 7 || i % Math.ceil(n / 6) === 0) {
+      const d = new Date((t0 + i * 86400) * 1000);
+      const lbl = n <= 7 ? d.toLocaleDateString('de-DE', { weekday: 'short' }) : d.getDate() + '.' + (d.getMonth() + 1) + '.';
+      s += `<text x="${x + bw * .35}" y="${H - 4}" font-size="11" text-anchor="middle" fill="var(--muted)">${lbl}</text>`;
+    }
+  });
+  return s + '</svg>';
+}
+
+function hourChart(hours) {
+  const W = 340, H = 150, pad = 18, max = Math.max(1, ...hours), bw = W / 24;
+  let s = `<svg class="chart" style="height:150px" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fressen nach Uhrzeit">`;
+  hours.forEach((v, i) => {
+    const h = (v / max) * (H - pad - 8);
+    s += `<rect x="${i * bw + 1}" y="${H - pad - h}" width="${bw - 2}" height="${Math.max(h, 1)}" rx="3" fill="var(--warm)"><title>${i} Uhr: ${g(v)}</title></rect>`;
+    if (i % 6 === 0) s += `<text x="${i * bw + 2}" y="${H - 3}" font-size="11" fill="var(--muted)">${i} Uhr</text>`;
+  });
+  return s + '</svg>';
+}
+
+let editBowl = 'l', editVal = null;
+function viewFeeder() {
+  const s = state;
+  if (editVal === null) editVal = Math.round(editBowl === 'l' ? s.target_l : s.target_r);
+  const batt = s.battery_v ? Math.max(0, Math.min(100, Math.round((s.battery_v - 4.8) / (6.4 - 4.8) * 100))) : null;
+  return `<h1>${CATLOGO}Napf</h1>
+  <section class="card">
+    <div class="row"><div class="grow"><div class="pet-name">Futterstation</div>
+      <div class="muted">Napf-Firmware ${s.fw || '–'}${s.version ? ' · Hub ' + esc(s.version) : ''}</div></div>
+      <span class="pill ${s.online ? '' : 'off'}"><span class="dot" style="background:${s.online ? 'var(--ok)' : 'var(--bad)'}"></span>${s.online ? 'Verbunden' : 'Offline'}</span></div>
+    <div style="margin-top:10px">
+      <div class="kv"><span>Batterie</span><b>${batt === null ? '–' : batt + ' %'}</b></div>
+      <div class="kv"><span>${s.bowls === 1 ? 'Schale' : 'Links'}</span><b>${g(s.left_g)}</b></div>
+      ${s.bowls === 1 ? '' : `<div class="kv"><span>Rechts</span><b>${g(s.right_g)}</b></div>`}
+      <div class="kv"><span>Klappe</span><b>${s.lid_open ? 'offen' : 'zu'}</b></div>
+    </div>
+  </section>
+  <h2>Waage auf null</h2>
+  <section class="card">
+    <div class="muted" style="margin-bottom:10px">Schalen leeren, dann auf null stellen. Der Napf übernimmt den Befehl beim nächsten Kontakt (bis ca. 10 s).</div>
+    <button class="btn" data-act="tare" id="tareBtn">Waage auf null stellen</button>
+  </section>
+  <h2>Zielgewicht</h2>
+  <section class="card">
+    ${s.bowls === 1 ? '' : `<div class="opts" style="grid-template-columns:1fr 1fr">
+      <button class="left ${editBowl === 'l' ? 'on' : ''}" data-bowl="l">Links</button>
+      <button class="${editBowl === 'r' ? 'on' : ''}" data-bowl="r">Rechts</button></div>`}
+    <div class="stepper"><button data-step="-1" aria-label="weniger">−</button>
+      <output id="tval">${editVal} g</output><button data-step="1" aria-label="mehr">+</button></div>
+    <button class="btn ${s.bowls === 1 || editBowl === 'l' ? 'left' : ''}" data-act="target">Zielgewicht senden</button>
+  </section>
+  <h2>Klappe schließt</h2>
+  <section class="card"><div class="opts">
+    ${[['fast', 'Sofort'], ['normal', '4 s'], ['slow', '20 s']]
+      .map(([k, l]) => `<button class="${s.close_delay === k ? 'on' : ''}" data-delay="${k}">${l}</button>`).join('')}</div></section>
+  <h2>Display am Napf</h2>
+  <section class="card">
+    <div class="kv" style="border:0;padding-bottom:0"><span>Helligkeit</span><b id="brv">${settings.brightness} %</b></div>
+    <input class="set-in" type="range" min="5" max="100" step="5" value="${settings.brightness}" data-set="brightness" aria-label="Helligkeit">
+  </section>
+  <h2>Nachtruhe</h2>
+  <section class="card">
+    <div class="kv"><span>Display nachts ganz aus</span><button class="switch" role="switch" aria-checked="${!!settings.night_on}" data-toggle="night_on" aria-label="Display nachts ganz aus"></button></div>
+    <div class="kv sub ${settings.night_on ? '' : 'dim'}"><span>von</span><input class="set-in" type="time" value="${settings.night_from}" data-set="night_from"></div>
+    <div class="kv sub ${settings.night_on ? '' : 'dim'}"><span>bis</span><input class="set-in" type="time" value="${settings.night_to}" data-set="night_to"></div>
+    <div class="muted" style="margin-top:8px">Antippen weckt das Display für 30 Sekunden.</div>
+  </section>
+  ${s.bowls === 1 ? '' : `<h2>Nassfutter-Napf</h2>
+  <section class="card">
+    <div class="muted" style="margin-bottom:6px">Solange Futter drin ist, zeigt das Auge den Füllstand. Ist der Napf leer, macht das Auge einfach das andere nach: gleiche Farbe, gleich weit offen.</div>
+    ${[['l', 'Links'], ['r', 'Rechts']].map(([k, n]) => {
+      const on = settings[`wet_${k}`];
+      return `<div class="kv"><span>${n} ist Nassfutter</span><button class="switch" role="switch" aria-checked="${!!on}" data-toggle="wet_${k}" aria-label="${n} ist Nassfutter"></button></div>`;
+    }).join('')}
+  </section>`}
+  <h2>Profil</h2>
+  <section class="card">
+    <div class="kv"><span>Name und Foto der Katze</span><button class="chip" data-act="profile">${esc(petName())}</button></div>
+    <div class="kv"><span>Darstellung</span><button class="chip" data-act="theme">${{ auto: 'Automatisch', light: 'Hell', dark: 'Dunkel' }[store.get('theme', 'auto')]}</button></div>
+  </section>
+  ${demo ? '' : `<h2>Verbindungen</h2>
+  <section class="card">
+    <a class="kv" href="/wifi"><span>WLAN</span><b>ändern ›</b></a>
+    <a class="kv" href="/mqtt"><span>Home Assistant (MQTT)</span><b>einrichten ›</b></a>
+  </section>`}`;
+}
+
+/* ------------------------------------------------------------------ interaction */
+let tab = store.get('tab', 'home');
+function offlineBanner() {
+  const min = Math.round((Date.now() - lastOk) / 60000);
+  return `<div class="offline" role="status"><span class="grow">Keine Verbindung zum Napf-Hub – Stand ${min < 1 ? 'von eben' : 'von vor ' + min + ' min'}</span>
+    <button data-act="retry">Nochmal versuchen</button></div>`;
+}
+function viewNoBoard() {
+  return `<h1>${CATLOGO}OpenCatFeed</h1>
+  <section class="card empty">${SLEEPCAT}<b>Keine Verbindung zum Napf-Hub</b>
+    <p>Ist das Handy im selben WLAN wie OpenCatFeed? Die Adresse ist <b>http://opencatfeed.local</b> –
+    oder die IP-Adresse, die das Display auf der Hub-Seite zeigt.</p>
+    <button class="btn" data-act="retry">Nochmal versuchen</button></section>`;
+}
+function render() {
+  const view = document.getElementById('view');
+  if (!state) {
+    if (offline) view.innerHTML = viewNoBoard();
+    return;
+  }
+  const v = { home: viewHome, timeline: viewTimeline, insights: viewInsights, feeder: viewFeeder }[tab];
+  view.innerHTML = (offline ? offlineBanner() : '') + v();
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tareTimer) updateTareBtn();
+}
+
+let toastTimer;
+function toast(msg) {
+  let t = document.querySelector('.toast');
+  if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), 2800);
+}
+
+function sheet(html) {
+  const o = document.getElementById('overlay');
+  o.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog"><div class="grab"></div>${html}</div>`;
+}
+const closeSheet = () => { document.getElementById('overlay').innerHTML = ''; };
+
+// Tara takes a few seconds: the command is delivered at the feeder's next beacon (~5 s)
+let tareTimer = null, tareStart = 0;
+function updateTareBtn() {
+  const b = document.getElementById('tareBtn');
+  if (!b) return;
+  const el = Math.floor((Date.now() - tareStart) / 1000);
+  b.disabled = true;
+  b.textContent = el < 5 ? `Einen Moment … ${5 - el}` : 'Warte auf den Napf …';
+}
+async function doTare() {
+  if (tareTimer) return;
+  tareStart = Date.now();
+  tareTimer = setInterval(updateTareBtn, 250);
+  updateTareBtn();
+  try {
+    if (demo) {
+      await new Promise(r => setTimeout(r, 6500));
+    } else {
+      // the board answers at once; the feeder confirms at its next beacon -> tare_acks increases
+      const r = await api('/api/tare', {});
+      if (!r.ok) throw new Error('not paired');
+      const until = Date.now() + 25000;
+      let done = false;
+      while (!done && Date.now() < until) {
+        await new Promise(res => setTimeout(res, 1000));
+        const st = await api('/api/state');
+        done = st.tare_acks > r.tare_acks;
+        if (done) { state = st; }
+      }
+      if (!done) throw new Error('timeout');
+    }
+    toast('Miau! Waage steht auf null');
+  } catch (e) { toast('Der Napf schnurrt nicht zurück – nochmal versuchen'); }
+  clearInterval(tareTimer); tareTimer = null;
+  const b = document.getElementById('tareBtn');
+  if (b) { b.disabled = false; b.textContent = 'Waage auf null stellen'; }
+}
+
+async function doTarget() {
+  const bowl = state.bowls === 1 ? 'l' : editBowl;
+  try {
+    if (!demo) await api('/api/target', { bowl: bowl === 'l' ? 0 : 1, grams: editVal });
+    if (bowl === 'l') state.target_l = editVal; else state.target_r = editVal;
+    toast(`Miau! Ziel ${bowl === 'l' ? 'links' : 'rechts'} ${editVal} g`);
+    render();
+  } catch (e) { toast('Senden fehlgeschlagen'); }
+}
+
+// Crop to a square and send it to the board: JPEG 256x256 for the app, 96x96 RGB565 (big-endian,
+// the display's byte order) for the cat's picture on the device. Also kept locally for demo mode.
+function squareCanvas(img, s) {
+  const c = document.createElement('canvas'), k = Math.max(s / img.width, s / img.height);
+  c.width = c.height = s;
+  c.getContext('2d').drawImage(img, (s - img.width * k) / 2, (s - img.height * k) / 2, img.width * k, img.height * k);
+  return c;
+}
+function thumbBytes(img) {
+  const c = squareCanvas(img, 96), d = c.getContext('2d').getImageData(0, 0, 96, 96).data;
+  const out = new Uint8Array(96 * 96 * 2);
+  for (let i = 0, o = 0; i < d.length; i += 4, o += 2) {
+    const v = ((d[i] & 0xf8) << 8) | ((d[i + 1] & 0xfc) << 3) | (d[i + 2] >> 3);
+    out[o] = v >> 8; out[o + 1] = v & 0xff;
+  }
+  return out;
+}
+async function uploadPhoto(img) {
+  const c = squareCanvas(img, 256);
+  store.set('photo', c.toDataURL('image/jpeg', .85));
+  if (demo) return true;
+  const jpg = await new Promise(res => c.toBlob(res, 'image/jpeg', .85));
+  const post = (kind, body) => fetch('/api/photo?kind=' + kind, { method: 'POST', body }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  await post('jpg', jpg);
+  cat = await post('thumb', thumbBytes(img));
+  return true;
+}
+function onPhoto(ev) {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = async () => {
+    URL.revokeObjectURL(url);
+    try { await uploadPhoto(img); toast('✓ Foto gespeichert'); }
+    catch (e) { toast('Foto senden fehlgeschlagen'); }
+    closeSheet(); render();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('Dieses Bild kann der Browser nicht öffnen'); };
+  img.src = url;
+}
+async function removePhoto() {
+  store.set('photo', null);
+  if (!demo) {
+    const r = await fetch('/api/photo', { method: 'DELETE' });
+    if (!r.ok) throw new Error(r.status);
+    cat = await r.json();
+  }
+}
+function profileSheet() {
+  const photo = petPhoto();
+  sheet(`<h3>Deine Katze</h3>
+    <div class="pet-head" style="margin-bottom:14px"><div class="avatar"><div class="face">${photo ? `<img src="${photo}" alt="">` : esc(petName()[0] || '?')}</div></div>
+      <div class="grow muted">Name und Foto liegen auf dem Board: alle Handys sehen dieselbe Katze, das Display zeigt sie auf der Statistik-Seite.</div></div>
+    <label for="nm" style="font-weight:650">Name</label>
+    <input id="nm" class="field" value="${esc(cat.name || store.get('name', '') || '')}" maxlength="24" autocomplete="off" enterkeyhint="done">
+    <button class="btn" data-act="save-name">Name speichern</button>
+    <label class="btn ghost">Foto wählen<input type="file" accept="image/*" data-photo hidden></label>
+    ${photo ? '<button class="btn ghost" data-act="photo-del">Foto entfernen</button>' : ''}
+    <button class="btn ghost" data-act="close">Schließen</button>`);
+}
+// name/photo that were only stored in this browser so far: move them to the board once
+let migrated = false;
+function migrateCat() {
+  if (migrated || demo || store.get('migrated', false)) return;
+  migrated = true;
+  store.set('migrated', true);
+  const n = store.get('name', null);
+  if (!cat.name && n) api('/api/cat', { name: n }).then(c => { cat = c; render(); }).catch(() => {});
+  const p = store.get('photo', null);
+  if (!cat.photo && p) {
+    const img = new Image();
+    img.onload = () => uploadPhoto(img).then(() => render()).catch(() => {});
+    img.src = p;
+  }
+}
+
+function applyTheme() {
+  const t = store.get('theme', 'auto');
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+}
+
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('button, [data-act]');
+  if (!el) return;
+  const d = el.dataset;
+  if (d.tab) { tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); return; }
+  if (d.filter) { tlFilter = d.filter; render(); return; }
+  if (d.range) { range = +d.range; render(); return; }
+  if (d.bowl) { editBowl = d.bowl; editVal = null; render(); return; }
+  if (d.step) {
+    editVal = Math.max(0, Math.min(TARGET_MAX, editVal + +d.step));
+    document.getElementById('tval').textContent = editVal + ' g';
+    return;
+  }
+  if (d.toggle) { saveSetting({ [d.toggle]: !settings[d.toggle] }); render(); return; }
+  if (d.delay) {
+    if (!demo) api('/api/close_delay', { mode: d.delay }).catch(() => toast('Senden fehlgeschlagen'));
+    state.close_delay = d.delay; toast('✓ Gespeichert'); render(); return;
+  }
+  switch (d.act) {
+    case 'quick':
+      sheet(`<h3>Schnellaktionen</h3>
+        <button class="btn" data-act="quick-tare">Waage auf null</button>
+        <button class="btn warm" data-act="quick-target">Zielgewicht ändern</button>
+        <button class="btn ghost" data-act="close">Abbrechen</button>`);
+      break;
+    case 'quick-tare': closeSheet(); tab = 'feeder'; render(); doTare(); break;
+    case 'quick-target': closeSheet(); tab = 'feeder'; render(); document.querySelector('.stepper').scrollIntoView({ behavior: 'smooth', block: 'center' }); break;
+    case 'close': closeSheet(); break;
+    case 'tare': doTare(); break;
+    case 'target': doTarget(); break;
+    case 'retry': load(); break;
+    case 'profile': profileSheet(); break;
+    case 'save-name': {
+      const v = document.getElementById('nm').value.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+      if (!v) { toast('Bitte einen Namen eintragen'); break; }
+      if (new TextEncoder().encode(v).length > NAME_MAX_BYTES) { toast('Der Name ist zu lang'); break; }
+      store.set('name', v);
+      if (!demo) api('/api/cat', { name: v }).then(c => { cat = c; toast('✓ Name gespeichert'); render(); }).catch(() => toast('Senden fehlgeschlagen'));
+      closeSheet(); render(); break;
+    }
+    case 'photo-del':
+      removePhoto().then(() => toast('✓ Foto entfernt')).catch(() => toast('Senden fehlgeschlagen')).then(() => { closeSheet(); render(); });
+      break;
+    case 'theme': {
+      const order = ['auto', 'light', 'dark'], cur = store.get('theme', 'auto');
+      store.set('theme', order[(order.indexOf(cur) + 1) % 3]); applyTheme(); pawBg(); render(); break;
+    }
+  }
+});
+
+document.addEventListener('input', ev => {
+  const el = ev.target;
+  if (el.dataset && el.dataset.set === 'brightness') document.getElementById('brv').textContent = el.value + ' %';
+});
+document.addEventListener('change', ev => {
+  if (ev.target.matches('input[type=file][data-photo]')) { onPhoto(ev); return; }
+  const el = ev.target, k = el.dataset && el.dataset.set;
+  if (!k || !el.value) return;
+  saveSetting({ [k]: el.type === 'range' ? +el.value : el.value });
+  el.blur();
+});
+
+// paw-print background tile, coloured from the current theme
+function pawBg() {
+  const c = getComputedStyle(document.documentElement).getPropertyValue('--paw').trim() || 'rgba(232,135,58,.07)';
+  const paw = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})" fill="${c}"><ellipse cx="0" cy="6" rx="7" ry="6"/><circle cx="-8" cy="-2" r="3"/><circle cx="-3" cy="-7" r="3"/><circle cx="3" cy="-7" r="3"/><circle cx="8" cy="-2" r="3"/></g>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120">${paw(30, 34, -20)}${paw(88, 92, 18)}</svg>`;
+  document.body.style.setProperty('--pawbg', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pawBg);
+
+applyTheme();
+pawBg();
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>

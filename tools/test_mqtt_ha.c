@@ -1,0 +1,84 @@
+// Host test of main/mqtt_ha.c with stubbed ESP-IDF: prints every published message as
+// "TOPIC<TAB>PAYLOAD<TAB>retain", the hub commands triggered by Home Assistant and the client
+// life cycle (CONFIG = client created, STOP = stopped and destroyed). tools/check_mqtt_ha.py checks it.
+#include <stdio.h>
+#include <string.h>
+#include "hub.h"
+#include "catlog.h"
+#include "mqtt_client.h"
+#include "../main/mqtt_ha.c"   // include the source: the test drives the static tick()/state_json()
+
+char g_nvs_uri[96] = "mqtt://192.0.2.10:1883", g_nvs_user[48] = "ha", g_nvs_pass[64] = "x";
+static esp_event_handler_t g_h;
+static struct esp_mqtt_client { int dummy; } g_cli;
+esp_mqtt_client_handle_t esp_mqtt_client_init(const esp_mqtt_client_config_t *c) {
+    printf("CONFIG\t%s\tclient=%s\tlwt=%s:%s\n", c->broker.address.uri, c->credentials.client_id, c->session.last_will.topic, c->session.last_will.msg);
+    return &g_cli; }
+int esp_mqtt_client_register_event(esp_mqtt_client_handle_t c, int id, esp_event_handler_t h, void *a) { (void)c; (void)id; (void)a; g_h = h; return 0; }
+int esp_mqtt_client_start(esp_mqtt_client_handle_t c) { (void)c; return 0; }
+int esp_mqtt_client_stop(esp_mqtt_client_handle_t c) { (void)c; printf("STOP\n"); return 0; }
+int esp_mqtt_client_destroy(esp_mqtt_client_handle_t c) { (void)c; return 0; }
+int esp_mqtt_client_publish(esp_mqtt_client_handle_t c, const char *t, const char *d, int l, int q, int r) { (void)l; (void)q;
+    if (c != &g_cli) printf("FEHLER\tpublish ohne gueltigen Client\n");
+    printf("PUB\t%s\t%s\t%d\n", t, d, r); return 0; }
+int esp_mqtt_client_subscribe(esp_mqtt_client_handle_t c, const char *t, int q) { (void)c; (void)q; printf("SUB\t%s\n", t); return 0; }
+// hub stubs
+bool hub_get_dev(int i, hub_dev_info_t *d) { (void)i; memset(d, 0, sizeof *d); d->used = d->online = d->decoded = true; d->left_g = 52.4f; d->zero_l = 10.0f;
+    d->right_g = 8.0f; d->zero_r = 10.0f; d->target_l = 40; d->target_r = 35; d->battery_v = 5.62f; d->lid_open = true; d->lid_animal = true; return true; }
+bool hub_cmd_zero(int dev, uint8_t which) { printf("CMD\tzero dev=%d which=%u\n", dev, which); return true; }
+bool hub_cmd_target(int dev, uint8_t bowl, float g) { printf("CMD\ttarget dev=%d bowl=%u grams=%.1f\n", dev, bowl, g); return true; }
+// log stubs: a small history, newest first
+static catlog_entry_t g_log[8];
+static int g_log_n;
+static bool g_have_meal = true;
+static void log_add(uint8_t action, uint16_t secs, float lf, float lt, float rf, float rt) {
+    memmove(&g_log[1], &g_log[0], sizeof g_log[0] * 7);
+    g_log[0] = (catlog_entry_t){.seq = (uint32_t)(100 + g_log_n), .unix_t = 1795000000 + g_log_n * 60, .action = action, .secs = secs,
+                                .l_from = lf, .l_to = lt, .r_from = rf, .r_to = rt};
+    if (g_log_n < 8) g_log_n++;
+}
+int catlog_read(catlog_entry_t *out, int max, uint32_t skip) { (void)skip; int n = g_log_n < max ? g_log_n : max; memcpy(out, g_log, n * sizeof *out); return n; }
+bool catlog_last_meal(catlog_entry_t *out) {
+    if (!g_have_meal) return false;
+    *out = (catlog_entry_t){.seq = 100, .unix_t = 1795000000, .action = 1, .secs = 74, .l_from = 20.0f, .l_to = 13.7f, .r_from = 9.0f, .r_to = 9.4f};
+    return true; }
+
+static void event(int id, const char *topic, const char *data)
+{
+    struct { esp_mqtt_client_handle_t client; const char *topic; int topic_len; const char *data; int data_len; } ev = {&g_cli, topic,
+        topic ? (int)strlen(topic) : 0, data, data ? (int)strlen(data) : 0};
+    g_h(NULL, "MQTT", id, &ev);
+}
+
+int main(void) {
+    log_add(1, 60, 30.0f, 20.0f, 10.0f, 10.0f);   // already in the log before the start: no meal message
+    mqtt_ha_start();
+    client_start();                                // what the task does first
+    event(MQTT_EVENT_CONNECTED, NULL, NULL);
+    const char *cmds[][2] = {{"opencatfeed/131415/cmd/tare", "PRESS"}, {"opencatfeed/131415/cmd/tare", "nein"},
+                             {"opencatfeed/131415/cmd/target_l", "45"}, {"opencatfeed/131415/cmd/target_r", "30.5"},
+                             {"opencatfeed/131415/cmd/target_r", "9999"}, {"opencatfeed/131415/cmd/target_r", "-1"},
+                             {"opencatfeed/131415/cmd/target_r", "12abc"}, {"opencatfeed/131415/cmd/target_r", "nan"},
+                             {"opencatfeed/131415/cmd/target_r", ""}, {"opencatfeed/999999/cmd/tare", "PRESS"},
+                             {"opencatfeed/131415/cmd/target_l", "0123456789012345678901234567890"}};
+    for (unsigned i = 0; i < sizeof cmds / sizeof cmds[0]; i++) event(MQTT_EVENT_DATA, cmds[i][0], cmds[i][1]);
+    tick();                                        // state; the old log entry is not a new meal
+    log_add(5, 30, 10.0f, 40.0f, 10.0f, 10.0f);    // refill by hand: no meal
+    log_add(1, 12, 40.0f, 39.6f, 10.0f, 10.0f);    // only sniffed (0.4 g): no meal
+    log_add(1, 95, 39.6f, 31.0f, 10.0f, 8.5f);     // meal: 8.6 + 1.5 = 10.1 g
+    tick();
+    char *st = state_json();
+    printf("STATE\t%s\n", st);
+    free(st);
+    g_have_meal = false;
+    st = state_json();
+    printf("STATE_NO_MEAL\t%s\n", st);
+    free(st);
+    // new broker settings: the task stops the old client (offline) and starts a new one
+    mqtt_cfg_t c = {.uri = "mqtt://192.0.2.11:1883"};
+    strcpy(g_nvs_uri, c.uri);
+    mqtt_ha_save(&c);
+    tick();
+    printf("END\n");
+    return 0;
+}

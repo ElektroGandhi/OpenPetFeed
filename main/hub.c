@@ -1,0 +1,694 @@
+// Hub state machine, reconstructed from:
+//  - mretallack/catfeeder CatFeeder.c (beacon/data/ack handling) and its MiWi.c (association, beacon)
+//  - plambrechtsen/pethublocal WemosPetHub main.cpp (same exchanges, own frame building)
+//  - catfeeder docs/Protocol.md captures of a real hub (hub->feeder DATA right after a beacon)
+#include "hub.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "nvs.h"
+#include "surepet_proto.h"
+#include "catlog.h"
+
+static const char *TAG = "hub";
+
+#define OUTBOX 8
+#define BODY_MAX 40
+
+typedef struct {
+    hub_dev_info_t info;
+    uint8_t out[OUTBOX][BODY_MAX];
+    uint8_t out_len[OUTBOX];
+    int out_head, out_count;
+    bool awaiting_ack;            // we sent DATA, waiting for radio 02
+    uint8_t awaiting_seq;
+    int64_t awaiting_since;
+    bool beacon_had_data;
+    uint8_t beacon_ack_seq;
+    bool assoc_pending;           // association response to repeat on MAC data request
+    int key;                      // key index of the current feeder session (see surepet_proto.c)
+} hubdev_t;
+
+static hubdev_t s_dev[HUB_MAX_DEVS];
+static SemaphoreHandle_t s_lock;
+static hub_event_cb_t s_cb;
+static uint8_t s_seq;             // SurePet radio sequence (byte 1) for our frames
+static uint16_t s_counter;        // message counter for our commands
+static int64_t s_pair_until_us;
+
+#define FEEDLOG 24
+#define FILL_MIN_G 2.0f      // rise between lid open and close that counts as a refill
+static hub_feed_t s_feeds[FEEDLOG];
+static int s_feed_head, s_feed_count;
+static volatile uint32_t s_tare_acks;
+
+// MiWi capability byte (catfeeder MiWi.c): Sleep=1, Role=PAN coordinator(2), ConnMode=all(0), CoordCap=1
+#define MIWI_CAPACITY 0x45
+
+static void event(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void event(const char *fmt, ...)
+{
+    char line[96];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof line, fmt, ap);
+    va_end(ap);
+    printf("E %s\n", line);
+    if (s_cb) s_cb(line);
+}
+
+static const char *short_id(const uint8_t ext[8])
+{
+    static char buf[8];
+    snprintf(buf, sizeof buf, "%02x%02x", ext[1], ext[0]);   // last two bytes of the MAC
+    return buf;
+}
+
+// ---------------------------------------------------------------- persistence
+// Only pairing data and settings are stored, in a fixed layout, so that growing
+// hub_dev_info_t never invalidates an existing pairing.
+typedef struct {
+    uint8_t used;
+    uint8_t ext[8];
+    uint16_t short_addr;
+    float target_l, target_r;
+} dev_persist_t;
+
+// Layout of hub_dev_info_t as stored by the first hub firmware (key "devs"), for migration
+typedef struct {
+    bool used;
+    uint8_t ext[8];
+    uint16_t short_addr;
+    bool online;
+    int64_t last_seen_us;
+    float battery_v, left_g, right_g;
+    uint8_t bowls;
+    bool lid_open;
+    float target_l, target_r;
+    int64_t last_event_us;
+} dev_info_v1_t;
+
+static void save(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("hub", NVS_READWRITE, &h) != ESP_OK) return;
+    dev_persist_t p[HUB_MAX_DEVS] = {0};
+    for (int i = 0; i < HUB_MAX_DEVS; i++) {
+        p[i].used = s_dev[i].info.used;
+        memcpy(p[i].ext, s_dev[i].info.ext, 8);
+        p[i].short_addr = s_dev[i].info.short_addr;
+        p[i].target_l = s_dev[i].info.target_l;
+        p[i].target_r = s_dev[i].info.target_r;
+    }
+    nvs_set_blob(h, "devs2", p, sizeof p);
+    nvs_set_u16(h, "counter", s_counter);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static void save_zero(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("hub", NVS_READWRITE, &h) != ESP_OK) return;
+    float z[HUB_MAX_DEVS][2];
+    for (int i = 0; i < HUB_MAX_DEVS; i++) {
+        z[i][0] = s_dev[i].info.zero_l;
+        z[i][1] = s_dev[i].info.zero_r;
+    }
+    nvs_set_blob(h, "zero", z, sizeof z);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+// Last known state per device, so the display shows real values right after a hub restart
+typedef struct {
+    uint8_t valid, key, bowls, lid_open;
+    float left_g, right_g, battery_v;
+} dev_last_t;
+
+static void save_last(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("hub", NVS_READWRITE, &h) != ESP_OK) return;
+    dev_last_t l[HUB_MAX_DEVS] = {0};
+    for (int i = 0; i < HUB_MAX_DEVS; i++) {
+        const hubdev_t *d = &s_dev[i];
+        l[i].valid = d->info.decoded;
+        l[i].key = (uint8_t)d->key;
+        l[i].bowls = d->info.bowls;
+        l[i].lid_open = d->info.lid_open;
+        l[i].left_g = d->info.left_g;
+        l[i].right_g = d->info.right_g;
+        l[i].battery_v = d->info.battery_v;
+    }
+    nvs_set_blob(h, "last", l, sizeof l);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static void load(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("hub", NVS_READWRITE, &h) != ESP_OK) return;
+    dev_persist_t p[HUB_MAX_DEVS];
+    size_t sz = sizeof p;
+    bool ok = nvs_get_blob(h, "devs2", p, &sz) == ESP_OK && sz == sizeof p;
+    if (!ok) {
+        dev_info_v1_t v1[HUB_MAX_DEVS];
+        sz = sizeof v1;
+        if (nvs_get_blob(h, "devs", v1, &sz) == ESP_OK && sz == sizeof v1) {
+            for (int i = 0; i < HUB_MAX_DEVS; i++) {
+                p[i].used = v1[i].used;
+                memcpy(p[i].ext, v1[i].ext, 8);
+                p[i].short_addr = v1[i].short_addr;
+                p[i].target_l = v1[i].target_l;
+                p[i].target_r = v1[i].target_r;
+            }
+            ok = true;
+            ESP_LOGI(TAG, "migrated pairing from old layout");
+        }
+    }
+    if (ok) {
+        for (int i = 0; i < HUB_MAX_DEVS; i++) {
+            memset(&s_dev[i].info, 0, sizeof s_dev[i].info);
+            s_dev[i].info.used = p[i].used;
+            memcpy(s_dev[i].info.ext, p[i].ext, 8);
+            s_dev[i].info.short_addr = p[i].short_addr;
+            s_dev[i].info.target_l = p[i].target_l;
+            s_dev[i].info.target_r = p[i].target_r;
+        }
+    }
+    nvs_get_u16(h, "counter", &s_counter);
+    dev_last_t last[HUB_MAX_DEVS];
+    size_t ls = sizeof last;
+    if (nvs_get_blob(h, "last", last, &ls) == ESP_OK && ls == sizeof last) {
+        for (int i = 0; i < HUB_MAX_DEVS; i++) {
+            if (!s_dev[i].info.used || !last[i].valid) continue;
+            s_dev[i].key = last[i].key;
+            s_dev[i].info.decoded = true;
+            s_dev[i].info.bowls = last[i].bowls;
+            s_dev[i].info.lid_open = last[i].lid_open;
+            s_dev[i].info.left_g = last[i].left_g;
+            s_dev[i].info.right_g = last[i].right_g;
+            s_dev[i].info.battery_v = last[i].battery_v;
+        }
+    }
+    float z[HUB_MAX_DEVS][2];
+    size_t zs = sizeof z;
+    if (nvs_get_blob(h, "zero", z, &zs) == ESP_OK && zs == sizeof z) {
+        for (int i = 0; i < HUB_MAX_DEVS; i++) {
+            s_dev[i].info.zero_l = z[i][0];
+            s_dev[i].info.zero_r = z[i][1];
+        }
+    }
+    nvs_close(h);
+}
+
+static hubdev_t *find(const uint8_t ext[8])
+{
+    for (int i = 0; i < HUB_MAX_DEVS; i++)
+        if (s_dev[i].info.used && memcmp(s_dev[i].info.ext, ext, 8) == 0) return &s_dev[i];
+    return NULL;
+}
+
+static hubdev_t *pick(int idx)
+{
+    if (idx >= 0) return idx < HUB_MAX_DEVS && s_dev[idx].info.used ? &s_dev[idx] : NULL;
+    for (int i = 0; i < HUB_MAX_DEVS; i++)
+        if (s_dev[i].info.used) return &s_dev[i];
+    return NULL;
+}
+
+// ---------------------------------------------------------------- outbox
+static bool enqueue(hubdev_t *d, const uint8_t *body, size_t len)
+{
+    if (len > BODY_MAX || d->out_count >= OUTBOX) return false;
+    int slot = (d->out_head + d->out_count) % OUTBOX;
+    memcpy(d->out[slot], body, len);
+    d->out_len[slot] = len;
+    d->out_count++;
+    return true;
+}
+
+static void queue_cmd(hubdev_t *d, uint8_t type, const uint8_t *data, size_t dlen)
+{
+    uint8_t body[BODY_MAX];
+    size_t n = sp_body(body, type, s_counter++, data, dlen);
+    enqueue(d, body, n);
+}
+
+static void queue_ack(hubdev_t *d, uint8_t acked_type, uint16_t counter)
+{
+    uint8_t data[3] = {acked_type, 0, 0};
+    uint8_t body[BODY_MAX];
+    size_t n = sp_body(body, SP_M_ACK, counter, data, sizeof data);   // ACK carries the device's counter
+    enqueue(d, body, n);
+}
+
+// ---------------------------------------------------------------- radio helpers
+static void send_short(hubdev_t *d, uint8_t type, uint8_t b2, uint8_t b3, int len)
+{
+    uint8_t p[4] = {type, s_seq++, b2, b3};
+    radio_tx_data(d->info.ext, p, len);
+}
+
+static void send_next_data(hubdev_t *d)
+{
+    uint8_t raw[SP_KEY_LEN];
+    size_t n = sp_build_data(raw, s_seq, SP_DIR_FROM_HUB, d->out[d->out_head], d->out_len[d->out_head], d->key);
+    if (!n) {   // too long for the known key: drop it
+        d->out_head = (d->out_head + 1) % OUTBOX;
+        d->out_count--;
+        return;
+    }
+    d->awaiting_seq = s_seq++;
+    d->awaiting_ack = true;
+    d->awaiting_since = esp_timer_get_time();
+    radio_tx_data(d->info.ext, raw, n);
+}
+
+static void finish_exchange(hubdev_t *d)
+{
+    // catfeeder: 09 = "send me your data", 0a = "nothing more"
+    uint8_t p[3] = {d->beacon_had_data ? SP_R_MORE : SP_R_END, s_seq++, d->beacon_ack_seq++};
+    radio_tx_data(d->info.ext, p, sizeof p);
+}
+
+static void send_beacon(void)
+{
+    // MiWi SendBeacon(): superframe FF, capacity, GTS 00, pending 00, protocol 7E, version 02, 00
+    const uint8_t pl[] = {0xFF, MIWI_CAPACITY, 0x00, 0x00, 0x7E, 0x02, 0x00};
+    radio_tx_beacon(pl, sizeof pl);
+}
+
+static void send_assoc_response(hubdev_t *d)
+{
+    const uint8_t pl[4] = {0x02, d->info.short_addr & 0xFF, d->info.short_addr >> 8, 0x00};
+    radio_tx_cmd(d->info.ext, pl, sizeof pl);
+}
+
+// ---------------------------------------------------------------- message handling
+static void handle_messages(hubdev_t *d, const uint8_t *plain, size_t len)
+{
+    sp_msg_t m[SP_MAX_MSGS];
+    int n = sp_parse(plain, len, d->key, m, SP_MAX_MSGS);
+    const char *id = short_id(d->info.ext);
+    for (int i = 0; i < n; i++) {
+        const uint8_t *v = m[i].data;
+        switch (m[i].type) {
+        case SP_M_FEED:
+            if (m[i].known >= 27) {
+                static const char *act[] = {"Tier auf", "Tier zu", "Eindringling", "?", "Hand auf", "Hand zu", "Tara"};
+                uint8_t a = v[7];
+                float l0 = sp_i32(&v[11]) / 100.0f, l1 = sp_i32(&v[15]) / 100.0f;
+                float r0 = sp_i32(&v[19]) / 100.0f, r1 = sp_i32(&v[23]) / 100.0f;
+                bool closing = (a == 1 || a == 2 || a == 5);
+                d->info.bowls = v[10];
+                d->info.left_g = closing ? l1 : l0;
+                d->info.right_g = closing ? r1 : r0;
+                d->info.lid_open = (a == 0 || a == 4);
+                d->info.lid_animal = (a == 0);
+                d->info.last_event_us = esp_timer_get_time();
+                if (closing) {
+                    hub_feed_t *fe = &s_feeds[s_feed_head];
+                    fe->t_us = d->info.last_event_us;
+                    time_t now = time(NULL);
+                    fe->unix_t = now > 1735689600 ? (int64_t)now : 0;
+                    fe->l_from = l0; fe->l_to = l1; fe->r_from = r0; fe->r_to = r1;
+                    fe->action = a;
+                    fe->secs = v[8] | (v[9] << 8);
+                    fe->eaten_l = l0 - l1;
+                    fe->eaten_r = r0 - r1;
+                    s_feed_head = (s_feed_head + 1) % FEEDLOG;
+                    if (s_feed_count < FEEDLOG) s_feed_count++;
+                    // persistent history (survives restarts)
+                    const catlog_entry_t ce = {.unix_t = fe->unix_t, .action = a, .secs = fe->secs,
+                                               .l_from = l0, .l_to = l1, .r_from = r0, .r_to = r1};
+                    catlog_append(&ce);
+                    // a clear rise while the lid was open = the bowl was refilled
+                    if (l1 - l0 > FILL_MIN_G) d->info.fill_l = l1;
+                    if (r1 - r0 > FILL_MIN_G) d->info.fill_r = r1;
+                }
+                if (closing)
+                    event("%s %s %us L%.1f>%.1f R%.1f>%.1f", id, a < 7 ? act[a] : "?",
+                          v[8] | (v[9] << 8), l0, l1, r0, r1);
+                else
+                    event("%s %s L%.1f R%.1f", id, a < 7 ? act[a] : "?", l0, r0);
+            }
+            break;
+        case SP_M_INFO:
+            if (m[i].known >= 8) {
+                d->info.hw = (uint16_t)sp_i32(&v[0]);
+                d->info.fw = (uint16_t)sp_i32(&v[4]);
+                event("%s Hardware %u Firmware %u", id, d->info.hw, d->info.fw);
+            }
+            break;
+        case SP_M_BATTERY:
+            if (m[i].known >= 4) {
+                d->info.battery_v = sp_i32(v) / 1000.0f;
+                event("%s Akku %.2f V", id, d->info.battery_v);
+            }
+            break;
+        case SP_M_ACK:
+            if (m[i].known >= 1 && v[0] == SP_M_ZERO) {
+                // The feeder confirms the tara but keeps reporting the same raw values, so the
+                // hub applies it: the last reported (empty) readings become the zero point.
+                d->info.zero_l = d->info.left_g;
+                d->info.zero_r = d->info.right_g;
+                save_zero();
+                s_tare_acks++;
+            }
+            event("%s bestaetigt Befehl %02x", id, m[i].known ? v[0] : 0xff);
+            break;
+        case SP_M_CONFIG:
+            if (m[i].known >= 5) {
+                int32_t val = sp_i32(&v[1]);
+                if (v[0] == 0x0a) d->info.target_l = val / 100.0f;
+                if (v[0] == 0x0b) d->info.target_r = val / 100.0f;
+                if (v[0] == 0x0c) d->info.bowls = (uint8_t)val;
+                if (v[0] == 0x0d) d->info.close_delay_ms = (uint16_t)val;
+                if (v[0] == 0x0a || v[0] == 0x0b || v[0] == 0x17 || v[0] == 0x18)
+                    event("%s Config %02x = %.2f g", id, v[0], val / 100.0f);
+                else
+                    event("%s Config %02x = %ld", id, v[0], (long)val);
+            }
+            break;
+        default:
+            event("%s Nachricht %02x (%u B)", id, m[i].type, m[i].data_len);
+            break;
+        }
+        if (m[i].type != SP_M_ACK) queue_ack(d, m[i].type, m[i].counter);
+    }
+}
+
+// ---------------------------------------------------------------- public
+void hub_init(hub_event_cb_t cb)
+{
+    s_cb = cb;
+    s_lock = xSemaphoreCreateMutex();
+    s_seq = (uint8_t)(esp_timer_get_time() >> 4);
+    load();
+    for (int i = 0; i < HUB_MAX_DEVS; i++) s_dev[i].info.close_delay_ms = 0xffff;   // unknown until reported
+
+    // refill the on-screen history from the persistent log (oldest first into the ring)
+    static catlog_entry_t hist[FEEDLOG];
+    int nh = catlog_read(hist, FEEDLOG, 0);
+    int64_t now_us = esp_timer_get_time();
+    time_t now = time(NULL);
+    for (int k = nh - 1; k >= 0; k--) {
+        hub_feed_t *fe = &s_feeds[s_feed_head];
+        memset(fe, 0, sizeof *fe);
+        fe->unix_t = hist[k].unix_t;
+        fe->t_us = now_us - (int64_t)(now - (time_t)hist[k].unix_t) * 1000000;
+        fe->action = hist[k].action;
+        fe->secs = hist[k].secs;
+        fe->l_from = hist[k].l_from; fe->l_to = hist[k].l_to;
+        fe->r_from = hist[k].r_from; fe->r_to = hist[k].r_to;
+        fe->eaten_l = hist[k].l_from - hist[k].l_to;
+        fe->eaten_r = hist[k].r_from - hist[k].r_to;
+        s_feed_head = (s_feed_head + 1) % FEEDLOG;
+        if (s_feed_count < FEEDLOG) s_feed_count++;
+    }
+    // last refill per bowl from the persistent log (newest first)
+    static catlog_entry_t scan[64];
+    bool got_l = false, got_r = false;
+    for (uint32_t skip = 0; skip < 2048 && !(got_l && got_r);) {
+        int ns = catlog_read(scan, 64, skip);
+        if (ns <= 0) break;
+        for (int k = 0; k < ns; k++) {
+            if (!got_l && scan[k].l_to - scan[k].l_from > FILL_MIN_G) { s_dev[0].info.fill_l = scan[k].l_to; got_l = true; }
+            if (!got_r && scan[k].r_to - scan[k].r_from > FILL_MIN_G) { s_dev[0].info.fill_r = scan[k].r_to; got_r = true; }
+        }
+        skip += ns;
+    }
+
+    bool any = false;
+    for (int i = 0; i < HUB_MAX_DEVS; i++) {
+        if (s_dev[i].info.used) {
+            any = true;
+            event("bekannt: %s", short_id(s_dev[i].info.ext));
+        }
+    }
+    if (!any) hub_pairing_open(300);   // fresh hub: open pairing for 5 minutes
+}
+
+void hub_pairing_open(uint32_t seconds)
+{
+    s_pair_until_us = esp_timer_get_time() + (int64_t)seconds * 1000000;
+    event("Koppeln offen %lus - Connect am Napf druecken", (unsigned long)seconds);
+}
+
+uint32_t hub_pairing_remaining(void)
+{
+    int64_t r = s_pair_until_us - esp_timer_get_time();
+    return r > 0 ? (uint32_t)(r / 1000000) : 0;
+}
+
+static void handle_command(const radio_frame_t *f, const mac_hdr_t *h, const uint8_t *pl, uint8_t n)
+{
+    bool pairing = hub_pairing_remaining() > 0;
+    switch (pl[0]) {
+    case 0x07:   // beacon request (broadcast, no source address)
+        if (pairing || pick(-1)) send_beacon();
+        break;
+    case 0x01: { // association request
+        if (h->src_mode != 3) break;
+        hubdev_t *d = find(h->src);
+        if (!d) {
+            if (!pairing) {
+                event("Koppelanfrage %s ignoriert (Koppeln aus)", short_id(h->src));
+                break;
+            }
+            for (int i = 0; i < HUB_MAX_DEVS && !d; i++) {
+                if (!s_dev[i].info.used) {
+                    d = &s_dev[i];
+                    memset(d, 0, sizeof *d);
+                    d->info.used = true;
+                    memcpy(d->info.ext, h->src, 8);
+                    // catfeeder MiWi: short = handle+1, bit 7 set for devices that sleep (cap bit0 = 0)
+                    uint8_t cap = n > 1 ? pl[1] : 0;
+                    d->info.short_addr = (uint16_t)(i + 1) | ((cap & 0x01) ? 0 : 0x80);
+                    d->info.close_delay_ms = 0xffff;
+                }
+            }
+            if (!d) {
+                event("Geraeteliste voll");
+                break;
+            }
+            save();
+            event("Gekoppelt: %s (short %04x)", short_id(d->info.ext), d->info.short_addr);
+        }
+        d->assoc_pending = true;
+        send_assoc_response(d);
+        break;
+    }
+    case 0x04: { // MAC data request: device polls for pending data (e.g. association response)
+        hubdev_t *d = h->src_mode == 3 ? find(h->src) : NULL;
+        if (d && d->assoc_pending) send_assoc_response(d);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void hub_handle_frame(const radio_frame_t *f, const mac_hdr_t *h)
+{
+    if (!h->ok || h->hdr_len >= f->len) return;
+    const uint8_t *pl = &f->data[h->hdr_len];
+    uint8_t n = f->len - h->hdr_len;
+
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (h->frame_type == 3) {
+        handle_command(f, h, pl, n);
+        xSemaphoreGive(s_lock);
+        return;
+    }
+    if (h->frame_type != 1 || h->src_mode != 3) {
+        xSemaphoreGive(s_lock);
+        return;
+    }
+    hubdev_t *d = find(h->src);
+    if (!d) {
+        if (pl[0] == SP_R_BEACON || pl[0] == SP_R_DATA || pl[0] == SP_R_START)
+            event("unbekanntes Geraet %s (Typ %02x)", short_id(h->src), pl[0]);
+        xSemaphoreGive(s_lock);
+        return;
+    }
+    bool was_online = d->info.online;
+    d->info.online = true;
+    d->info.last_seen_us = f->t_us;
+    d->info.rssi = f->rssi;
+    d->assoc_pending = false;
+    if (!was_online) event("%s online", short_id(d->info.ext));
+
+    switch (pl[0]) {
+    case SP_R_START:         // device (re)started -> 14 seq <their seq> 00
+        send_short(d, SP_R_START_ACK, n > 1 ? pl[1] : 0, 0x00, 4);
+        d->awaiting_ack = false;
+        break;
+
+    case SP_R_BEACON:
+        d->info.beacons++;
+        d->beacon_had_data = n > 2 && pl[2] != 0;
+        if (d->out_count > 0 && !d->awaiting_ack) send_next_data(d);
+        else if (!d->awaiting_ack) finish_exchange(d);
+        break;
+
+    case SP_R_DATA: {
+        uint8_t plain[SP_KEY_LEN];
+        d->info.data_rx++;
+        d->info.last_activity_us = f->t_us;
+        int key = n <= SP_KEY_LEN ? sp_decrypt(pl, n, plain) : -1;
+        if (key >= 0) {
+            d->key = key;
+            d->info.right_approx = (key == 1);
+            d->info.decoded = true;
+            d->info.need_restart = false;
+            handle_messages(d, plain, n);
+            save_last();
+        } else {
+            d->info.data_undecoded++;
+            // the key depends on the feeder's start handshake; after a fresh start (batteries
+            // out/in) the feeder uses a key we know
+            if (!d->info.need_restart) event("%s Daten unlesbar - Napf neu starten", short_id(d->info.ext));
+            d->info.need_restart = true;
+        }
+        send_short(d, SP_R_ACK, n > 1 ? pl[1] : 0, 0x00, 4);   // 02 seq <their seq> 00
+        break;
+    }
+
+    case SP_R_ACK:           // device acknowledged our DATA
+        if (d->awaiting_ack && n > 2 && pl[2] == d->awaiting_seq) {
+            d->awaiting_ack = false;
+            d->out_head = (d->out_head + 1) % OUTBOX;
+            d->out_count--;
+            if (d->out_count > 0) send_next_data(d);
+            else finish_exchange(d);
+        }
+        break;
+
+    case SP_R_END:
+    default:
+        break;
+    }
+    xSemaphoreGive(s_lock);
+}
+
+void hub_tick(void)
+{
+    static int64_t last_save;
+    int64_t now = esp_timer_get_time();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    for (int i = 0; i < HUB_MAX_DEVS; i++) {
+        hubdev_t *d = &s_dev[i];
+        if (!d->info.used) continue;
+        if (d->awaiting_ack && now - d->awaiting_since > 300000) d->awaiting_ack = false;   // retry at next beacon
+        if (d->info.online && now - d->info.last_seen_us > 60LL * 1000000) {
+            d->info.online = false;
+            event("%s offline", short_id(d->info.ext));
+        }
+    }
+    xSemaphoreGive(s_lock);
+    if (now - last_save > 600LL * 1000000) {   // counter persistence every 10 min
+        last_save = now;
+        save();
+    }
+}
+
+bool hub_cmd_zero(int idx, uint8_t which)
+{
+    // PetHubLocal generate.py ZEROSCALE: 0d .. 00 19 00 00 00 03 00 00 00 00 01 SS
+    const uint8_t data[] = {0x00, 0x19, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01, which};
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    hubdev_t *d = pick(idx);
+    if (d) queue_cmd(d, SP_M_ZERO, data, sizeof data);
+    xSemaphoreGive(s_lock);
+    if (d) event("Tara gesendet, wartet auf Napf");
+    return d != NULL;
+}
+
+bool hub_cmd_target(int idx, uint8_t bowl, float grams)
+{
+    int32_t v = (int32_t)(grams * 100.0f + 0.5f);
+    const uint8_t data[] = {bowl ? 0x0b : 0x0a, v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF};
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    hubdev_t *d = pick(idx);
+    if (d) {
+        queue_cmd(d, SP_M_CONFIG, data, sizeof data);
+        if (bowl) d->info.target_r = grams; else d->info.target_l = grams;
+        save();
+    }
+    xSemaphoreGive(s_lock);
+    if (d) event("Ziel %s %.0f g gesendet", bowl ? "rechts" : "links", grams);
+    return d != NULL;
+}
+
+bool hub_cmd_close_delay(int idx, uint16_t ms)
+{
+    // PetHubLocal SETCLOSEDELAY: 09 .. 0d LL LL LL LL
+    const uint8_t data[] = {0x0d, ms & 0xFF, ms >> 8, 0x00, 0x00};
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    hubdev_t *d = pick(idx);
+    if (d) {
+        queue_cmd(d, SP_M_CONFIG, data, sizeof data);
+        d->info.close_delay_ms = ms;
+    }
+    xSemaphoreGive(s_lock);
+    if (d) event("Schliessen %u ms gesendet", ms);
+    return d != NULL;
+}
+
+uint32_t hub_tare_acks(void) { return s_tare_acks; }
+
+bool hub_cmd_get(int idx, uint8_t msg_type)
+{
+    uint8_t data[2] = {msg_type, 0xff};
+    size_t dl = (msg_type == SP_M_CONFIG || msg_type == SP_M_TAG) ? 2 : 1;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    hubdev_t *d = pick(idx);
+    if (d) queue_cmd(d, SP_M_GET, data, dl);
+    xSemaphoreGive(s_lock);
+    return d != NULL;
+}
+
+bool hub_get_dev(int idx, hub_dev_info_t *out)
+{
+    if (idx < 0 || idx >= HUB_MAX_DEVS) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    *out = s_dev[idx].info;
+    xSemaphoreGive(s_lock);
+    return out->used;
+}
+
+void hub_forget_all(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    memset(s_dev, 0, sizeof s_dev);
+    save();
+    save_last();
+    xSemaphoreGive(s_lock);
+    event("alle Geraete vergessen");
+}
+
+int hub_get_feeds(hub_feed_t *out, int max)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    int n = s_feed_count < max ? s_feed_count : max;
+    for (int i = 0; i < n; i++) out[i] = s_feeds[(s_feed_head - 1 - i + FEEDLOG) % FEEDLOG];
+    xSemaphoreGive(s_lock);
+    return n;
+}
+
+void hub_totals(float *eaten_g, int *meals)
+{
+    uint32_t m = 0;
+    catlog_totals(eaten_g, &m, NULL);     // lifetime, from the persistent log
+    *meals = (int)m;
+}
