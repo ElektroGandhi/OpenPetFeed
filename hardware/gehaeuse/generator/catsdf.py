@@ -1,4 +1,4 @@
-"""SDF-Modell 'Cool Cat' v2: sitzender, braun-schwarz getigerter Cartoon-Kater mit Display-Blindenbrille.
+"""SDF-Modell 'Milow': sitzender, braun-schwarz getigerter Cartoon-Kater mit Display-Sonnenbrille.
 Koordinaten (mm, real): x = rechts (Betrachter), y = nach hinten (Kater schaut nach -y), z = oben.
 - Katze in Design-Koordinaten, Skalierung S.
 - Kopf ist gegenüber dem Körper geneigt/gedreht (lebendiger); alles Kopf-bezogene wird in
@@ -142,7 +142,9 @@ def parts0(q, qh):
 STRIPE_WMUL = 1.65     # globaler Breitenfaktor der Tigerstreifen
 KOPF_LO = 1.08
 RUMPF_LO = 0.85        # ab welchem Winkel (0 = Bauchmitte) die Rumpfstreifen beginnen
-RUMPF_STREIFEN = [(9, 2.8), (18, 3.1), (27, 3.3), (36, 3.4), (45, 3.4), (54, 3.3), (62, 3.2), (70, 3.0), (78, 2.8), (85, 2.4)]
+# 14 Rumpfstreifen je Seite (Höhe z, Breite) - 40 % mehr als zuvor, dafür etwas schmaler
+RUMPF_STREIFEN = [(7, 2.2), (13, 2.4), (19, 2.6), (25, 2.7), (31, 2.8), (37, 2.8), (43, 2.8), (49, 2.7), (55, 2.7),
+                  (61, 2.6), (67, 2.5), (73, 2.4), (79, 2.2), (85, 1.9)]
 
 def tiger(along, across, c, w, lo, hi, taper_lo=0.35, taper_hi=0.35, seed=0.0):
     """Organischer Tigerstreifen: verläuft entlang 'along' (Winkel/Länge), Mittellinie c(along) in 'across'.
@@ -165,8 +167,8 @@ def body_stripes0(q):
         if zi >= 58:                                       # Oberkörper: Streifen greifen weiter nach vorn
             lo = 0.45 + 0.1 * np.sin(seed * 2.3)
         d = np.minimum(d, tiger(phi, z, c, w, lo, np.pi + 0.35, 0.45, 0.05, seed))
-    # Brust: V-förmige 'Tabby-Halsketten', in der Mitte offen, Enden spitz
-    for zc, w, sd in ((76.0, 2.4, 0.5), (83.0, 2.2, 1.7)):
+    # Brust: 3 V-förmige 'Tabby-Halsketten', in der Mitte offen, Enden spitz
+    for zc, w, sd in ((68.0, 2.1, 2.9), (74.5, 2.1, 0.5), (81.0, 1.9, 1.7)):
         front = sstep(-14, -22, y)                         # nur auf der Vorderseite
         st = tiger(np.abs(x), z, zc + 0.42 * np.abs(x) + 0.8 * np.sin(np.abs(x) * 0.6 + sd), w, 2.5, 19.0, 0.35, 0.35, sd)
         d = np.minimum(d, st + (1 - front) * 5)
@@ -175,38 +177,90 @@ def body_stripes0(q):
         ang = np.arctan2(z - 20, -(y - 12))               # Winkel um Keulenmitte (Seitenansicht)
         rr = np.sqrt((y - 12) ** 2 + (z - 20) ** 2)
         sidem = sstep(14, 22, sx * x)
-        for R, a0, a1, w, sd in [(7, 0.3, 2.3, 2.0, 2.2), (13.5, 0.2, 2.3, 2.4, 0.4), (20, 0.5, 2.0, 2.5, 1.3)]:
+        for R, a0, a1, w, sd in [(5.5, 0.3, 2.3, 1.7, 2.2), (10.5, 0.2, 2.3, 2.0, 0.4), (15.5, 0.3, 2.2, 2.1, 1.3), (20.5, 0.5, 2.0, 2.2, 2.7)]:
             st = tiger(ang, rr, R + 1.2 * np.sin(ang * 3 + sd), w, a0, a1, 0.4, 0.4, sd)
             d = np.minimum(d, st + (1 - sidem) * 5)
-    # Vorderbeine: 2 kurze, spitz auslaufende Striche außen (keine geraden Ringe mehr)
+    # Vorderbeine: 3 kurze, spitz auslaufende Striche außen (keine geraden Ringe)
     for sx in (-1, 1):
         lx = sx * x - 12.0
         legang = np.arctan2(lx, -(y + 21))                # 0 = vorne am Bein, + = außen
-        for zi, sd in ((26, 0.3), (40, 1.1)):
+        for zi, sd in ((21, 0.3), (32, 1.1), (43, 2.4)):
             c = zi + 1.5 * np.sin(legang * 2 + sd)
-            st = tiger(legang, z, c, 2.2, 0.15, 2.4, 0.5, 0.3, sd)
+            st = tiger(legang, z, c, 1.9, 0.15, 2.4, 0.5, 0.3, sd)
             d = np.minimum(d, st + (1 - sstep(8, 12, sx * x)) * 5)
-    # Schwanz: 8 Ringe (vorher 7), wellig
+    # Schwanz: 11 Ringe, wellig
     t = chain_param(q, TAIL_PTS0)
-    ring = np.abs(((t * 8.0 + 0.04 * np.sin(x * 0.5)) % 1.0) - 0.5) * (1.0 / 8.0) * 95.0 - 2.3 * STRIPE_WMUL
+    ring = np.abs(((t * 11.0 + 0.04 * np.sin(x * 0.5)) % 1.0) - 0.5) * (1.0 / 11.0) * 95.0 - 1.6 * STRIPE_WMUL
     near_tail = chain(q, TAIL_PTS0, [r + 3 for r in TAIL_R0])
     d = np.minimum(d, np.maximum(ring, near_tail))
     d = np.minimum(d, sph(q, TAIL_PTS0[-1], 6.5))
     return d
 
+# Rückenstreifen (wie bei Milow): ein schwarzer Streifen genau auf der Wirbelsäule - am Kopf schmal, über dem Rücken
+# breit, zum Schwanz hin wieder schmal, dann oben auf dem Schwanz entlang.
+SPINE_Z = [10, 16, 24, 34, 46, 56, 66, 76, 84, 92, 97]             # Höhe am Rücken (Design)
+SPINE_W = [3.6, 4.8, 6.8, 9.4, 11.0, 11.0, 9.6, 7.0, 4.8, 3.6, 3.2]  # halbe Breite
+# Lendenbereich -> Schwanzansatz -> oben auf dem Schwanz (auf die Oberfläche projiziert, siehe _spine_tail_pts)
+SPINE_TAIL_GUESS = [(0, 36, 14), (6, 35, 13), (12, 31, 14), (27, 29, 13.7), (40, 14, 13.5), (45, -6, 13.1), (42, -26, 13.1), (35, -39, 14.2)]
+SPINE_TAIL_W = [3.6, 3.4, 3.2, 2.9, 2.6, 2.3, 2.0, 1.6]
+_SPINE_TAIL = None
+
+def _spine_tail_pts():
+    """Leitpunkte des Schwanzstücks auf die Körperoberfläche ziehen (einmalig, Newton-Schritte entlang des Gradienten)."""
+    global _SPINE_TAIL
+    if _SPINE_TAIL is None:
+        p = np.asarray(SPINE_TAIL_GUESS, np.float32) * S
+        e = 0.05
+        for _ in range(10):
+            d = body(p)
+            g = np.stack([(body(p + np.array(v, np.float32) * e) - d) / e for v in np.eye(3)], 1)
+            p = p - (d / np.maximum((g * g).sum(1), 1e-6))[:, None] * g
+        _SPINE_TAIL = (p / S).astype(np.float32)
+    return _SPINE_TAIL
+
+def spine0(q, qh):
+    x, y, z = q[:, 0], q[:, 1], q[:, 2]
+    # Rumpf: Band um die Mittellinie des Rückens; zum Hals hin in Kopf-Koordinaten (Kopf ist geneigt/gedreht),
+    # damit der Streifen an der Trennfläche nahtlos in den Kopf übergeht
+    b = sstep(68.0, 86.0, z)
+    xe = x * (1 - b) + qh[:, 0] * b
+    phi = np.arctan2(np.abs(x), -(y - 4.0))
+    back = sstep(np.pi - 1.05, np.pi - 0.75, phi)
+    w = np.interp(z, SPINE_Z, SPINE_W) * (1 + 0.10 * np.sin(z * 0.31))
+    c = 0.8 * np.sin(z * 0.17)
+    d = np.abs(xe - c) - w * (0.92 + 0.08 * np.sin(z * 0.9))
+    d = d + (1 - back) * 6 + np.maximum(SPINE_Z[0] - z, 0) * 2 + np.maximum(z - SPINE_Z[-1], 0) * 2
+    # Kopf: schmal, vom Scheitel (hinter dem mittleren Stirnstreifen) über den Hinterkopf bis zum Hals
+    xh, yh, zh = qh[:, 0], qh[:, 1], qh[:, 2]
+    th = np.arctan2(yh - HEAD_C0[1], zh - HEAD_C0[2])                 # 0 = Scheitel, pi/2 = Hinterkopf
+    wh = np.interp(th, [0.2, 0.6, 1.5, 2.5], [2.2, 2.8, 3.0, 3.3])
+    dh = np.abs(xh - 0.5 * np.sin(th * 3.0)) - wh
+    dh = dh + np.maximum(0.25 - th, 0) * 30 + np.maximum(th - 2.6, 0) * 30
+    d = np.minimum(d, dh)
+    # Lende -> Schwanz: Röhre um die Leitlinie auf der Oberfläche, Breite nimmt zur Schwanzspitze ab
+    pts = _spine_tail_pts()
+    dt = np.full(len(q), 1e3, np.float32)
+    for i in range(len(pts) - 1):
+        a, bb = pts[i], pts[i + 1]; ba = bb - a
+        h = np.clip(((q - a) @ ba) / (ba @ ba), 0, 1)
+        r = SPINE_TAIL_W[i] + (SPINE_TAIL_W[i + 1] - SPINE_TAIL_W[i]) * h
+        dt = np.minimum(dt, np.linalg.norm(q - a - h[:, None] * ba, axis=-1) - r)
+    return np.minimum(d, dt)
+
 def head_stripes0(qh):
     x, y, z = qh[:, 0], qh[:, 1], qh[:, 2]
     d = np.full(len(qh), 1e3, np.float32)
-    # Stirn/Scheitel: 3 Garfield-Streifen + 2 kürzere seitlich (vorher 3)
-    for xi, w, ln, sd in [(-9, 2.7, 30, 0.2), (0, 3.0, 34, 1.0), (9, 2.7, 30, 1.9), (-17, 2.0, 18, 2.6), (17, 2.0, 18, 3.3)]:
+    # Stirn/Scheitel: 3 Garfield-Streifen + 4 kürzere seitlich
+    for xi, w, ln, sd in [(-9, 2.7, 30, 0.2), (0, 3.0, 34, 1.0), (9, 2.7, 30, 1.9), (-17, 2.0, 18, 2.6), (17, 2.0, 18, 3.3),
+                          (-24, 1.6, 12, 4.1), (24, 1.6, 12, 4.7)]:
         c = xi * (1 + 0.004 * (y + 30)) + 1.2 * np.sin(y * 0.18 + sd)
         st = tiger(y, x, c, w, -31, -31 + ln, 0.12, 0.6, sd)      # von der Stirn nach hinten über den Scheitel
         d = np.minimum(d, st + (1 - sstep(145, 150, z)) * 5)
-    # Hinterkopf / Kopfseiten: 4 Streifen (vorher 3), laufen nach vorne spitz aus
+    # Hinterkopf / Kopfseiten: 7 Streifen je Seite, laufen nach vorne spitz aus
     phih = np.arctan2(np.abs(x), -(y - HEAD_C0[1]))
     headmask = sstep(94, 102, z)
     sideh = np.sign(x) + (x == 0)
-    for i, (zi, w) in enumerate([(104, 2.3), (114, 2.6), (124, 2.7), (134, 2.6), (144, 2.3)]):
+    for i, (zi, w) in enumerate([(100, 1.9), (107, 2.1), (114, 2.2), (121, 2.3), (128, 2.2), (135, 2.1), (142, 1.9)]):
         sd = i * 2.1 + (sideh > 0) * 0.7
         c = zi + 2.0 * np.sin(phih * 3.0 + sd) + 0.8 * np.sin(phih * 7 + sd)
         st = tiger(phih, z, c, w, KOPF_LO + 0.1 * np.sin(sd), np.pi + 0.3, 0.5, 0.05, sd)
@@ -395,7 +449,7 @@ def regions(p, P=None):
     beige = np.minimum(P['jowls'] - 1.0, P['chin'] - 1.0)
     R['beige'] = np.minimum(beige, ell(q, (0, -33, 46), (17, 13, 28)) * S)
     R['mouth'] = mouth0(qh) * S
-    R['black'] = np.minimum(body_stripes0(q), head_stripes0(qh)) * S
+    R['black'] = np.minimum(np.minimum(body_stripes0(q), head_stripes0(qh)), spine0(q, qh)) * S
     return R
 
 PRIORITY = ['temples', 'nose', 'mouth', 'inner_ear', 'white', 'beige', 'black']

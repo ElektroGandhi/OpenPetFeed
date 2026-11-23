@@ -1,0 +1,194 @@
+<p align="center"><img src="docs/bilder/milow.svg" width="150" alt="Milow, the OpenCatFeed mascot"></p>
+
+<h1 align="center">OpenCatFeed</h1>
+
+<p align="center"><b>Milow's feeder hub: offline, inside a cat, with eyes.</b><br>
+The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
+
+<p align="center">
+<img alt="Version" src="https://img.shields.io/badge/version-1.1.0-e8873a">
+<img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
+<img alt="Offline" src="https://img.shields.io/badge/cloud-none-2fa592">
+<img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
+<img alt="3D printing" src="https://img.shields.io/badge/3D%20print-5%20colours-7a4a23">
+<img alt="License" src="https://img.shields.io/badge/license-MIT%20%2B%20CC%20BY--SA-blue">
+</p>
+
+<p align="center"><a href="README.md">🇩🇪 Deutsche Version</a></p>
+
+![Milow with display sunglasses and the app on a phone](docs/bilder/titelbild.png)
+
+## The story
+
+This is **Milow**. Milow is a tabby tomcat with a black stripe right along his spine – and he has arthritis. To make
+sure his food actually ends up in Milow and not in the dog, we got a **SurePet Feeder Connect**: the lid only opens
+for Milow's microchip.
+
+Of course we wanted the smart features too. How much did he eat? When? Is the bowl still full? For that, though, we
+would have needed another hub for about €100 – plus a cloud account.
+
+My wife looked at it and said: **"Solve this."**
+
+The result is **OpenCatFeed**: a little 3D-printed Milow that sits next to the feeder. His sunglasses are a display,
+and his eyes show how full the bowls are. Inside him an ESP32-C6 talks to the feeder directly over the air – no cloud
+at all. For the phone there is a home-screen app that Milow serves himself: no app store, no account, just tap and go.
+
+<p align="center"><img src="docs/bilder/augen.gif" width="560" alt="Milow's eyes: full bowls, blinking, eating, content, half full"></p>
+<p align="center"><sub>Full bowls · blink · Milow eats · content "^ ^" · eyes only as open as the bowls are full · refilled.
+Rendered with the actual firmware code.</sub></p>
+
+## What Milow does
+
+| | |
+|---|---|
+| 👀 **Eyes instead of numbers** | Each eye is as open as its bowl is full – left green, right amber. Empty means: eyelid closed. While Milow eats, the pupils get big and fidgety; afterwards a content "^ ^". |
+| 📱 **Home-screen app** | Today, history, insights and feeder settings, with your cat's name and photo – every phone shows the same cat. Light and dark, small screens too. |
+| 🔌 **No cloud** | No account, no original hub, no internet needed. Everything stays in your own Wi-Fi. |
+| 🏠 **Home Assistant** | Optional via MQTT discovery: weights, last meal, meal duration, lid, cat at the bowl, tare, target weight. |
+| ⚖️ **Tare & target weight** | On the display or in the app, with a confirmation step – so nobody changes something by accident. |
+| 🌙 **Night mode** | Display off at night, a tap wakes it. Adjustable brightness. |
+| 🖨️ **Print your own** | Ready-made Bambu projects for X1C, P1S and A1 in 5 colours. Everything snaps together, no glue. |
+
+## How it works
+
+```mermaid
+flowchart LR
+    N["🥣 Feeder Connect<br/>(the bowl)"] <-- "radio (IEEE 802.15.4)" --> M["🐈 Milow<br/>ESP32-C6 + display"]
+    M <-- "Wi-Fi" --> A["📱 home-screen app"]
+    M -. "MQTT, optional" .-> H["🏠 Home Assistant"]
+```
+
+Milow replaces the original hub: he pairs with the feeder, receives lid, weights and battery, sends tare and target
+weight and keeps the history (about 32,000 events). The app gets everything directly from him.
+
+## Build one in 5 steps
+
+1. **Print** – open `hardware/gehaeuse/3mf/Milow_X1C.3mf` (or `_P1S`, `_A1`) in Bambu Studio and print, about 24 h.
+2. **Flash** – connect the board via USB-C and flash a single file (see [below](#flashing-the-firmware)).
+3. **Assemble** – screw the display into the glasses, pull two wires through the cat, solder the micro-USB socket, snap everything together.
+4. **Wi-Fi** – on first start Milow shows the setup network and its own password. Connect your phone, enter your home Wi-Fi.
+5. **Pair** – tap "Koppeln" (pair) on the display, then press Connect on the feeder. Done – Milow is watching.
+
+👉 Step by step (German): **[assembly guide](docs/AUFBAU.md)** · all parts: **[bill of materials](docs/STUECKLISTE.md)**
+
+## Pictures
+
+| Eyes behind the sunglasses | Tap: the numbers | Statistics with name and photo |
+|:---:|:---:|:---:|
+| <img src="docs/display/01_augen.png" width="270" alt="Display: eyes"> | <img src="docs/display/02_napf.png" width="270" alt="Display: bowls"> | <img src="docs/display/07_statistik.png" width="270" alt="Display: statistics"> |
+| **Target weight via −/+ only** | **History** | **Setup: big password** |
+| <img src="docs/display/04_ziel_200g.png" width="270" alt="Display: target weight"> | <img src="docs/display/06_verlauf.png" width="270" alt="Display: history"> | <img src="docs/display/11_hub_wlan_einrichten.png" width="270" alt="Display: Wi-Fi setup"> |
+
+<p align="center">
+<img src="docs/app/light-home.png" width="23%" alt="App: today"> <img src="docs/app/light-timeline.png" width="23%" alt="App: history">
+<img src="docs/app/light-insights.png" width="23%" alt="App: insights"> <img src="docs/app/dark-feeder.png" width="23%" alt="App: feeder, dark">
+</p>
+<p align="center"><sub>The app (German UI) with 30 days of sample data. All display pictures come from the simulator running the real UI code.</sub></p>
+
+<p align="center"><img src="hardware/gehaeuse/bilder/explosion.png" width="80%" alt="Case: exploded view"></p>
+<p align="center"><sub>Four parts: body, head, glasses (the display) and the USB insert at the base of the tail.</sub></p>
+
+## Honest status
+
+- ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
+  weights, battery, tare, history.
+- 🧪 **Firmware 1.0.0** is built and checked with many tests without a board (display simulator, web app, MQTT, photo
+  storage, case wall thickness, snap fits, supports in the G-code) – **but has not run on the board yet**.
+- 🖨️ **The case has not been printed yet.** Please check the fits on your first print.
+- ❓ Target weight and lid close delay are sent; whether the feeder reacts has not been tested.
+
+Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
+
+## Flashing the firmware
+
+`firmware/` contains the ready-made firmware **1.0.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+(`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
+
+**First installation** (single file, resets all settings):
+```sh
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.0.0-komplett.bin
+```
+
+**Update** (keeps pairing, Wi-Fi, tare, history and photo):
+```sh
+cd firmware
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash \
+  0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 opencatfeed.bin
+```
+
+## Security
+
+Milow has **no login**: anyone on the same Wi-Fi can see the values and change tare, target weight and settings. So
+only use it in your own home Wi-Fi, not in open networks, and don't forward the port to the internet. Passwords
+(Wi-Fi, MQTT) are only stored in the board's flash and never shown again – unencrypted: someone holding the board
+could read them.
+
+## For tinkerers
+
+<details>
+<summary><b>Build the firmware yourself</b></summary>
+
+```sh
+# once: install ESP-IDF 5.5 (Linux/macOS; Windows: Espressif's ESP-IDF installer)
+git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git ~/esp/esp-idf   # tested with 5.5.6
+~/esp/esp-idf/install.sh esp32c6
+
+. ~/esp/esp-idf/export.sh
+idf.py build                       # fetches LVGL 8.4, esp_lvgl_port, mdns (versions in dependencies.lock)
+idf.py -p /dev/ttyACM0 flash monitor
+```
+</details>
+
+<details>
+<summary><b>Tests without a board</b></summary>
+
+| Command | Checks |
+|---|---|
+| `tools/display_sim/run.sh [dir]` | real display UI (LVGL) on the PC: pictures of all pages, no clipped text |
+| `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | eye renderer: animation and all states |
+| `tools/test_catstats.sh` | statistics on the display = formulas of the web app |
+| `tools/test_catinfo.sh` | name/photo storage: A/B slots, aborted upload, power loss |
+| `tools/test_mqtt_ha.sh` | MQTT: discovery JSON, HA templates (Jinja2), commands, client restart |
+| `tools/webtest/run.sh` | web app against a board mock: upload, second phone, offline, 320 px, contrast, touch targets |
+| `python3 tools/test_surepet.py` | radio protocol: decoder/encoder |
+| `hardware/gehaeuse/generator/` | `wall_check.py`, `insertion_test.py`, `bambu/support_check.py`: walls, snap fits, supports |
+
+Needs: gcc, zlib, Python 3 with `jinja2`; for the web tests Node.js with `playwright-core` and Chromium.
+</details>
+
+<details>
+<summary><b>What is where</b></summary>
+
+| | |
+|---|---|
+| `main/` | firmware: radio (`radio.c`, `surepet_proto.c`, `hub.c`), UI and eyes (`ui_hub.c`, `eye_draw.c`), Wi-Fi and app (`net.c`, `web.c`), history and statistics (`catlog.c`, `catstats.c`), name/photo (`catinfo.c`), MQTT (`mqtt_ha.c`) |
+| `web/` | the app – a single HTML file, embedded in the firmware |
+| `hardware/gehaeuse/` | 3MF, STL, pictures and the generator everything is made from ([README](hardware/gehaeuse/README.md)) |
+| `docs/` | [assembly](docs/AUFBAU.md), [parts](docs/STUECKLISTE.md), [API](docs/API.md), [radio protocol](docs/PROTOKOLL.md), [development](docs/ENTWICKLUNG.md) (German) |
+| `tools/` | flashing, captures, display simulator, tests |
+| `firmware/` | ready-made firmware, plus the prototype tested on the real feeder |
+</details>
+
+## Thanks
+
+To everyone who decoded the Feeder Connect radio protocol before us:
+[mretallack/catfeeder](https://github.com/mretallack/catfeeder) and
+[PetHubLocal](https://github.com/PetHubLocal/pethublocal) (Peter Lambrechtsen). Without your work Milow would never
+have understood the first word. More in [docs/PROTOKOLL.md](docs/PROTOKOLL.md).
+
+## Legal
+
+OpenCatFeed is an independent hobby project and is **not affiliated with Sure Petcare**. "SurePet", "Sure Petcare"
+and "Feeder Connect" are trademarks of their owners and are only mentioned to describe which device the firmware
+works with. No logos, graphics or software from Sure Petcare are used; the radio protocol was analysed for
+interoperability. Use at your own risk – Milow does not replace looking into the bowl.
+
+## License
+
+Code (`main/`, `web/`, `tools/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE) ·
+models, pictures and docs: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt) ·
+`components/`: third-party code with its own licenses ([NOTICE](components/NOTICE.md))
+
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
+
+<p align="center"><sub>Made with 🐾 for Milow – and for every cat that doesn't want to share its bowl.</sub></p>

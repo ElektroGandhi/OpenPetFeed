@@ -1,4 +1,4 @@
-"""Cool Cat v3 -> Standard-3MF mit Farbmaterialien (basematerials) je Teil + STL + Vorschaubilder.
+"""Milow -> Standard-3MF mit Farbmaterialien (basematerials) je Teil + STL + Vorschaubilder.
 Bambu Studio erkennt die Farben beim Import (Farbzuordnungs-Dialog) und ordnet sie den Filamenten zu."""
 import sys, os, io, pickle, uuid, zipfile, struct, numpy as np
 from manifold3d import Manifold, Mesh, CrossSection, JoinType
@@ -52,7 +52,7 @@ def write_stl(fn, v, f):
     rec = np.zeros(len(f), dtype=[('n', '<f4', 3), ('v', '<f4', (3, 3)), ('a', '<u2')])
     rec['n'] = n; rec['v'] = tri
     with open(fn, 'wb') as fh:
-        fh.write(b'CoolCat'.ljust(80, b' ')); fh.write(struct.pack('<I', len(f))); fh.write(rec.tobytes())
+        fh.write(b'Milow - OpenCatFeed'.ljust(80, b' ')); fh.write(struct.pack('<I', len(f))); fh.write(rec.tobytes())
 stl_dir = os.path.join(outdir, 'stl'); os.makedirs(stl_dir, exist_ok=True)
 
 MAT_ID = 1
@@ -89,9 +89,9 @@ if ONLY_BLOCK:
     sys.exit(0)
 main = ('<?xml version="1.0" encoding="UTF-8"?>\n'
         '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n'
-        ' <metadata name="Title">Cool Cat Display-Hub</metadata>\n'
+        ' <metadata name="Title">Milow - OpenCatFeed</metadata>\n'
         ' <metadata name="Designer">Claude</metadata>\n'
-        ' <metadata name="Application">CoolCat-SDF-Generator 3.0</metadata>\n'
+        ' <metadata name="Application">OpenCatFeed-Gehaeuse-Generator</metadata>\n'
         '<resources>\n' + ''.join(res) + '</resources>\n<build>\n' + ''.join(items) + '</build>\n</model>\n')
 
 # ---------------------------------------------------------------- Vorschau (zusammengebaut / Explosion)
@@ -164,7 +164,7 @@ RELS = ('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://sc
         ' <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>\n'
         ' <Relationship Target="/Metadata/thumbnail.png" Id="rel1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/>\n'
         '</Relationships>\n')
-path3mf = os.path.join(outdir, 'CoolCat_DisplayHub.3mf')
+path3mf = os.path.join(outdir, 'Milow_Standard.3mf')
 with zipfile.ZipFile(path3mf, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
     z.writestr('[Content_Types].xml', CT)
     z.writestr('_rels/.rels', RELS)

@@ -5,8 +5,8 @@ Zeitbedarf: ca. 24 h Druck, 1 h Löten und Zusammenbau, 15 min Einrichten.
 
 ## 1. Gehäuse drucken
 1. Die passende Projektdatei aus `hardware/gehaeuse/3mf/` in Bambu Studio öffnen:
-   `CoolCat_DisplayHub_X1C.3mf`, `…_P1S.3mf` oder `…_A1.3mf` (fertig eingestellt und gesliced, 5 Filamente).
-   Andere Slicer: `CoolCat_DisplayHub_Standard.3mf` (Farben als 3MF-Materialien) oder die STLs in `stl/` –
+   `Milow_X1C.3mf`, `Milow_P1S.3mf` oder `Milow_A1.3mf` (fertig eingestellt und gesliced, 5 Filamente).
+   Andere Slicer: `Milow_Standard.3mf` (Farben als 3MF-Materialien) oder die STLs in `stl/` –
    dann Stützen nur außen setzen: Körper „nur vom Druckbett“ (normale, keine Baumstützen), Kopf ohne Stützen in
    Halsbuchse, Kabelkanal, Hohlraum hinter dem Display und Brillenschacht.
 2. Filamente den AMS-Plätzen zuordnen: 1 braun, 2 schwarz, 3 beige, 4 weiß, 5 rot. Drucken.

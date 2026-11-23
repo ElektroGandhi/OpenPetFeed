@@ -1,7 +1,8 @@
-# Gehäuse „Cool Cat“
+# Gehäuse „Milow“
 
-Sitzender, braun-schwarz getigerter Cartoon-Kater, etwa 13 cm hoch. Die Sonnenbrille ist das Waveshare-Display.
-Vier Teile, alle Verbindungen rasten (PLA), nichts wird geklebt:
+Milow als sitzender, braun-schwarz getigerter Cartoon-Kater, etwa 13 cm hoch – mit seinem schwarzen Streifen genau
+auf der Wirbelsäule (am Kopf schmal, über dem Rücken breit, zum Schwanz wieder schmal). Die Sonnenbrille ist das
+Waveshare-Display. Vier Teile, alle Verbindungen rasten (PLA), nichts wird geklebt:
 
 | Teil | Druckausrichtung | Stützen |
 |---|---|---|
@@ -11,12 +12,13 @@ Vier Teile, alle Verbindungen rasten (PLA), nichts wird geklebt:
 | USB_Einsatz | Deckplatte nach unten | keine |
 
 ![Vorschau](bilder/vorschau.png)
+![Milow von allen Seiten](bilder/streifen_vorschau.png)
 ![Explosionsansicht](bilder/explosion.png)
 
 ## Dateien
 | Ordner | Inhalt |
 |---|---|
-| `3mf/` | Bambu-Studio-Projekte für **X1C, P1S, A1** (5 Filamente mit Farbe, Stützen samt Sperren, von Bambu Studio 02.09.01.70 erzeugt und gesliced) und `CoolCat_DisplayHub_Standard.3mf` (Standard-3MF mit Farbmaterialien für andere Slicer) |
+| `3mf/` | Bambu-Studio-Projekte für **X1C, P1S, A1** (5 Filamente mit Farbe, Stützen samt Sperren, von Bambu Studio 02.09.01.70 erzeugt und gesliced) und `Milow_Standard.3mf` (Standard-3MF mit Farbmaterialien für andere Slicer) |
 | `stl/` | jedes Farbteil einzeln, in Druckposition (zusammen importieren = ein Objekt je Teil) |
 | `bilder/` | Ansichten, Schnitte durch die Rastverbindungen, Einsteck-Simulation, Farben aus dem echten G-Code |
 | `generator/` | parametrisches Modell (Python), aus dem alles erzeugt wird |
@@ -60,8 +62,9 @@ python3 -m venv ../.venv && ../.venv/bin/pip install -r requirements.txt
 ../.venv/bin/python sections3.py ../out/parts3.pkl ../bilder/schnitte.png
 ../.venv/bin/python export3.py ../out/parts3.pkl ../out                        # Standard-3MF, STLs, Vorschauen (ca. 7 min)
 ```
-Danach `out/stl/*` nach `stl/`, `out/CoolCat_DisplayHub.3mf` als `3mf/CoolCat_DisplayHub_Standard.3mf`, die Bilder
-nach `bilder/`. Augen im Gehäuse: `augen_im_gehaeuse.py` (siehe Kopf der Datei).
+Danach `out/stl/*` nach `stl/`, `out/Milow_Standard.3mf` nach `3mf/`, die Bilder
+nach `bilder/`. Schnelle Farbvorschau ohne Meshing: `streifen_vorschau.py` (Streifen in `catsdf.py`:
+`RUMPF_STREIFEN`, `SPINE_*`, `STRIPE_WMUL`). Augen im Gehäuse: `augen_im_gehaeuse.py`, Titelbild: `titelbild.py`.
 
 **Bambu-Projekte** (optional; braucht das entpackte Bambu-Studio-AppImage unter `$BAMBU_WORK/squashfs-root`):
 ```sh

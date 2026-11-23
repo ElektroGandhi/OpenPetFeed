@@ -1,4 +1,4 @@
-"""Cool Cat v3 (Rastverbindungen) – druckbare Teile:
+"""Milow (Rastverbindungen) – druckbare Teile:
   KOPF (mehrfarbig, aufrecht auf der Halsfläche)  |  KÖRPER (mehrfarbig)  |  BRILLE (schwarz, Front nach unten)
   BODENDECKEL (braun, optional)
 """

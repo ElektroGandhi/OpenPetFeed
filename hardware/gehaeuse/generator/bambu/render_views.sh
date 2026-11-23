@@ -22,7 +22,7 @@ for p in ${PRINTERS:-X1C P1S A1}; do
         o="$B/render_$p/v$v"
         rm -rf "$o"; mkdir -p "$o"
         LD_PRELOAD="$GL/libglxshim.so $GL/libOSMesa.so.8" "$B/squashfs-root/bin/bambu-studio" --datadir "$B/data" \
-            --export-png 0 --camera-view "$v" --outputdir "$o" "$DIR/CoolCat_DisplayHub_$p.3mf" > "$o/log" 2>&1 || true
+            --export-png 0 --camera-view "$v" --outputdir "$o" "$DIR/Milow_$p.3mf" > "$o/log" 2>&1 || true
     done
 done
 $PY - "$B" "$PNG" ${PRINTERS:-X1C P1S A1} <<'PY'

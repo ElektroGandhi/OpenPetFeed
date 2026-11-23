@@ -32,7 +32,7 @@ for f in sorted(glob.glob(f'{BLOCK}/*__*.stl')) if BLOCK else []:
     oname = os.path.basename(f)[:-4].split('__')[0]
     objs.append({'path': f, 'count': 1, 'filaments': [1], 'assemble_index': [OBJ[oname]], 'subtype': 'support_blocker',
                  'pos_x': [0.0], 'pos_y': [0.0], 'pos_z': [0.0]})
-assemble = {'plates': [{'plate_name': 'Cool Cat', 'need_arrange': True, 'objects': objs}]}
+assemble = {'plates': [{'plate_name': 'Milow', 'need_arrange': True, 'objects': objs}]}
 aj = f'{B}/proj/assemble_{printer}.json'
 json.dump(assemble, open(aj, 'w'), indent=1)
 fils = ';'.join(sorted(glob.glob(f'{B}/proj/fil_{printer}_*.json')))
@@ -41,7 +41,7 @@ os.makedirs(out, exist_ok=True)
 cmd = [f'{B}/squashfs-root/bin/bambu-studio', '--datadir', f'{B}/data', '--debug', '2',
        '--load-settings', f'{B}/proj/machine_{printer}.json;{B}/proj/process_{printer}.json',
        '--load-filaments', fils, '--load-assemble-list', aj,
-       '--slice', '0', '--outputdir', out, '--export-3mf', f'CoolCat_{printer}.3mf']
+       '--slice', '0', '--outputdir', out, '--export-3mf', f'Milow_{printer}_roh.3mf']
 r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=1800)
 print('rc', r.returncode)
 print('\n'.join(l for l in (r.stdout + r.stderr).splitlines() if 'error' in l.lower() or 'warn' in l.lower())[-3000:])

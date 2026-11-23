@@ -13,14 +13,14 @@
 | 1 | USB-C-Kabel | nur zum Flashen |
 | – | **SurePet Feeder Connect** (vorhanden) | geprüft mit Hardware 12 / Firmware 406. Der Original-Hub wird nicht gebraucht |
 
-## Druck (Gehäuse „Cool Cat“)
+## Druck (Gehäuse „Milow“)
 
 | Filament (PLA) | Farbe | Menge X1C/P1S¹ | Menge A1¹ |
 |---|---|---:|---:|
 | 1 | braun `#7A4A23` | ≈ 150 g | ≈ 120 g |
-| 2 | schwarz `#161616` | ≈ 70 g | ≈ 67 g |
+| 2 | schwarz `#161616` | ≈ 71 g | ≈ 69 g |
 | 3 | beige `#E8D3A8` | ≈ 102 g | ≈ 90 g |
-| 4 | weiß `#F4F4F2` | ≈ 14 g | ≈ 12 g |
+| 4 | weiß `#F4F4F2` | ≈ 14 g | ≈ 11 g |
 | 5 | rot `#C81E1E` | ≈ 11 g | ≈ 10 g |
 
 ¹ Aus dem Slicer (Bambu Studio 02.09.01.70) inklusive Spülmengen beim Farbwechsel – das Modell selbst braucht

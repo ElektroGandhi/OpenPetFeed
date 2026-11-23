@@ -1,10 +1,10 @@
 // Web-App-Test gegen den Board-Mock: Layout (320 und 390 px, hell/dunkel), Tippflächen, Kontraste,
-// Schalter, Zielgewicht, Verhalten ohne Verbindung. Optional: Screenshots für die Doku.
-//   node test_app.mjs <mock-url> <chrome-headless-shell> [screenshot-ordner]
+// Schalter, Zielgewicht, Verhalten ohne Verbindung. (Screenshots für die Doku: screenshots.mjs)
+//   node test_app.mjs <mock-url> <chrome-headless-shell>
 import { createRequire } from 'module';
 const require = createRequire(process.env.OCF_NODE_MODULES ? process.env.OCF_NODE_MODULES + '/package.json' : import.meta.url);
 const { chromium } = require('playwright-core');
-const [, , base, chrome, shots] = process.argv;
+const [, , base, chrome] = process.argv;
 const errors = [];
 let ok = true;
 const check = (cond, msg) => { console.log((cond ? 'OK   ' : 'FEHL ') + msg); if (!cond) ok = false; };
@@ -47,11 +47,6 @@ for (const scheme of ['light', 'dark']) for (const width of [320, 390]) {
     check(a.overflow <= 0, `${scheme} ${width}px ${tab}: kein seitliches Scrollen (${a.overflow})`);
     check(!a.low.length && a.texts > 10, `${scheme} ${width}px ${tab}: Kontrast >= 4,5:1 bei ${a.texts} Texten ${a.low.length ? a.low.slice(0, 4).join('; ') : ''}`);
     check(!a.small.length && a.targets > 3, `${scheme} ${width}px ${tab}: ${a.targets} Bedienelemente >= 44 px ${a.small.length ? a.small.slice(0, 4).join('; ') : ''}`);
-    if (shots && width === 390) await pg.screenshot({ path: `${shots}/${scheme}-${tab}.png` });
-  }
-  if (shots && width === 390) {
-    await pg.click('nav button[data-tab="home"]'); await pg.click('[data-act="profile"] >> nth=0'); await pg.waitForTimeout(250);
-    await pg.screenshot({ path: `${shots}/${scheme}-profil.png` });
   }
   await ctx.close();
 }
@@ -76,7 +71,6 @@ for (const scheme of ['light', 'dark']) for (const width of [320, 390]) {
   await fetch(base + '/__down');
   await pg.evaluate(() => load()); await pg.waitForTimeout(500);
   check(await pg.isVisible('.offline') && !(await pg.isVisible('#demo')), 'Board weg: Hinweis „Keine Verbindung“, keine Demo-Daten');
-  if (shots) { await pg.click('nav button[data-tab="home"]'); await pg.waitForTimeout(200); await pg.screenshot({ path: `${shots}/light-offline.png` }); }
   await fetch(base + '/__up');
   await pg.click('[data-act="retry"]'); await pg.waitForTimeout(600);
   check(!(await pg.isVisible('.offline')), '„Nochmal versuchen“: Hinweis verschwindet, wenn das Board wieder da ist');

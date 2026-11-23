@@ -49,7 +49,7 @@ for key, (mach, proc, fil) in PRINTERS.items():
     full = flat(F, fil)
     for i, (n, c) in enumerate(COLORS):
         j = dict(full)
-        j.update({'name': f'PLA {n} (CoolCat) @{key}', 'from': 'system', 'instantiation': 'true',
+        j.update({'name': f'PLA {n} (Milow) @{key}', 'from': 'system', 'instantiation': 'true',
                   'filament_colour': [c], 'inherits': fil})
         json.dump(j, open(f'{B}/proj/fil_{key}_{i + 1}_{n}.json', 'w'), indent=1)
     print(key, 'ok:', len(m), 'Druckerwerte, change_filament_gcode', len(m.get('change_filament_gcode', '')), 'Zeichen')

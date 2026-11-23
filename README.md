@@ -1,83 +1,111 @@
-# OpenCatFeed – der Hub im Kater
+<p align="center"><img src="docs/bilder/milow.svg" width="150" alt="Milow, das OpenCatFeed-Maskottchen"></p>
 
-![Version](https://img.shields.io/badge/Version-1.0.0-informational) ![ESP32-C6](https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C)
-![LVGL](https://img.shields.io/badge/LVGL-8.4-2196F3) ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-MQTT%20Discovery-41BDF5)
-![3D-Druck](https://img.shields.io/badge/3D--Druck-Bambu%20AMS%205%20Farben-00AE42) ![Lizenz](https://img.shields.io/badge/Lizenz-MIT%20%2B%20CC%20BY--SA%204.0-blue)
+<h1 align="center">OpenCatFeed</h1>
 
-Lokaler Hub-Ersatz für den **SurePet Feeder Connect** – ohne Cloud, ohne Original-Hub, ohne Konto. Eingebaut in
-einen 3D-gedruckten Kater, dessen Sonnenbrille das Display ist: Die Augen hinter der Brille zeigen, wie voll die
-Näpfe sind. Dazu eine Web-App fürs Handy und auf Wunsch Home Assistant.
+<p align="center"><b>Milows Napf-Hub: offline, im Kater, mit Augen.</b><br>
+Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
-> **English summary:** OpenCatFeed replaces the cloud hub of the SurePet Feeder Connect with a Waveshare
-> ESP32-C6-Touch-LCD-1.47 that talks to the feeder directly over IEEE 802.15.4. It shows the bowls as cat eyes on the
-> display (the display is the sunglasses of a 3D-printed cat), serves a phone web app, and publishes to Home
-> Assistant via MQTT discovery. Firmware (ESP-IDF 5.5), web app, printable case (Bambu X1C/P1S/A1 projects,
-> standard 3MF, STL) and all docs are included. Documentation is in German; the code is commented in English.
+<p align="center">
+<img alt="Version" src="https://img.shields.io/badge/Version-1.1.0-e8873a">
+<img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
+<img alt="Offline" src="https://img.shields.io/badge/Cloud-keine-2fa592">
+<img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
+<img alt="3D-Druck" src="https://img.shields.io/badge/3D--Druck-5%20Farben-7a4a23">
+<img alt="Lizenz" src="https://img.shields.io/badge/Lizenz-MIT%20%2B%20CC%20BY--SA-blue">
+</p>
 
-![Kater mit Display-Brille](hardware/gehaeuse/bilder/vorschau.png)
+<p align="center"><a href="README.en.md">🇬🇧 English version</a></p>
 
-## Das Paket
+![Milow mit Display-Sonnenbrille und die App auf dem Handy](docs/bilder/titelbild.png)
+
+## Die Geschichte
+
+Das ist **Milow**. Milow ist ein Tigerkater mit einem schwarzen Streifen genau auf der Wirbelsäule – und mit Arthrose.
+Damit sein Futter auch wirklich bei ihm ankommt und nicht beim Hund, zog ein **SurePet Feeder Connect** bei uns
+ein: Die Klappe öffnet nur für Milows Chip.
+
+Die smarten Funktionen wollten wir natürlich auch. Wie viel hat er gefressen? Wann? Ist der Napf noch voll?
+Dafür hätte es allerdings noch einen Hub für rund 100 € gebraucht – samt Cloud-Konto.
+
+Meine Frau sah sich das an und sagte: **„Lös das.“**
+
+Herausgekommen ist **OpenCatFeed**: ein kleiner Milow aus dem 3D-Drucker, der neben dem Napf sitzt. Seine
+Sonnenbrille ist ein Display, und seine Augen zeigen, wie voll die Näpfe sind. In ihm steckt ein ESP32-C6, der
+direkt mit dem Napf funkt – ganz ohne Cloud. Fürs Handy gibt es eine App für den Homescreen, die Milow selbst
+ausliefert: kein App-Store, kein Konto, einfach lostippen.
+
+<p align="center"><img src="docs/bilder/augen.gif" width="560" alt="Milows Augen: volle Näpfe, blinzeln, fressen, zufrieden, halb voll"></p>
+<p align="center"><sub>Volle Näpfe · Blinzeln · Milow frisst · zufrieden „^ ^“ · die Augen nur so weit offen, wie die Näpfe voll sind ·
+nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
+
+## Was Milow kann
 
 | | |
 |---|---|
-| [docs/STUECKLISTE.md](docs/STUECKLISTE.md) | alle Teile, Filamentmengen, Werkzeug |
-| [docs/AUFBAU.md](docs/AUFBAU.md) | Schritt für Schritt: drucken, flashen, löten, zusammenbauen, einrichten, Fehlersuche |
-| [hardware/gehaeuse/](hardware/gehaeuse/README.md) | 3MF-Projekte (Bambu X1C/P1S/A1 + Standard), STLs, Rastverbindungen, Generator |
-| [docs/API.md](docs/API.md) | HTTP-API, MQTT-Topics, Belegung des Flash |
-| [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md) | was wie geprüft ist, Regeln für Änderungen, nächste Schritte |
-| [docs/PROTOKOLL.md](docs/PROTOKOLL.md) | Funkprotokoll des Feeder Connect (eigene Analyse) |
-| `main/`, `components/` | Firmware (ESP-IDF 5.5) |
-| `web/` | Web-App (eine HTML-Datei, wird in die Firmware eingebettet) |
-| `firmware/` | fertig gebaute Firmware 1.0.0 zum direkten Flashen |
-| `tools/` | Flashen, Mitschnitte, Protokoll-Decoder, Display-Simulator, Tests |
+| 👀 **Augen statt Zahlen** | Jedes Auge ist so weit offen, wie sein Napf voll ist – links grün, rechts bernstein. Leer heißt: Lid zu. Frisst Milow, werden die Pupillen groß und zappelig, danach gibt's ein zufriedenes „^ ^“. |
+| 📱 **App auf dem Homescreen** | Heute, Verlauf, Einblicke und Napf, mit Name und Foto der Katze – auf jedem Handy dieselbe Katze. Hell und dunkel, auch auf kleinen Bildschirmen. |
+| 🔌 **Keine Cloud** | Kein Konto, kein Original-Hub, kein Internet nötig. Alles bleibt im eigenen WLAN. |
+| 🏠 **Home Assistant** | Auf Wunsch per MQTT: Gewichte, letzte Mahlzeit, Fressdauer, Klappe, Katze am Napf, Tara, Zielgewicht. |
+| ⚖️ **Tara & Zielgewicht** | Am Display oder in der App, mit Rückfrage – damit niemand aus Versehen etwas verstellt. |
+| 🌙 **Nachtruhe** | Display nachts aus, Antippen weckt. Helligkeit einstellbar. |
+| 🖨️ **Zum Nachdrucken** | Fertige Bambu-Projekte für X1C, P1S und A1 in 5 Farben. Alles rastet, nichts wird geklebt. |
 
-## Was das Gerät kann
+## So funktioniert's
 
-**Napf** – am echten Feeder Connect geprüft (Hardware 12 / Firmware 406)
-- Koppeln über die Hub-Seite am Display („Koppeln“, dann Connect am Napf); überlebt Neustarts und Updates
-- Klappe auf/zu mit Unterscheidung eigene Katze, fremde Katze oder Hand; Fressdauer, Gewicht links/rechts, Batterie.
-  Die Chipnummer sendet der Napf mit, sie wird aber noch nicht ausgewertet.
-- Tara (der Napf bestätigt sie); nie negative Grammzahlen
-- Zielgewicht und Schließverzögerung der Klappe senden – eingebaut, die Reaktion des Napfs ist aber noch nicht geprüft
-- Verlauf im Flash (~32 000 Ereignisse), bleibt über Neustarts und Updates erhalten
+```mermaid
+flowchart LR
+    N["🥣 Feeder Connect<br/>(der Napf)"] <-- "Funk (IEEE 802.15.4)" --> M["🐈 Milow<br/>ESP32-C6 + Display"]
+    M <-- "WLAN" --> A["📱 App auf dem Homescreen"]
+    M -. "MQTT, optional" .-> H["🏠 Home Assistant"]
+```
 
-**Display – die Sonnenbrille des Katers**
+Milow ersetzt den Original-Hub: Er koppelt sich mit dem Napf, hört Klappe, Gewichte und Batterie mit, schickt Tara
+und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App holt sich alles direkt von ihm.
 
-<img src="docs/augen/im_gehaeuse.png" alt="Augen in der Brille" width="100%">
+## Nachbauen in 5 Schritten
 
-- Klappe zu: zwei Katzenaugen hinter dunklem Glas, links grün, rechts bernstein. Jedes Auge ist so weit offen, wie
-  sein Napf gefüllt ist (im Verhältnis zum Zielgewicht oder zur letzten Befüllung); leer = Lid zu. Blinzeln alle 25–60 s.
-- Katze am Napf: Glas heller, Pupillen groß und zappelig; nach einer Mahlzeit kurz zufriedene „^ ^“.
-- Nassfutter-Napf (einstellbar) leer: das Auge macht das andere nach.
-- Antippen: 5 Seiten – Napf, Tara/Ziel, Verlauf, Statistik (mit Name und Foto der Katze), Hub/WLAN.
-  15 s ohne Berührung → zurück zu den Augen. Nachtruhe und Helligkeit einstellbar, Bild um 180° drehbar.
-- Alle Zustände: [docs/augen/zustaende.png](docs/augen/zustaende.png), alle Seiten: [docs/display/](docs/display/)
+1. **Drucken** – `hardware/gehaeuse/3mf/Milow_X1C.3mf` (oder `_P1S`, `_A1`) in Bambu Studio öffnen und drucken, ca. 24 h.
+2. **Flashen** – Board per USB-C an den Rechner, eine Datei aufspielen (siehe [unten](#firmware-flashen)).
+3. **Zusammenstecken** – Display in die Brille schrauben, zwei Kabel durch den Kater ziehen, Micro-USB-Buchse anlöten, alles einrasten.
+4. **WLAN** – Milow zeigt beim ersten Start Netzname und sein eigenes Passwort an. Handy verbinden, Heim-WLAN eintragen.
+5. **Koppeln** – „Koppeln“ am Display, dann die Connect-Taste am Napf. Fertig – Milow schaut.
 
-**Web-App** (Handy, „Zum Home-Bildschirm“): Heute, Verlauf, Einblicke, Napf (Tara, Zielgewicht, Klappe, Display,
-Name/Foto). Name und Foto liegen auf dem Board – jedes Handy sieht dieselbe Katze. Hell/Dunkel, auch bei 320 px Breite.
+👉 Schritt für Schritt: **[Aufbau-Anleitung](docs/AUFBAU.md)** · Alle Teile: **[Stückliste](docs/STUECKLISTE.md)**
 
-<p><img src="docs/app/light-home.png" width="24%"> <img src="docs/app/light-timeline.png" width="24%">
-<img src="docs/app/light-insights.png" width="24%"> <img src="docs/app/dark-feeder.png" width="24%"></p>
+## Bilder
 
-**Home Assistant:** MQTT mit Discovery – Gewicht links/rechts, Batterie, letzte Mahlzeit, Fressdauer, Klappe, Katze
-am Napf, Tara-Knopf, Zielgewicht. Einrichtung in der App unter „Napf → Home Assistant“.
+| Augen hinter der Sonnenbrille | Antippen: die Zahlen | Statistik mit Name und Foto |
+|:---:|:---:|:---:|
+| <img src="docs/display/01_augen.png" width="270" alt="Display: Augen"> | <img src="docs/display/02_napf.png" width="270" alt="Display: Napf"> | <img src="docs/display/07_statistik.png" width="270" alt="Display: Statistik"> |
+| **Zielgewicht nur per −/+** | **Verlauf** | **Einrichten: Passwort groß** |
+| <img src="docs/display/04_ziel_200g.png" width="270" alt="Display: Zielgewicht"> | <img src="docs/display/06_verlauf.png" width="270" alt="Display: Verlauf"> | <img src="docs/display/11_hub_wlan_einrichten.png" width="270" alt="Display: WLAN einrichten"> |
 
-**WLAN:** Beim ersten Start öffnet das Board das Setup-WLAN **OpenCatFeed-Setup**. Das Passwort ist **für jedes
-Gerät eigen** und steht groß auf dem Display. Ist das Heim-WLAN später nicht erreichbar, öffnet sich das Setup-WLAN
-nach etwa einer halben Minute wieder. Uhrzeit per NTP (Europe/Berlin).
+<p align="center">
+<img src="docs/app/light-home.png" width="23%" alt="App: Heute"> <img src="docs/app/light-timeline.png" width="23%" alt="App: Verlauf">
+<img src="docs/app/light-insights.png" width="23%" alt="App: Einblicke"> <img src="docs/app/dark-feeder.png" width="23%" alt="App: Napf, dunkel">
+</p>
+<p align="center"><sub>Die App mit 30 Tagen Beispieldaten. Alle Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 
-## Sicherheit
-OpenCatFeed hat **keine Anmeldung**: Wer im selben WLAN ist, kann die Werte sehen und Tara, Zielgewicht und
-Einstellungen ändern. Nur im eigenen Heim-WLAN betreiben, nicht in offenen Netzen, und den Port nicht ins Internet
-freigeben. Passwörter (WLAN, MQTT) liegen nur im Flash des Boards und werden nie wieder angezeigt – unverschlüsselt:
-wer das Board in der Hand hat, könnte sie auslesen.
+<p align="center"><img src="hardware/gehaeuse/bilder/explosion.png" width="80%" alt="Gehäuse: Explosionsansicht"></p>
+<p align="center"><sub>Vier Teile: Körper, Kopf, Brille (das Display) und der USB-Einsatz am Schwanzansatz.</sub></p>
 
-## Fertige Firmware flashen
+## Ehrlicher Stand
 
-`firmware/` enthält Version **1.0.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
-(`pip install esptool`), Board per USB-C am Rechner. Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
+- ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
+  Gewichte, Batterie, Tara, Verlauf.
+- 🧪 **Firmware 1.0.0** ist gebaut und mit vielen Tests ohne Board geprüft (Display-Simulator, Web-App, MQTT,
+  Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code) – **lief aber noch nicht auf dem Board**.
+- 🖨️ **Das Gehäuse ist noch nicht gedruckt.** Passungen bitte am ersten Druck prüfen.
+- ❓ Zielgewicht und Schließverzögerung werden gesendet; ob der Napf darauf reagiert, ist noch nicht geprüft.
 
-**Erstinstallation** (eine Datei; setzt alle Einstellungen zurück):
+Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
+
+## Firmware flashen
+
+`firmware/` enthält die fertige Firmware **1.0.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
+(`pip install esptool`). Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
+
+**Erstinstallation** (eine Datei, setzt alle Einstellungen zurück):
 ```sh
 esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.0.0-komplett.bin
 ```
@@ -89,12 +117,17 @@ esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash \
   0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 opencatfeed.bin
 ```
 
-> **Ehrlicher Stand:** Version 1.0.0 ist gebaut und mit allen Tests ohne Board geprüft, **lief aber noch nicht auf
-> dem Board**. Der am echten Napf erprobte Prototyp liegt in `firmware/prototyp-2026-11-22/`
-> (gleicher Update-Befehl in diesem Ordner).
-> Details: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
+## Sicherheit
 
-## Selbst bauen
+Milow hat **keine Anmeldung**: Wer im selben WLAN ist, kann die Werte sehen und Tara, Zielgewicht und Einstellungen
+ändern. Also nur ins eigene Heim-WLAN, nicht in offene Netze, und den Port nicht ins Internet freigeben. Passwörter
+(WLAN, MQTT) liegen nur im Flash des Boards und werden nie wieder angezeigt – unverschlüsselt: Wer das Board in der
+Hand hat, könnte sie auslesen.
+
+## Für Bastler
+
+<details>
+<summary><b>Firmware selbst bauen</b></summary>
 
 ```sh
 # einmalig: ESP-IDF 5.5 installieren (Linux/macOS; Windows: ESP-IDF-Installer von Espressif)
@@ -105,49 +138,59 @@ git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git ~/esp/e
 idf.py build                       # lädt LVGL 8.4, esp_lvgl_port, mdns (Versionen in dependencies.lock)
 idf.py -p /dev/ttyACM0 flash monitor
 ```
+</details>
 
-## Tests (ohne Board)
+<details>
+<summary><b>Tests ohne Board</b></summary>
 
 | Befehl | Prüft |
 |---|---|
 | `tools/display_sim/run.sh [ordner]` | echte Display-Oberfläche (LVGL) am PC: Bilder aller Seiten, keine abgeschnittenen Texte |
-| `gcc -O2 -Imain tools/eye_preview.c main/eye_draw.c -o ep && ./ep out/` | Augen-Renderer, Bilder aller Zustände (`tools/eye_sheet.py` setzt sie zusammen) |
+| `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | Augen-Renderer: Animation und alle Zustände |
 | `tools/test_catstats.sh` | Statistik am Display = Formeln der Web-App |
 | `tools/test_catinfo.sh` | Name/Foto-Speicher: A/B-Plätze, abgebrochener Upload, Stromausfall |
 | `tools/test_mqtt_ha.sh` | MQTT: Discovery-JSON, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients |
-| `tools/webtest/run.sh [ordner]` | Web-App gegen einen Board-Mock: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen |
-| `python3 tools/test_surepet.py` | Protokoll-Decoder/Encoder |
-| `hardware/gehaeuse/generator/wall_check.py`, `insertion_test.py`, `bambu/support_check.py` | Wandstärken, Rastverbindungen, keine Stützen in Hohlräumen |
+| `tools/webtest/run.sh` | Web-App gegen einen Board-Mock: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen |
+| `python3 tools/test_surepet.py` | Funkprotokoll: Decoder/Encoder |
+| `hardware/gehaeuse/generator/` | `wall_check.py`, `insertion_test.py`, `bambu/support_check.py`: Wände, Rastungen, Stützen |
 
 Benötigt: gcc, zlib, Python 3 mit `jinja2`, für die Web-Tests Node.js mit `playwright-core` und Chromium.
+</details>
 
-## Aufbau des Codes
+<details>
+<summary><b>Was wo liegt</b></summary>
 
-| Datei | Inhalt |
+| | |
 |---|---|
-| `main/radio.c` | 802.15.4-Empfang/Senden, Koordinator-Modus |
-| `main/surepet_proto.c` | Ver-/Entschlüsselung, Nachrichten bauen/zerlegen |
-| `main/hub.c` | Kopplung, Beacons, Befehle, Zustand, Software-Tara, letzte Befüllung |
-| `main/catlog.c`, `main/catstats.c` | Verlauf im Flash (Ringspeicher), Statistik (gleiche Formeln wie die Web-App) |
-| `main/ui_hub.c`, `main/eye_draw.c` | LVGL-Oberfläche: Seiten, Katzenaugen, Nachtruhe; Augen-Renderer (reines C) |
-| `main/net.c`, `main/web.c` | WLAN, Setup-WLAN, mDNS, NTP; HTTP-API, WLAN-/MQTT-Seiten, Web-App |
-| `main/catinfo.c` | Name/Foto der Katze (NVS + Partition `photo`, A/B) |
-| `main/mqtt_ha.c` | MQTT mit Home-Assistant-Discovery |
-| `main/settings.c` | Display-Einstellungen |
-| `web/index.html` | Web-App (eine Datei), Manifest, Icons |
+| `main/` | Firmware: Funk (`radio.c`, `surepet_proto.c`, `hub.c`), Oberfläche und Augen (`ui_hub.c`, `eye_draw.c`), WLAN und App (`net.c`, `web.c`), Verlauf und Statistik (`catlog.c`, `catstats.c`), Name/Foto (`catinfo.c`), MQTT (`mqtt_ha.c`) |
+| `web/` | die App – eine einzige HTML-Datei, steckt in der Firmware |
+| `hardware/gehaeuse/` | 3MF, STL, Bilder und der Generator, aus dem alles erzeugt wird ([README](hardware/gehaeuse/README.md)) |
+| `docs/` | [Aufbau](docs/AUFBAU.md), [Stückliste](docs/STUECKLISTE.md), [API](docs/API.md), [Funkprotokoll](docs/PROTOKOLL.md), [Entwicklung](docs/ENTWICKLUNG.md) |
+| `tools/` | Flashen, Mitschnitte, Display-Simulator, Tests |
+| `firmware/` | fertige Firmware, dazu der am Napf erprobte Prototyp |
+</details>
+
+## Danke
+
+An alle, die das Funkprotokoll des Feeder Connect vor uns entschlüsselt haben:
+[mretallack/catfeeder](https://github.com/mretallack/catfeeder) und
+[PetHubLocal](https://github.com/PetHubLocal/pethublocal) (Peter Lambrechtsen). Ohne eure Vorarbeit hätte Milow nie
+den ersten Satz verstanden. Mehr dazu in [docs/PROTOKOLL.md](docs/PROTOKOLL.md).
 
 ## Rechtliches
 
 OpenCatFeed ist ein unabhängiges Hobbyprojekt und steht in **keiner Verbindung zu Sure Petcare**. „SurePet“,
-„Sure Petcare“ und „Feeder Connect“ sind Marken ihrer Inhaber und werden nur genannt, um zu beschreiben, mit
-welchem Gerät die Firmware zusammenarbeitet. Es werden keine Logos, Grafiken oder Software von Sure Petcare
-verwendet. Das Funkprotokoll wurde zur Herstellung der Interoperabilität eigenständig analysiert.
-Nutzung auf eigene Gefahr – insbesondere bei der Fütterung von Tieren: Der Hub ersetzt nicht den Blick in den Napf.
+„Sure Petcare“ und „Feeder Connect“ sind Marken ihrer Inhaber und werden nur genannt, um zu beschreiben, mit welchem
+Gerät die Firmware zusammenarbeitet. Es werden keine Logos, Grafiken oder Software von Sure Petcare verwendet; das
+Funkprotokoll wurde zur Herstellung der Interoperabilität analysiert. Nutzung auf eigene Gefahr – Milow ersetzt nicht
+den Blick in den Napf.
 
 ## Lizenz
 
-- Quellcode (`main/`, `web/`, `tools/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE)
-- 3D-Modelle, 3MF/STL, Bilder und Dokumentation: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt)
-- `components/`: Fremdcode, eigene Lizenzen – siehe [components/NOTICE.md](components/NOTICE.md)
+Code (`main/`, `web/`, `tools/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE) ·
+Modelle, Bilder und Doku: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt) ·
+`components/`: Fremdcode mit eigenen Lizenzen ([NOTICE](components/NOTICE.md))
 
 Mitmachen: [CONTRIBUTING.md](CONTRIBUTING.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md)
+
+<p align="center"><sub>Gemacht mit 🐾 für Milow – und für alle Katzen, die ihren Napf mit niemandem teilen wollen.</sub></p>

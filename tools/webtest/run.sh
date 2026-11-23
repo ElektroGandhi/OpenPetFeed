@@ -1,7 +1,8 @@
 #!/bin/sh
 # Alle Web-App-Tests gegen den Board-Mock. Braucht python3, node und playwright-core + Chromium:
 #   CHROME=<chrome-headless-shell>  OCF_NODE_MODULES=<Ordner mit node_modules/playwright-core>  (oder npm i hier)
-#   ./run.sh [screenshot-ordner]     z. B. ./run.sh docs/app
+#   ./run.sh                    alle Tests
+#   ./run.sh docs/app           dazu die Screenshots für die Doku (screenshots.mjs: Milow, Beispieldaten)
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -28,8 +29,9 @@ for t in cat migrate app; do
     case $t in
         cat) node "$here/test_cat.mjs" "http://127.0.0.1:$port" "$CHROME" "$img" "$(dirname "$img")" || rc=1 ;;
         migrate) node "$here/test_migrate.mjs" "http://127.0.0.1:$port" "$CHROME" "$img" || rc=1 ;;
-        app) node "$here/test_app.mjs" "http://127.0.0.1:$port" "$CHROME" $shots || rc=1 ;;
+        app) node "$here/test_app.mjs" "http://127.0.0.1:$port" "$CHROME" || rc=1 ;;
     esac
     kill $pid
 done
+[ -z "$shots" ] || node "$here/screenshots.mjs" "$CHROME" "$shots" || rc=1
 exit $rc

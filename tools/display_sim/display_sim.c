@@ -318,7 +318,7 @@ int main(int argc, char **argv)
     feed(4, 410, 1, 1234, 60.0f, 25.0f, 60.0f, 41.0f);
     g_nfeeds = 5;
     for (int i = 0; i < 60; i++) catstats_add(&g_stats, 1, 120 + i, 400, 300 + i, 500, 460);
-    snprintf(g_name, sizeof g_name, "%s", "Milo");
+    snprintf(g_name, sizeof g_name, "%s", "Milow");
     make_thumb();
 
     ui_hub_init();
