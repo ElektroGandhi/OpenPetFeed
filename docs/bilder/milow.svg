@@ -8,7 +8,7 @@
       <stop offset="0" stop-color="#ffe48a"/><stop offset=".55" stop-color="#f3a03a"/><stop offset="1" stop-color="#9a4c12"/>
     </radialGradient>
     <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#8a7262"/><stop offset="1" stop-color="#6e5849"/>
+      <stop offset="0" stop-color="#bd9168"/><stop offset="1" stop-color="#a27850"/>
     </linearGradient>
     <clipPath id="visor"><rect x="64" y="110" width="172" height="70" rx="28"/></clipPath>
     <clipPath id="headclip"><path d="M150 64 C216 64 262 102 262 152 C262 208 212 244 150 244 C88 244 38 208 38 152 C38 102 84 64 150 64 Z"/></clipPath>
@@ -51,11 +51,11 @@
     <path d="M100 176 L152 110 L160 110 L108 176 Z" fill="#ffffff" opacity=".07"/>
   </g>
   <!-- muzzle -->
-  <!-- like the real Milow: caramel cheeks beside the nose, white chin, light nose (same colours as the printed case) -->
-  <ellipse cx="128" cy="206" rx="28" ry="20" fill="#ae835b"/>
-  <ellipse cx="172" cy="206" rx="28" ry="20" fill="#ae835b"/>
+  <!-- colours of the printed case (the four AMS filaments): caramel fur, black stripes and nose, beige cheeks and inner ears, white chin -->
+  <ellipse cx="128" cy="206" rx="28" ry="20" fill="#f7e6de"/>
+  <ellipse cx="172" cy="206" rx="28" ry="20" fill="#f7e6de"/>
   <ellipse cx="150" cy="227" rx="17" ry="11" fill="#ffffff"/>
-  <path d="M140 190 Q150 186 160 190 Q158 199 150 203 Q142 199 140 190 Z" fill="#f7e6de" stroke="#8a6a5a" stroke-width="1.5"/>
+  <path d="M140 190 Q150 186 160 190 Q158 199 150 203 Q142 199 140 190 Z" fill="#1b1b1b"/>
   <g fill="none" stroke="#2b1d12" stroke-width="3" stroke-linecap="round">
     <path d="M150 203 L150 210 Q143 218 134 212 M150 210 Q157 218 166 212"/>
   </g>

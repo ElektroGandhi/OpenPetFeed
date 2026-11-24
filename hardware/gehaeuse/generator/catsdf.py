@@ -1,4 +1,4 @@
-"""SDF-Modell 'Milow': sitzender, graubraun-schwarz getigerter Cartoon-Kater (Farben nach dem echten Milow) mit Display-Sonnenbrille.
+"""SDF-Modell 'Milow': sitzender, getigerter Cartoon-Kater nach dem echten Milow (vier Druckfarben: Karamell, Schwarz, Beige, Weiß) mit Display-Sonnenbrille.
 Koordinaten (mm, real): x = rechts (Betrachter), y = nach hinten (Kater schaut nach -y), z = oben.
 - Katze in Design-Koordinaten, Skalierung S.
 - Kopf ist gegenüber dem Körper geneigt/gedreht (lebendiger); alles Kopf-bezogene wird in

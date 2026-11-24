@@ -3,6 +3,13 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 1.2.3 – 2026-11-24
+Das Repo zeigt Milow in den Farben des gedruckten Gehäuses (die vier Filamente im AMS).
+- Maskottchen `docs/bilder/milow.svg`, App-Icon, Logo und Stimmungsgesichter in der App: Karamell-Fell, schwarze
+  Streifen und Nase, beige Backen und Innenohren, weißes Kinn. Titelbild und App-Screenshots neu.
+- Firmware 1.2.3 (enthält die Web-App mit den neuen Icons, sonst wie 1.2.0); am echten Board per WLAN installiert.
+- README: ehrlicher Stand aktualisiert (Firmware läuft am Board, Chipnummer im Betrieb gemeldet).
+
 ## 1.2.2 – 2026-11-24
 Nur das Gehäuse, die Firmware bleibt 1.2.0. Gedruckt wird jetzt mit **vier** Filamenten, die im AMS stecken
 (Dunkelbraun gibt es nicht mehr):

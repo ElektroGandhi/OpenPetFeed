@@ -96,10 +96,10 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- ✅ **Wi-Fi updates** with automatic rollback run on the real board.
-- 🧪 **Firmware 1.2.0** is built and checked with many tests without a board (display simulator, web app, MQTT,
-  statistics, photo storage, case wall thickness, snap fits, supports in the G-code) – **but has not run on the board
-  in this form yet**. SD card, big bowl and chip names are untested on the real feeder.
+- ✅ **Firmware 1.2.3 runs on the real board**, installed over Wi-Fi with automatic rollback. The feeder reports
+  Milow's microchip with every meal. Plus many tests without a board (display simulator, web app, MQTT, statistics,
+  photo storage, case wall thickness, snap fits, supports in the G-code).
+- 🧪 SD card and big bowl are untested on the real feeder.
 - 🖨️ **The case has not been printed yet.** Please check the fits on your first print.
 - ❓ Target weight and lid close delay are sent; whether the feeder reacts has not been tested.
 
@@ -107,15 +107,15 @@ Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.2.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.2.3** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.2.0-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.2.3-komplett.bin
 ```
 
-**From 1.0.0 / 1.1.0 to 1.2.0, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history
+**From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history
 and name are kept, please upload a photo again):
 ```sh
 cd firmware
