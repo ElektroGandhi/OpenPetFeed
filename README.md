@@ -48,7 +48,11 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 | 🏠 **Home Assistant** | Auf Wunsch per MQTT: Gewichte, letzte Mahlzeit, Fressdauer, Klappe, Katze am Napf, Tara, Zielgewicht. |
 | ⚖️ **Tara & Zielgewicht** | Am Display oder in der App, mit Rückfrage – damit niemand aus Versehen etwas verstellt. |
 | 🌙 **Nachtruhe** | Display nachts aus, Antippen weckt. Helligkeit einstellbar. |
-| 🖨️ **Zum Nachdrucken** | Fertige Bambu-Projekte für X1C, P1S und A1 in 5 Farben. Alles rastet, nichts wird geklebt. |
+| 🐾 **Wer war's?** | Der Napf meldet die Chipnummer. Gib Milows Chip einen Namen – Besuche fremder Katzen zählen dann nicht mit. |
+| ❤️ **Lieblingsschale** | Welche Schale nach dem Befüllen am schnellsten leer ist. Oder ganz einfach: eine große Schale über beide Wiegezellen. |
+| 🔄 **Updates ohne Kabel** | Neue Firmware per WLAN aus der App oder von der SD-Karte. Startet sie nicht sauber, kehrt der Napf von selbst zur alten zurück. |
+| 💾 **SD-Karte** | Auf Wunsch landet der ganze Verlauf zusätzlich auf einer microSD-Karte – dann geht nie etwas verloren. |
+| 🖨️ **Zum Nachdrucken** | Fertige Bambu-Projekte für X1C, P1S und A1 in Milows 5 Farben. Alles rastet, nichts wird geklebt. |
 
 ## So funktioniert's
 
@@ -64,7 +68,7 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 
 ## Nachbauen in 5 Schritten
 
-1. **Drucken** – `hardware/gehaeuse/3mf/Milow_X1C.3mf` (oder `_P1S`, `_A1`) in Bambu Studio öffnen und drucken, ca. 24 h.
+1. **Drucken** – `hardware/gehaeuse/3mf/Milow_X1C.3mf` (oder `_P1S`, `_A1`) in Bambu Studio öffnen und drucken, ca. 27 h.
 2. **Flashen** – Board per USB-C an den Rechner, eine Datei aufspielen (siehe [unten](#firmware-flashen)).
 3. **Zusammenstecken** – Display in die Brille schrauben, zwei Kabel durch den Kater ziehen, Micro-USB-Buchse anlöten, alles einrasten.
 4. **WLAN** – Milow zeigt beim ersten Start Netzname und sein eigenes Passwort an. Handy verbinden, Heim-WLAN eintragen.
@@ -93,8 +97,10 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
-- 🧪 **Firmware 1.0.0** ist gebaut und mit vielen Tests ohne Board geprüft (Display-Simulator, Web-App, MQTT,
-  Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code) – **lief aber noch nicht auf dem Board**.
+- ✅ **Updates per WLAN** mit automatischem Rückfall laufen auf dem echten Board.
+- 🧪 **Firmware 1.2.0** ist gebaut und mit vielen Tests ohne Board geprüft (Display-Simulator, Web-App, MQTT,
+  Statistik, Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code) – **lief in dieser Form aber noch
+  nicht auf dem Board**. SD-Karte, große Schale und Chip-Namen sind am echten Napf noch ungetestet.
 - 🖨️ **Das Gehäuse ist noch nicht gedruckt.** Passungen bitte am ersten Druck prüfen.
 - ❓ Zielgewicht und Schließverzögerung werden gesendet; ob der Napf darauf reagiert, ist noch nicht geprüft.
 
@@ -102,20 +108,29 @@ Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENT
 
 ## Firmware flashen
 
-`firmware/` enthält die fertige Firmware **1.0.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
+`firmware/` enthält die fertige Firmware **1.2.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
 
 **Erstinstallation** (eine Datei, setzt alle Einstellungen zurück):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.0.0-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.2.0-komplett.bin
 ```
 
-**Update** (Kopplung, WLAN, Tara, Verlauf und Foto bleiben erhalten):
+**Von 1.0.0 / 1.1.0 auf 1.2.0, einmalig per USB** (neue Speicheraufteilung mit zwei Programmbereichen; Kopplung, WLAN,
+Tara, Verlauf und Name bleiben erhalten, ein Foto bitte neu hochladen):
 ```sh
 cd firmware
 esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash \
-  0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 opencatfeed.bin
+  0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 ota_data_initial.bin 0x20000 opencatfeed.bin
 ```
+
+**Ab 1.2.0 ohne Kabel:**
+- Web-App → Napf → Firmware → „Firmware-Datei wählen“ (`opencatfeed.bin`), oder
+  `curl --data-binary @firmware/opencatfeed.bin http://opencatfeed.local/api/update`
+- oder `opencatfeed.bin` ins Hauptverzeichnis der SD-Karte (FAT32) legen und neu starten.
+
+Eine neue Version bestätigt sich selbst, sobald sie 30 s läuft und im WLAN ist. Sonst startet nach 5 Minuten wieder
+die vorherige.
 
 ## Sicherheit
 
@@ -147,10 +162,10 @@ idf.py -p /dev/ttyACM0 flash monitor
 |---|---|
 | `tools/display_sim/run.sh [ordner]` | echte Display-Oberfläche (LVGL) am PC: Bilder aller Seiten, keine abgeschnittenen Texte |
 | `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | Augen-Renderer: Animation und alle Zustände |
-| `tools/test_catstats.sh` | Statistik am Display = Formeln der Web-App |
+| `tools/test_catstats.sh` | Statistik am Display = Formeln der Web-App, auch mit Zufallsverläufen |
 | `tools/test_catinfo.sh` | Name/Foto-Speicher: A/B-Plätze, abgebrochener Upload, Stromausfall |
 | `tools/test_mqtt_ha.sh` | MQTT: Discovery-JSON, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients |
-| `tools/webtest/run.sh` | Web-App gegen einen Board-Mock: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen |
+| `tools/webtest/run.sh` | Web-App gegen einen Board-Mock: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen, Speicher, Update, große Schale, Chips |
 | `python3 tools/test_surepet.py` | Funkprotokoll: Decoder/Encoder |
 | `hardware/gehaeuse/generator/` | `wall_check.py`, `insertion_test.py`, `bambu/support_check.py`: Wände, Rastungen, Stützen |
 
@@ -162,7 +177,7 @@ Benötigt: gcc, zlib, Python 3 mit `jinja2`, für die Web-Tests Node.js mit `pla
 
 | | |
 |---|---|
-| `main/` | Firmware: Funk (`radio.c`, `surepet_proto.c`, `hub.c`), Oberfläche und Augen (`ui_hub.c`, `eye_draw.c`), WLAN und App (`net.c`, `web.c`), Verlauf und Statistik (`catlog.c`, `catstats.c`), Name/Foto (`catinfo.c`), MQTT (`mqtt_ha.c`) |
+| `main/` | Firmware: Funk (`radio.c`, `surepet_proto.c`, `hub.c`), Oberfläche und Augen (`ui_hub.c`, `eye_draw.c`), WLAN und App (`net.c`, `web.c`), Verlauf und Statistik (`catlog.c`, `catstats.c`), Name/Foto/Chips (`catinfo.c`), MQTT (`mqtt_ha.c`), Updates (`ota.c`), SD-Karte (`storage.c`), USB-Konsole (`console.c`) |
 | `web/` | die App – eine einzige HTML-Datei, steckt in der Firmware |
 | `hardware/gehaeuse/` | 3MF, STL, Bilder und der Generator, aus dem alles erzeugt wird ([README](hardware/gehaeuse/README.md)) |
 | `docs/` | [Aufbau](docs/AUFBAU.md), [Stückliste](docs/STUECKLISTE.md), [API](docs/API.md), [Funkprotokoll](docs/PROTOKOLL.md), [Entwicklung](docs/ENTWICKLUNG.md) |

@@ -87,6 +87,7 @@ static lv_obj_t *s_hdr, *s_page0, *s_btn_rot;
 #define EYE_SPACING 84
 #define EYE_CASE_SHIFT 8
 #define HAPPY_MS 3000      // content "^ ^" after a meal
+#define HUB_TILE 4         // page with pairing and Wi-Fi
 #define IDLE_MS 15000      // normal view returns to the eyes after this long without touch
 #define TINT_NORMAL  90    // how dark the glasses are (0..250)
 #define TINT_EXCITED 60    // cat is eating: the glasses get lighter
@@ -278,6 +279,8 @@ static void seg_update(void)
         if (t > 0) {
             lv_arc_set_value(s_knob, (int)(t + 0.5f));
             knob_changed(NULL);
+        } else {
+            lv_label_set_text(s_lbl_knob, "--");   // no target: -/+ starts from the last value
         }
     }
 }
@@ -298,6 +301,34 @@ static void on_send_target(lv_event_t *e)
         toast(b);
     } else {
         toast("Kein Napf gekoppelt");
+    }
+}
+
+// Remove the target of the selected bowl (target 0): the eye then measures against the last
+// refill. Two taps within 3 s, like the tara, so it cannot happen by accident.
+static lv_obj_t *s_btn_notarget, *s_lbl_notarget;
+static int64_t s_notarget_armed_until;
+
+static void on_no_target(lv_event_t *e)
+{
+    if (!commands_ready()) return;
+    int64_t now = esp_timer_get_time();
+    if (now < s_notarget_armed_until) {
+        s_notarget_armed_until = 0;
+        lv_label_set_text(s_lbl_notarget, "Ohne Ziel");
+        lv_obj_set_style_bg_color(s_btn_notarget, lv_color_hex(C_BTN), 0);
+        lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_TEXT), 0);
+        lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_TEXT), 0);
+        if (hub_cmd_target(-1, s_target_bowl, 0)) {
+            toast(s_target_bowl ? "Ziel rechts entfernt" : "Ziel links entfernt");
+            seg_update();
+        }
+        else toast("Kein Napf gekoppelt");
+    } else {
+        s_notarget_armed_until = now + 3000000;
+        lv_label_set_text(s_lbl_notarget, "Sicher?");
+        lv_obj_set_style_bg_color(s_btn_notarget, lv_color_hex(C_WARN), 0);
+        lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_BG), 0);
     }
 }
 
@@ -347,12 +378,15 @@ static void build_header(lv_obj_t *scr)
 }
 
 // One bowl: caption + target on top, big weight, bar towards the target
+static lv_obj_t *s_card_l, *s_cap_l;   // left card: the whole width and "Schale" with one big bowl
+
 static lv_obj_t *bowl_card(lv_obj_t *p, int x, const char *name, uint32_t color,
-                           lv_obj_t **val, lv_obj_t **target, lv_obj_t **bar_out)
+                           lv_obj_t **val, lv_obj_t **target, lv_obj_t **bar_out, lv_obj_t **cap_out)
 {
     lv_obj_t *c = card(p, x, 0, 151, 98);
     lv_obj_clear_flag(c, LV_OBJ_FLAG_CLICKABLE);     // taps go to the page (peek / swipe)
     lv_obj_t *cap = label(c, &lv_font_montserrat_20, color, name);
+    if (cap_out) *cap_out = cap;
     lv_obj_align(cap, LV_ALIGN_TOP_LEFT, 0, -2);
     *target = label(c, &lv_font_montserrat_20, C_MUTED, "");
     lv_obj_align(*target, LV_ALIGN_TOP_RIGHT, 0, -2);
@@ -365,8 +399,8 @@ static lv_obj_t *bowl_card(lv_obj_t *p, int x, const char *name, uint32_t color,
 
 static void build_page_bowl(lv_obj_t *p)
 {
-    bowl_card(p, 6, "Links", C_LEFT, &s_lbl_l, &s_lbl_tl, &s_bar_l);
-    s_card_r = bowl_card(p, 163, "Rechts", C_RIGHT, &s_lbl_r, &s_lbl_tr, &s_bar_r);
+    s_card_l = bowl_card(p, 6, "Links", C_LEFT, &s_lbl_l, &s_lbl_tl, &s_bar_l, &s_cap_l);
+    s_card_r = bowl_card(p, 163, "Rechts", C_RIGHT, &s_lbl_r, &s_lbl_tr, &s_bar_r, NULL);
 
     s_chip_lid = lv_obj_create(p);
     lv_obj_set_pos(s_chip_lid, 6, 102);
@@ -421,8 +455,13 @@ static void build_page_target(lv_obj_t *p)
     lv_obj_set_style_text_align(unit, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(unit, 164, 80);
 
-    s_btn_send = button(p, 116, 98, 198, 36, C_LEFT, LV_SYMBOL_UPLOAD " Ziel senden", NULL);
+    s_btn_send = button(p, 116, 98, 124, 36, C_LEFT, LV_SYMBOL_UPLOAD " Senden", NULL);
     lv_obj_add_event_cb(s_btn_send, on_send_target, LV_EVENT_CLICKED, NULL);
+
+    s_btn_notarget = button(p, 244, 98, 70, 36, C_BTN, "Ohne Ziel", &s_lbl_notarget);   // see on_no_target
+    lv_obj_set_style_text_font(s_lbl_notarget, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_TEXT), 0);
+    lv_obj_add_event_cb(s_btn_notarget, on_no_target, LV_EVENT_CLICKED, NULL);
 }
 
 static void build_page_history(lv_obj_t *p)
@@ -468,10 +507,24 @@ static lv_obj_t *s_card_setup, *s_card_net;
 
 static const char *fw_version(void) { return esp_app_get_description()->version; }
 
+// Long press on the Wi-Fi card: restart into the setup window (the feeder radio pauses meanwhile).
+// During the window a long press ends it (without new Wi-Fi data: back to the stored Wi-Fi, or none).
+static void on_wifi_setup(lv_event_t *e)
+{
+    if (net_setup_active()) {
+        toast("WLAN-Setup beendet");
+        net_setup_end();
+        return;
+    }
+    toast("WLAN-Setup startet ...");
+    lv_refr_now(NULL);
+    net_open_setup_and_restart();
+}
+
 // Hub page (5): a column of full-width cards, scrolls vertically
-//   [setup network: name, password, address]   only while the setup network is open
+//   [setup network: name, password, address]   only during the setup window
 //   [Koppeln] [rotate 180]
-//   [Wi-Fi status]
+//   [Wi-Fi status]                               long press: setup window (see on_wifi_setup)
 //   [feeder + radio diagnostics]
 //   [Entkoppeln (long press)]
 static void build_page_hub(lv_obj_t *p)
@@ -490,6 +543,8 @@ static void build_page_hub(lv_obj_t *p)
     lv_label_set_long_mode(s_lbl_devs_setup, LV_LABEL_LONG_WRAP);
     s_lbl_setup_pw = label(s_card_setup, &lv_font_montserrat_28, C_WARN, "");    // setup password, large
     s_lbl_setup_ip = label(s_card_setup, &lv_font_montserrat_14, C_TEXT, "dann im Browser: 192.168.4.1");
+    lv_obj_set_width(s_lbl_setup_ip, LV_PCT(100));
+    lv_label_set_long_mode(s_lbl_setup_ip, LV_LABEL_LONG_WRAP);
 
     lv_obj_t *row = lv_obj_create(p);
     lv_obj_set_size(row, W - 12, 34);
@@ -507,6 +562,8 @@ static void build_page_hub(lv_obj_t *p)
     s_lbl_net = label(s_card_net, &lv_font_montserrat_14, C_TEXT, "");     // Wi-Fi status
     lv_obj_set_width(s_lbl_net, LV_PCT(100));
     lv_label_set_long_mode(s_lbl_net, LV_LABEL_LONG_WRAP);
+    lv_obj_add_event_cb(s_card_net, on_wifi_setup, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_add_event_cb(s_card_setup, on_wifi_setup, LV_EVENT_LONG_PRESSED, NULL);
 
     lv_obj_t *c = card(p, 0, 0, W - 12, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
@@ -548,7 +605,7 @@ static void build_page_stats(lv_obj_t *p)
     lv_obj_set_width(s_lbl_catname, W - 12 - 12 - 52);
     lv_label_set_long_mode(s_lbl_catname, LV_LABEL_LONG_DOT);
 
-    static const char *caps[NSTAT] = {"Lieblingsschale", "Schnitt/Mahlzeit", "Max. Mahlzeit", "Min. Mahlzeit",
+    static const char *caps[NSTAT] = {"Liebling, leer in", "Schnitt/Mahlzeit", "Max. Mahlzeit", "Min. Mahlzeit",
                                       "Mit Futtern", "Nur geschnuppert", "Gesamt gefuttert", "Klappe auf/zu",
                                       "Futterzeit Schnitt", "Rekord-Festmahl"};
     for (int i = 0; i < NSTAT; i++) {
@@ -617,14 +674,22 @@ static void refresh_stats(const hub_dev_info_t *d, bool have)
     catstats_t st;
     catlog_stats(&st);
     bool one = have && d->bowls == 1;
-    uint32_t h = st.visits * 31u + st.lid_cycles * 7u + (uint32_t)st.sum_l10 * 3u + (uint32_t)st.sum_r10 + (one ? 99u : 0u);
+    uint32_t h = st.visits * 31u + st.lid_cycles * 7u + (uint32_t)st.sum_l10 * 3u + (uint32_t)st.sum_r10 + (one ? 99u : 0u) +
+                 st.empty_n[0] * 101u + st.empty_n[1] * 103u;
     if (h == s_stat_hash) return;   // relabel only when something changed
     s_stat_hash = h;
     char b[NSTAT][24];
     double tot = (st.sum_l10 + st.sum_r10) / 10.0;
+    // favourite = eaten empty fastest after a refill; without such a cycle yet: the larger share
+    uint32_t avg = 0;
+    int fav = catstats_favourite(&st, &avg);
+    const char *side = fav == 1 ? "Rechts" : "Links";
     if (one) snprintf(b[0], 24, "Eine");
-    else if (st.sum_l10 >= st.sum_r10) snprintf(b[0], 24, "Links %.0f %%", tot > 0 ? 100.0 * st.sum_l10 / 10.0 / tot : 0);
-    else snprintf(b[0], 24, "Rechts %.0f %%", tot > 0 ? 100.0 * st.sum_r10 / 10.0 / tot : 0);
+    else if (fav < 0) snprintf(b[0], 24, "-");
+    else if (avg >= 36000) snprintf(b[0], 24, "%s %lu h", side, (unsigned long)((avg + 1800) / 3600));
+    else if (avg >= 3600) snprintf(b[0], 24, "%s %lu,%lu h", side, (unsigned long)(avg / 3600), (unsigned long)(avg % 3600 / 360));
+    else if (avg > 0) snprintf(b[0], 24, "%s %lu min", side, (unsigned long)((avg + 30) / 60));
+    else snprintf(b[0], 24, "%s %.0f %%", side, tot > 0 ? 100.0 * (fav ? st.sum_r10 : st.sum_l10) / 10.0 / tot : 0);
     if (st.meals) {
         fmt_g(b[1], 24, tot / st.meals);
         fmt_g(b[2], 24, st.max_meal10 / 10.0);
@@ -822,27 +887,33 @@ static void show_numbers(bool numbers)
 static void refresh_eyes(const hub_dev_info_t *d, bool have)
 {
     bool cat_in = have && d->lid_open && d->lid_animal;
-    bool eyes_mode = s_eyes_ok && have && d->decoded && (!d->lid_open || cat_in);
+    bool setup = net_setup_active();   // show the setup data instead of the eyes
+    bool eyes_mode = !setup && s_eyes_ok && have && d->decoded && (!d->lid_open || cat_in);
     // 15 s without touch: back to page 1 and the eyes (not while a tara is running)
     if (lv_disp_get_inactive_time(NULL) > IDLE_MS && !s_tara_sent_at && !s_scrolling) {
         s_peek = false;
         if (eyes_mode && current_tile() != 0) lv_obj_set_tile_id(s_tv, 0, 0, LV_ANIM_OFF);
+        if (setup && current_tile() != HUB_TILE) lv_obj_set_tile_id(s_tv, HUB_TILE, 0, LV_ANIM_OFF);
     }
     bool show = eyes_mode && !s_peek && current_tile() == 0 && !s_scrolling;
     if (show) {
         float lg = fmaxf(0, d->left_g - d->zero_l), rg = fmaxf(0, d->right_g - d->zero_r);
         float fl = d->fill_l ? d->fill_l - d->zero_l : 0, fr = d->fill_r ? d->fill_r - d->zero_r : 0;
-        float g[2] = {eye_goal(lg, d->target_l, fl), eye_goal(rg, d->target_r, fr)};
         bool two = d->bowls != 1;
+        if (!two) {   // one big bowl on both load cells: both eyes show the same, sum of both cells
+            lg += rg;
+            fl = d->fill_l ? d->fill_l - d->zero_l - d->zero_r : 0;
+        }
+        float g[2] = {eye_goal(lg, d->target_l, fl), two ? eye_goal(rg, d->target_r, fr) : eye_goal(lg, d->target_l, fl)};
         // wet-food bowl that is empty: becomes a copy of the other eye (colour and opening)
         settings_t st;
         settings_get(&st);
         bool off[2] = {two && st.wet[0] && lg < 1.0f, two && st.wet[1] && rg < 1.0f};
-        bool copy[2] = {off[0] && !off[1], off[1] && !off[0]};
+        bool copy[2] = {off[0] && !off[1], (off[1] && !off[0]) || !two};   // big bowl: right eye = left eye
         if (copy[0]) g[0] = g[1];
         if (copy[1]) g[1] = g[0];
         // the cat leaves after eating (weight went down): content "^ ^" for a moment
-        float tot = lg + rg;
+        float tot = two ? lg + rg : lg;   // big bowl: lg is already the sum
         if (cat_in && !s_was_cat_in) s_meal_start_g = tot;
         if (!cat_in && s_was_cat_in && s_meal_start_g - tot >= 1.0f)
             s_happy_until = esp_timer_get_time() + (int64_t)HAPPY_MS * 1000;
@@ -855,9 +926,6 @@ static void refresh_eyes(const hub_dev_info_t *d, bool have)
             const eye_pal_t *b = copy[i] ? &s_eye[1 - i].pal : NULL;
             if (e->borrow != b) { e->borrow = b; e->dirty = true; }
         }
-        // single-bowl feeder: keep the left eye only
-        if (!two) lv_obj_add_flag(s_eye[1].cv, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_clear_flag(s_eye[1].cv, LV_OBJ_FLAG_HIDDEN);
         if (d->online) lv_obj_add_flag(s_eye_dot, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_clear_flag(s_eye_dot, LV_OBJ_FLAG_HIDDEN);
     }
@@ -943,13 +1011,30 @@ static void refresh_bowl(const hub_dev_info_t *d, bool have)
         lv_obj_set_style_bg_color(s_btn_tara, lv_color_hex(d->decoded ? C_BTN : C_LINE), 0);
         lv_obj_set_style_text_color(s_lbl_tara, lv_color_hex(d->decoded ? C_TEXT : C_MUTED), 0);
     }
+    if (s_notarget_armed_until && esp_timer_get_time() > s_notarget_armed_until) {
+        s_notarget_armed_until = 0;
+        lv_label_set_text(s_lbl_notarget, "Ohne Ziel");
+        lv_obj_set_style_bg_color(s_btn_notarget, lv_color_hex(C_BTN), 0);
+    }
     if (s_tara_armed_until && esp_timer_get_time() > s_tara_armed_until) {
         s_tara_armed_until = 0;
         lv_label_set_text(s_lbl_tara, TARA_IDLE);
     }
 
-    if (d->bowls == 1) lv_obj_add_flag(s_card_r, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_clear_flag(s_card_r, LV_OBJ_FLAG_HIDDEN);
+    if (d->bowls == 1) {   // one big bowl: no right card, target only for "left" (the one bowl)
+        lv_obj_add_flag(s_card_r, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(s_seg_r, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(lv_obj_get_child(s_seg_l, 0), "Schale");
+        lv_label_set_text(s_cap_l, "Schale");
+        lv_obj_set_width(s_card_l, W - 12);
+        if (s_target_bowl) { s_target_bowl = 0; seg_update(); }
+    } else {
+        lv_obj_clear_flag(s_card_r, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(s_seg_r, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(lv_obj_get_child(s_seg_l, 0), "Links");
+        lv_label_set_text(s_cap_l, "Links");
+        lv_obj_set_width(s_card_l, 151);
+    }
 
     if (!d->decoded) {
         lv_label_set_text(s_lbl_l, "--");
@@ -964,6 +1049,7 @@ static void refresh_bowl(const hub_dev_info_t *d, bool have)
 
     // after software tara; small drift below the tara point is no negative food
     float lg = d->left_g - d->zero_l, rg = d->right_g - d->zero_r;
+    if (d->bowls == 1) { lg = fmaxf(0, lg) + fmaxf(0, rg); rg = 0; }   // big bowl: both load cells
     if (lg < 0.5f) lg = 0;
     if (rg < 0.5f) rg = 0;
     lv_label_set_text_fmt(s_lbl_l, "%.0f g", lg);
@@ -1054,6 +1140,9 @@ static void refresh_hub_page(const hub_dev_info_t *d, bool have)
     if (setup) {
         lv_label_set_text_fmt(s_lbl_devs_setup, "WLAN einrichten: Handy mit dem WLAN %s verbinden, Passwort:", net_setup_ssid());
         lv_label_set_text(s_lbl_setup_pw, net_setup_pass());
+        uint32_t rest = net_setup_remaining();
+        lv_label_set_text_fmt(s_lbl_setup_ip, "dann im Browser: 192.168.4.1\nNoch %lu:%02lu min, Napf-Funk ruht so lange.",
+                              (unsigned long)(rest / 60), (unsigned long)(rest % 60));
         lv_obj_clear_flag(s_card_setup, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(s_card_setup, LV_OBJ_FLAG_HIDDEN);
@@ -1079,17 +1168,19 @@ static void refresh_hub_page(const hub_dev_info_t *d, bool have)
 
     switch (net_state()) {
     case NET_SETUP:
-        lv_label_set_text(s_lbl_net, LV_SYMBOL_WIFI " Noch kein WLAN eingerichtet");
+        lv_label_set_text(s_lbl_net, LV_SYMBOL_WIFI " Setup-WLAN offen\nLang druecken: beenden");
         break;
     case NET_CONNECTING:
-        lv_label_set_text_fmt(s_lbl_net, setup ? LV_SYMBOL_WARNING " WLAN \"%s\" nicht erreichbar" : LV_SYMBOL_WIFI " Verbinde mit \"%s\" ...",
-                              net_ssid());
+        if (net_failed_attempts() >= 3)
+            lv_label_set_text_fmt(s_lbl_net, LV_SYMBOL_WARNING " WLAN \"%s\" nicht erreichbar\nLang druecken: WLAN neu einrichten", net_ssid());
+        else
+            lv_label_set_text_fmt(s_lbl_net, LV_SYMBOL_WIFI " Verbinde mit \"%s\" ...", net_ssid());
         break;
     case NET_CONNECTED:
-        lv_label_set_text_fmt(s_lbl_net, LV_SYMBOL_WIFI " %s\nopencatfeed.local  (%s)", net_ssid(), net_ip());
+        lv_label_set_text_fmt(s_lbl_net, LV_SYMBOL_WIFI " %s\nopencatfeed.local  (%s)\nLang druecken: WLAN neu einrichten", net_ssid(), net_ip());
         break;
     default:
-        lv_label_set_text(s_lbl_net, "");
+        lv_label_set_text(s_lbl_net, LV_SYMBOL_WIFI " Ohne WLAN\nLang druecken: WLAN einrichten");
     }
 }
 
@@ -1129,7 +1220,7 @@ static void refresh_cb(lv_timer_t *t)
     static bool start_checked;
     if (!start_checked && esp_timer_get_time() > 3000000) {
         start_checked = true;
-        if (!have || net_setup_active()) lv_obj_set_tile_id(s_tv, 4, 0, LV_ANIM_OFF);
+        if (!have || net_setup_active()) lv_obj_set_tile_id(s_tv, HUB_TILE, 0, LV_ANIM_OFF);
     }
     refresh_bowl(&d, have);
     refresh_eyes(&d, have);

@@ -14,12 +14,23 @@ CONFIG_IEEE802154_RX_BUFFER_SIZE=40
 
 # LVGL 8
 CONFIG_LV_COLOR_16_SWAP=y
-# LVGL takes its memory from the normal heap instead of a fixed 48 KB pool: with five pages, the
-# statistics tiles and the 10 KB buffer of the software rotation the pool could run full
-CONFIG_LV_MEM_CUSTOM=y
+CONFIG_LV_MEM_SIZE_KILOBYTES=48
 CONFIG_LV_FONT_MONTSERRAT_14=y
 CONFIG_LV_FONT_MONTSERRAT_20=y
 CONFIG_LV_FONT_UNSCII_8=y
 CONFIG_LV_FONT_MONTSERRAT_28=y
 CONFIG_LV_SPRINTF_USE_FLOAT=y
 CONFIG_LV_FONT_MONTSERRAT_40=y
+
+# Updates (Wi-Fi upload or SD card): a new version must confirm itself, otherwise the
+# bootloader returns to the previous one
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# SD card (FAT32): long file names, 512-byte sectors (less RAM)
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_SECTOR_512=y
+
+# RAM is tight (LVGL, Wi-Fi, 802.15.4, web server, SD): fewer Wi-Fi receive buffers; plenty for the web app
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_RX_BA_WIN=4

@@ -2,6 +2,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "radio.h"
 
@@ -15,7 +16,7 @@ typedef struct {
     int64_t last_seen_us;
     float battery_v;              // 0 = unknown
     float left_g, right_g;        // last known bowl weights
-    uint8_t bowls;
+    uint8_t bowls;                // 1 = one big bowl on both load cells, 2 = two bowls (0 = unknown)
     bool lid_open;
     bool lid_animal;              // lid is open because an animal opened it (not by hand)
     bool decoded;                 // at least one DATA frame could be decrypted (status fields valid)
@@ -28,7 +29,7 @@ typedef struct {
     float zero_l, zero_r;
     uint16_t close_delay_ms;      // last value set or reported (0xffff = unknown)
                                   // zero_l/r: software tara, raw readings taken as 0 g after a confirmed tara
-    float fill_l, fill_r;         // raw reading after the last refill (0 = unknown)
+    float fill_l, fill_r;         // raw reading after the last refill (0 = unknown); big bowl: fill_l = left + right
     float target_l, target_r;     // target weights (0 = unknown)
     int64_t last_event_us;
 } hub_dev_info_t;
@@ -57,7 +58,10 @@ uint32_t hub_pairing_remaining(void);
 bool hub_cmd_zero(int dev, uint8_t which);              // 1 left, 2 right, 3 both
 bool hub_cmd_target(int dev, uint8_t bowl, float grams);// bowl 0 left/single, 1 right
 bool hub_cmd_get(int dev, uint8_t msg_type);
+bool hub_cmd_get_sub(int dev, uint8_t msg_type, int sub);
+int hub_log_get(int i, char *out, size_t len);   // recent hub events, i = 0 oldest; returns count
 bool hub_cmd_close_delay(int dev, uint16_t ms);         // 0 fast, 4000 normal, 20000 slow
+bool hub_cmd_bowls(int dev, uint8_t bowls);             // 1 = one big bowl on both load cells, 2 = two bowls
 uint32_t hub_tare_acks(void);                           // increments when the feeder confirms a tara
 
 bool hub_get_dev(int idx, hub_dev_info_t *out);

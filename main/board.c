@@ -42,6 +42,12 @@ esp_err_t board_init(board_t *out)
 {
     *out = (board_t){0};
 
+    // The microSD card shares SCLK/MOSI with the LCD: keep its chip select high so the card
+    // ignores the display traffic (also when no card driver is running)
+    const gpio_config_t sd_cs = {.pin_bit_mask = 1ULL << BOARD_PIN_SD_CS, .mode = GPIO_MODE_OUTPUT, .pull_up_en = GPIO_PULLUP_ENABLE};
+    gpio_config(&sd_cs);
+    gpio_set_level(BOARD_PIN_SD_CS, 1);
+
     // SPI bus + JD9853 panel
     const spi_bus_config_t bus = {
         .sclk_io_num = BOARD_PIN_SCLK,

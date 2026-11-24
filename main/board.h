@@ -18,6 +18,7 @@
 #define BOARD_PIN_LCD_DC  15
 #define BOARD_PIN_LCD_RST 22
 #define BOARD_PIN_LCD_BL  23
+#define BOARD_PIN_SD_CS   4       // microSD slot, same SPI bus as the LCD
 
 #define BOARD_PIN_I2C_SDA 18
 #define BOARD_PIN_I2C_SCL 19

@@ -71,10 +71,14 @@ for line in open(gcode):
     if line.startswith('; start printing object, unique label id:'): obj = label_name.get(line.split(':')[1].strip()); continue
     if line.startswith('; stop printing object'): obj = None; continue
     if not line.startswith('G1 '): continue
+    px, py = x, y
     m = rx.search(line); x = float(m.group(1)) if m else x
     m = ry.search(line); y = float(m.group(1)) if m else y
     e = re_.search(line)
-    if obj and e and float(e.group(1)) > 0 and feat and feat.startswith('Support'): sup[obj].append((x, y, z))
+    # only real extrusion lines: an E move without XY travel is the un-retract after a travel, which Bambu Studio
+    # 02.08 writes before the next "; FEATURE:" comment (it would count as support at the start of an outer wall)
+    moved = abs(x - px) > 1e-3 or abs(y - py) > 1e-3
+    if obj and e and moved and float(e.group(1)) > 0 and feat and feat.startswith('Support'): sup[obj].append((x, y, z))
     if obj and e and float(e.group(1)) > 0 and feat == 'Outer wall': walls[obj].append((x, y, z))
 
 def align(obj):

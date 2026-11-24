@@ -21,15 +21,17 @@ png += chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'ID
 open(sys.argv[1], 'wb').write(png)
 PY
 rc=0
-for t in cat migrate app; do
+for t in cat migrate app neu; do
     port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-    python3 "$here/mock_board.py" "$root/web" "$port" & pid=$!
+    if [ $t = neu ]; then OCF_MOCK_CHIPS=1 python3 "$here/mock_board.py" "$root/web" "$port" & pid=$!
+    else python3 "$here/mock_board.py" "$root/web" "$port" & pid=$!; fi
     sleep 0.6
     echo "== $t"
     case $t in
         cat) node "$here/test_cat.mjs" "http://127.0.0.1:$port" "$CHROME" "$img" "$(dirname "$img")" || rc=1 ;;
         migrate) node "$here/test_migrate.mjs" "http://127.0.0.1:$port" "$CHROME" "$img" || rc=1 ;;
         app) node "$here/test_app.mjs" "http://127.0.0.1:$port" "$CHROME" || rc=1 ;;
+        neu) node "$here/test_neu.mjs" "http://127.0.0.1:$port" "$CHROME" || rc=1 ;;
     esac
     kill $pid
 done

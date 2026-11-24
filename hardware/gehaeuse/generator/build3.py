@@ -1,6 +1,6 @@
 """Milow (Rastverbindungen) – druckbare Teile:
   KOPF (mehrfarbig, aufrecht auf der Halsfläche)  |  KÖRPER (mehrfarbig)  |  BRILLE (schwarz, Front nach unten)
-  BODENDECKEL (braun, optional)
+  BODENDECKEL (dunkelbraun, optional)
 """
 import sys, time, pickle, numpy as np
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
@@ -54,7 +54,7 @@ else:
     total = to_manifold(vol['body'])
     inner = to_manifold(vol['body'] + 2.0)
     shell = total - inner
-    SHELL_ONLY = {'inner_ear', 'white', 'beige', 'black', 'mouth'}
+    SHELL_ONLY = {'inner_ear', 'white', 'ochre', 'black', 'mouth'}
     assigned = Manifold(); colorparts = {}
     for k in C.PRIORITY:
         part = ((shell if k in SHELL_ONLY else total) ^ to_manifold(vol[k])) - assigned

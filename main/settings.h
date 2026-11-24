@@ -1,4 +1,4 @@
-// User settings for the display (set from the web app, stored in NVS "ui"/"set")
+// User settings (set from the web app, the main place for settings; stored in NVS "ui"/"set")
 #pragma once
 
 #include <stdbool.h>
@@ -9,6 +9,8 @@ typedef struct {
     bool night_on;                   // backlight off during the night window
     uint16_t night_from, night_to;   // minutes of the day (window may wrap midnight)
     bool wet[2];                     // wet-food bowl: once empty, its eye copies the other eye
+    bool sd_archive;                 // copy the history to the SD card (nothing old gets overwritten)
+    bool ota_allowed;                // accept firmware updates uploaded over Wi-Fi
 } settings_t;
 
 void settings_init(void);

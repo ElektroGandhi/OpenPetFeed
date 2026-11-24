@@ -1,10 +1,19 @@
 // Wi-Fi: station in the home network, or the setup network "OpenCatFeed-Setup" for entering the
 // Wi-Fi data. The setup network has a per-device password (random, kept in NVS, shown on the
-// display's hub page and in the serial log). It opens
-//   - when no Wi-Fi is stored (setup mode, access point only), and
-//   - as a fallback when the stored home Wi-Fi cannot be reached (FALLBACK_AFTER failed attempts):
-//     then the station keeps retrying in the background (every minute, not while someone is
-//     connected to the setup network) and the setup network closes again once the home Wi-Fi is back.
+// display's hub page and in the serial log).
+//
+// The C6 cannot accept clients on its own access point while the 802.15.4 receiver listens all the
+// time (ESP-IDF coexistence table: SoftAP + Thread/Zigbee router = not supported; seen on the real
+// board: phones did not get in). So the setup network only exists in a *setup window* of
+// SETUP_WINDOW_S at boot, and the feeder radio waits until it is over (main.c: net_setup_wait()).
+// The window opens
+//   - when no Wi-Fi is stored (unless the user chose "without Wi-Fi" on the display), and
+//   - after a long press on the Wi-Fi text of the display's hub page (restart into the window).
+// A long press during the window ends it early. Without new Wi-Fi data the board then restarts
+// into the stored home Wi-Fi, or stays without Wi-Fi.
+//
+// Station: back-off between attempts (each one scans and takes airtime from the feeder radio,
+// which shares the antenna) and a watchdog for attempts that hang without any event.
 // Also: mDNS name "opencatfeed", SNTP time, coexistence with the feeder radio.
 #include "mqtt_ha.h"
 #include "net.h"
@@ -15,6 +24,7 @@
 #include "esp_coexist.h"
 #include "esp_event.h"
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "esp_netif.h"
 #include "esp_netif_sntp.h"
 #include "esp_random.h"
@@ -30,14 +40,8 @@ static const char *TAG = "net";
 
 #define SETUP_SSID "OpenCatFeed-Setup"
 #define HOSTNAME   "opencatfeed"
-#define FALLBACK_AFTER 6          // failed connection attempts before the setup network opens
-#define RETRY_FAST_MS 1000
-#define RETRY_SLOW_MS 5000
-#define RETRY_FALLBACK_MS 60000   // while the setup network is open (each attempt makes it hop channels)
-
-#define EV_DISCONNECTED (1u << 0)
-#define EV_GOT_IP       (1u << 1)
-#define EV_AP_CLIENT    (1u << 2)
+#define SETUP_WINDOW_S 600     // setup network stays open 10 min, then the feeder radio starts
+#define WATCH_S 45             // a connect attempt without any event for this long is restarted
 
 static volatile net_state_t s_state = NET_OFF;
 static char s_ip[16];
@@ -46,12 +50,13 @@ static char s_pass[65];
 static char s_setup_pass[16];
 static bool s_sntp_started;
 static esp_netif_t *s_ap_netif;
-static TaskHandle_t s_task;
-static volatile bool s_ap_on;          // setup network is open
-static volatile int s_ap_clients;
-static int s_fail;                     // failed connection attempts in a row
+static volatile int64_t s_setup_until;  // esp_timer time when the setup window closes (0 = none)
+static volatile bool s_setup_ended;     // ended early on the display
+static uint8_t s_retry;                 // failed station connects in a row (back-off)
+static esp_timer_handle_t s_retry_timer;
+static volatile int64_t s_attempt_us;   // start of the current connect attempt (0 = none running)
 
-// networks seen by the last scan (offered on the setup page)
+// networks seen by the scan at the start of the setup window (offered on the setup page)
 #define NET_SCAN_MAX 16
 static char s_scan[NET_SCAN_MAX][33];
 static int s_scan_n;
@@ -61,7 +66,8 @@ const char *net_ip(void) { return s_ip; }
 const char *net_ssid(void) { return s_ssid; }
 const char *net_setup_ssid(void) { return SETUP_SSID; }
 const char *net_setup_pass(void) { return s_setup_pass; }
-bool net_setup_active(void) { return s_ap_on; }
+bool net_setup_active(void) { return s_state == NET_SETUP; }
+uint8_t net_failed_attempts(void) { return s_retry; }
 bool net_time_valid(void) { return time(NULL) > 1735689600; }   // after 2025-01-01
 
 int net_scan_results(char (*out)[33], int max)
@@ -74,8 +80,15 @@ int net_scan_results(char (*out)[33], int max)
 uint32_t net_setup_ip(void)
 {
     esp_netif_ip_info_t ip;
-    if (!s_ap_on || !s_ap_netif || esp_netif_get_ip_info(s_ap_netif, &ip) != ESP_OK) return 0;
+    if (s_state != NET_SETUP || !s_ap_netif || esp_netif_get_ip_info(s_ap_netif, &ip) != ESP_OK) return 0;
     return ip.ip.addr;
+}
+
+uint32_t net_setup_remaining(void)
+{
+    if (s_state != NET_SETUP || !s_setup_until) return 0;
+    int64_t left = s_setup_until - esp_timer_get_time();
+    return left > 0 ? (uint32_t)((left + 999999) / 1000000) : 0;
 }
 
 // ---------------------------------------------------------------- persistence
@@ -112,12 +125,38 @@ static void load_config(void)
     nvs_close(h);
 }
 
+// NVS flags: "setup" = open the setup window at the next start (one-shot),
+// "offline" = no Wi-Fi wanted, do not open the window by itself
+static void set_flag(const char *key, uint8_t v)
+{
+    nvs_handle_t h;
+    if (nvs_open("net", NVS_READWRITE, &h) != ESP_OK) return;
+    if (v) nvs_set_u8(h, key, v);
+    else nvs_erase_key(h, key);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static bool take_flag(const char *key, bool erase)
+{
+    nvs_handle_t h;
+    uint8_t f = 0;
+    if (nvs_open("net", NVS_READWRITE, &h) != ESP_OK) return false;
+    if (nvs_get_u8(h, key, &f) == ESP_OK && f && erase) {
+        nvs_erase_key(h, key);
+        nvs_commit(h);
+    }
+    nvs_close(h);
+    return f != 0;
+}
+
 void net_save_and_restart(const char *ssid, const char *pass)
 {
     nvs_handle_t h;
     if (nvs_open("net", NVS_READWRITE, &h) == ESP_OK) {
         nvs_set_str(h, "ssid", ssid);
         nvs_set_str(h, "pass", pass);
+        nvs_erase_key(h, "offline");
         nvs_commit(h);
         nvs_close(h);
     }
@@ -132,11 +171,43 @@ void net_forget_and_restart(void)
     if (nvs_open("net", NVS_READWRITE, &h) == ESP_OK) {
         nvs_erase_key(h, "ssid");
         nvs_erase_key(h, "pass");
+        nvs_erase_key(h, "offline");
         nvs_commit(h);
         nvs_close(h);
     }
     vTaskDelay(pdMS_TO_TICKS(1500));
     esp_restart();
+}
+
+void net_open_setup_and_restart(void)
+{
+    set_flag("setup", 1);
+    ESP_LOGI(TAG, "setup window requested, restarting");
+    vTaskDelay(pdMS_TO_TICKS(500));
+    esp_restart();
+}
+
+void net_setup_end(void)
+{
+    if (s_state != NET_SETUP) return;
+    if (!s_ssid[0]) set_flag("offline", 1);   // the user wants no Wi-Fi: no setup window at the next start
+    s_setup_ended = true;
+}
+
+void net_setup_wait(void)
+{
+    while (s_state == NET_SETUP && !s_setup_ended && net_setup_remaining() > 0) vTaskDelay(pdMS_TO_TICKS(500));
+    if (s_state != NET_SETUP) return;
+    // window over without new Wi-Fi data
+    s_setup_until = 0;
+    if (s_ssid[0]) {             // a network is stored: back to normal station mode
+        ESP_LOGI(TAG, "setup window closed, restarting into station mode");
+        esp_restart();
+    }
+    ESP_LOGI(TAG, "setup window closed, Wi-Fi off, feeder radio starts");
+    esp_wifi_stop();
+    s_ip[0] = 0;
+    s_state = NET_OFF;
 }
 
 // ---------------------------------------------------------------- services
@@ -145,11 +216,6 @@ static void start_services_once(void)
     static bool done;
     if (done) return;
     done = true;
-    // Wi-Fi and the feeder radio share the 2.4 GHz front end: let the coexistence arbiter
-    // time-slice them (same call as Espressif's Thread border router example)
-#if CONFIG_ESP_COEX_SW_COEXIST_ENABLE
-    esp_coex_wifi_i154_enable();
-#endif
     mdns_init();
     mdns_hostname_set(HOSTNAME);
     mdns_instance_name_set("OpenCatFeed");
@@ -175,80 +241,50 @@ static void scan_networks(void)
     ESP_LOGI(TAG, "scan: %d networks", s_scan_n);
 }
 
-static void ap_config(void)
+// ---------------------------------------------------------------- station: back-off and watchdog
+static void connect_now(void)
 {
-    wifi_config_t ac = {0};
-    strcpy((char *)ac.ap.ssid, SETUP_SSID);
-    ac.ap.ssid_len = strlen(SETUP_SSID);
-    strcpy((char *)ac.ap.password, s_setup_pass);
-    ac.ap.authmode = WIFI_AUTH_WPA2_PSK;
-    ac.ap.max_connection = 2;
-    ac.ap.channel = 6;
-    esp_wifi_set_config(WIFI_IF_AP, &ac);
+    s_attempt_us = esp_timer_get_time();
+    esp_wifi_connect();
 }
 
-static void fallback_ap(bool on)
-{
-    if (on == s_ap_on) return;
-    if (on) {
-        scan_networks();
-        esp_wifi_set_mode(WIFI_MODE_APSTA);
-        ap_config();
-        s_ap_on = true;
-        ESP_LOGW(TAG, "home Wi-Fi %s unreachable: setup network %s open, password %s, http://192.168.4.1",
-                 s_ssid, SETUP_SSID, s_setup_pass);
-    } else {
-        esp_wifi_set_mode(WIFI_MODE_STA);
-        s_ap_on = false;
-        s_ap_clients = 0;
-        ESP_LOGI(TAG, "home Wi-Fi back, setup network closed");
-    }
-}
+static void retry_cb(void *arg) { connect_now(); }
 
-// Station connection attempts (paced) and the fallback setup network
-static void net_task(void *arg)
+// An attempt can hang between "auth" and "assoc" without any event (seen on the real board after an
+// update). Without a DISCONNECTED event the back-off retry never starts, so an attempt that runs
+// longer than WATCH_S is cancelled; the resulting DISCONNECTED event schedules the retry.
+static void watch_cb(void *arg)
 {
-    (void)arg;
-    int64_t retry_at = esp_timer_get_time();   // first attempt right away
-    for (;;) {
-        uint32_t ev = 0;
-        xTaskNotifyWait(0, UINT32_MAX, &ev, pdMS_TO_TICKS(500));
-        int64_t now = esp_timer_get_time();
-        if (ev & EV_GOT_IP) {
-            s_fail = 0;
-            retry_at = 0;
-        }
-        if (ev & EV_DISCONNECTED) {
-            s_fail++;
-            if (s_fail >= FALLBACK_AFTER) fallback_ap(true);
-            int ms = s_ap_on ? RETRY_FALLBACK_MS : s_fail < 5 ? RETRY_FAST_MS : RETRY_SLOW_MS;
-            retry_at = now + (int64_t)ms * 1000;
-        }
-        if (retry_at && now >= retry_at) {
-            if (s_ap_clients > 0) {
-                retry_at = now + 30000000;   // someone is on the setup page: do not hop channels now
-            } else {
-                retry_at = 0;
-                if (esp_wifi_connect() != ESP_OK) retry_at = now + (int64_t)RETRY_FAST_MS * 1000;   // not ready yet
-            }
-        }
-        if (s_ap_on && s_state == NET_CONNECTED && s_ap_clients == 0) fallback_ap(false);
+    if (s_state == NET_CONNECTING && s_attempt_us && esp_timer_get_time() - s_attempt_us > WATCH_S * 1000000LL) {
+        ESP_LOGW(TAG, "Wi-Fi connect hangs, starting over");
+        s_attempt_us = 0;
+        esp_wifi_disconnect();
     }
 }
 
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
-    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
+        if (s_state == NET_CONNECTING) connect_now();
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        if (s_state == NET_SETUP || s_state == NET_OFF) return;
         const wifi_event_sta_disconnected_t *d = data;
-        if (s_state == NET_CONNECTED) ESP_LOGW(TAG, "Wi-Fi lost (reason %d), reconnecting", d->reason);
-        else ESP_LOGI(TAG, "connect to %s failed (reason %d)", s_ssid, d->reason);
+        if (s_state == NET_CONNECTED) ESP_LOGW(TAG, "Wi-Fi lost, reconnecting");
         s_state = NET_CONNECTING;
         s_ip[0] = 0;
-        if (s_task) xTaskNotify(s_task, EV_DISCONNECTED, eSetBits);
+        s_attempt_us = 0;
+        // back off: every attempt scans and takes airtime from the feeder radio (shared antenna)
+        static const uint16_t wait_s[] = {2, 5, 10, 30, 60, 120, 300};
+        uint32_t w = wait_s[s_retry < 6 ? s_retry : 6];
+        if (s_retry < 255) s_retry++;
+        ESP_LOGW(TAG, "Wi-Fi %s not connected (reason %d), next try in %lu s", s_ssid, d->reason, (unsigned long)w);
+        esp_timer_start_once(s_retry_timer, (uint64_t)w * 1000000);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         const ip_event_got_ip_t *e = data;
         snprintf(s_ip, sizeof s_ip, IPSTR, IP2STR(&e->ip_info.ip));
         s_state = NET_CONNECTED;
+        s_retry = 0;
+        s_attempt_us = 0;
         ESP_LOGI(TAG, "connected to %s, IP %s", s_ssid, s_ip);
         start_services_once();
         mqtt_ha_start();   // Home Assistant (only if a broker is configured on /mqtt)
@@ -257,15 +293,17 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             esp_sntp_config_t c = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
             esp_netif_sntp_init(&c);
         }
-        if (s_task) xTaskNotify(s_task, EV_GOT_IP, eSetBits);
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_START) {
         start_services_once();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
-        s_ap_clients++;
-        if (s_task) xTaskNotify(s_task, EV_AP_CLIENT, eSetBits);
+        const wifi_event_ap_staconnected_t *e = data;
+        ESP_LOGI(TAG, "setup: phone " MACSTR " connected", MAC2STR(e->mac));
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STADISCONNECTED) {
-        if (s_ap_clients > 0) s_ap_clients--;
-        if (s_task) xTaskNotify(s_task, EV_AP_CLIENT, eSetBits);
+        const wifi_event_ap_stadisconnected_t *e = data;
+        ESP_LOGI(TAG, "setup: phone " MACSTR " left, reason %d", MAC2STR(e->mac), e->reason);
+    } else if (base == IP_EVENT && id == IP_EVENT_AP_STAIPASSIGNED) {
+        const ip_event_ap_staipassigned_t *e = data;
+        ESP_LOGI(TAG, "setup: phone got " IPSTR, IP2STR(&e->ip));
     }
 }
 
@@ -287,8 +325,16 @@ void net_start(void)
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL));
+    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_AP_STAIPASSIGNED, on_event, NULL));
 
-    if (s_ssid[0]) {
+    bool requested = take_flag("setup", true);           // long press on the display (one-shot)
+    bool offline = !s_ssid[0] && take_flag("offline", false);
+    if (s_ssid[0] && !requested) {
+        const esp_timer_create_args_t ta = {.callback = retry_cb, .name = "wifi_retry"};
+        ESP_ERROR_CHECK(esp_timer_create(&ta, &s_retry_timer));
+        static esp_timer_handle_t watch;
+        const esp_timer_create_args_t wa = {.callback = watch_cb, .name = "wifi_watch"};
+        if (esp_timer_create(&wa, &watch) == ESP_OK) esp_timer_start_periodic(watch, 10 * 1000000);
         wifi_config_t wc = {0};
         strncpy((char *)wc.sta.ssid, s_ssid, sizeof wc.sta.ssid);
         strncpy((char *)wc.sta.password, s_pass, sizeof wc.sta.password);
@@ -297,19 +343,37 @@ void net_start(void)
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
         ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wc));
         s_state = NET_CONNECTING;
-        ESP_ERROR_CHECK(esp_wifi_start());
+#if CONFIG_ESP_COEX_SW_COEXIST_ENABLE
+        // Wi-Fi and the feeder radio share the 2.4 GHz front end. The arbiter must run before the first
+        // connect, otherwise the always-listening 802.15.4 receiver leaves Wi-Fi no time to hear any
+        // access point (connect fails with reason 201).
+        esp_coex_wifi_i154_enable();
+#endif
+        ESP_ERROR_CHECK(esp_wifi_start());   // STA_START event -> first attempt
         ESP_LOGI(TAG, "connecting to %s (setup network password, if needed later: %s)", s_ssid, s_setup_pass);
-        xTaskCreate(net_task, "net", 4096, NULL, 3, &s_task);   // scan + Wi-Fi API calls: keep some headroom
+    } else if (offline) {
+        ESP_LOGI(TAG, "no Wi-Fi (chosen on the display); long press on the hub page opens the setup network");
     } else {
-        // setup mode: look for networks first (offered on the setup page), then open the access point
+        // setup window: look for networks first (offered on the setup page), then open the access point
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
         ESP_ERROR_CHECK(esp_wifi_start());
         scan_networks();
+        wifi_config_t ac = {0};
+        strcpy((char *)ac.ap.ssid, SETUP_SSID);
+        ac.ap.ssid_len = strlen(SETUP_SSID);
+        strcpy((char *)ac.ap.password, s_setup_pass);
+        ac.ap.authmode = WIFI_AUTH_WPA2_PSK;
+        ac.ap.max_connection = 2;
+        ac.ap.channel = 6;
+        ac.ap.pmf_cfg.required = false;
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
-        ap_config();
-        s_ap_on = true;
+        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ac));
+        // plain 802.11 b/g/n: some phones fail to associate with the C6's Wi-Fi 6 (11ax) access point
+        ESP_ERROR_CHECK(esp_wifi_set_protocol(WIFI_IF_AP, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N));
+        s_setup_until = esp_timer_get_time() + (int64_t)SETUP_WINDOW_S * 1000000;
         s_state = NET_SETUP;
         snprintf(s_ip, sizeof s_ip, "192.168.4.1");
-        ESP_LOGI(TAG, "setup network %s open, password %s, then http://192.168.4.1", SETUP_SSID, s_setup_pass);
+        ESP_LOGI(TAG, "setup network %s open for %d min, password %s, then http://192.168.4.1",
+                 SETUP_SSID, SETUP_WINDOW_S / 60, s_setup_pass);
     }
 }

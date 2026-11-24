@@ -93,3 +93,20 @@ Feed-Aktionen: 0 Tier öffnet, 1 Tier schließt, 2 Eindringling, 4 manuell auf, 
 3. ❓ Pairing/Assoziierung: Wemos-Code antwortet mit MAC-Command `02 fe ff 00`.
 4. ❓ Schlüssel nur 75 Byte bekannt (letztes Byte 00 wirkt geraten); längere Frames lassen sich nicht entschlüsseln.
 5. ❓ Pairing ist aus catfeeder/MiWi rekonstruiert (Beacon `FF 45 00 00 7E 02 00`, Association Response), am echten Napf noch ungetestet.
+
+## Abfragen am echten Napf (FW 406, 2026-11-23)
+
+Mit `POST /api/get {"type": T[, "sub": S]}` (Get `01 T [S]`) und `GET /api/log` (letzte 16 Hub-Meldungen) geprüft:
+
+| Get | Antwort |
+|---|---|
+| `0b` | DeviceInfo: Hardware 12, Firmware 406 ✅ |
+| `0c` | Battery: 6,35 V ✅ |
+| `10` | `a3250000 560200816f1c b464 ff001e` (15 B) ❓ erstes int32 = 9635 (Zähler/Laufzeit?) |
+| `16` | `01000000 560200816f1c` ❓ |
+| `11` mit Sub 0/1 | `01000000 560200816f1c` ❓ (gleicher Inhalt wie `16`) |
+| `17` | leer |
+| `09` (ff, 0a, 0b, 0c, 0d, 05, 14, 17, 18), `14`, `18` | nur Ack, keine Daten |
+
+`560200816f1c` steckt in drei Antworten, ist nicht die Hub-Adresse und passt nicht offensichtlich zu einer
+FDX-B-Chipnummer. Vergleich mit dem Chip-Feld der nächsten Feed-Meldung (wird jetzt als „Chip …“ geloggt) steht aus.

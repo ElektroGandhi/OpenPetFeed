@@ -3,6 +3,43 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 1.2.0 – 2026-11-23
+Die Arbeit am echten Board aus der Übergabe vom 23.11. ist mit 1.1.0 zusammengeführt.
+
+**Neu**
+- **Updates ohne Kabel:** über WLAN aus der Web-App (`POST /api/update`) oder als `opencatfeed.bin` auf der SD-Karte.
+  Eine neue Version bestätigt sich nach 30 s im WLAN selbst, sonst nach 5 min Rückfall auf die alte. Abschaltbar.
+  Neue Partitionstabelle mit zwei Programmbereichen (einmal per USB flashen, siehe README).
+- **SD-Karte (optional):** ganzer Verlauf zusätzlich in `opencatfeed/history.bin`, dann wird nichts überschrieben.
+- **Chipnummer** in jedem Verlaufseintrag und in `/api/events`; Namen je Chip (`/api/chips`, Web-App → Napf).
+  Ist ein Chip benannt, zählen fremde Katzen nicht in Statistik, „letzte Mahlzeit“ und MQTT. MQTT-`meal` mit `chip`.
+- **Eine große Schale** über beide Wiegezellen (`/api/bowls`, Web-App → Napf → Schalen).
+- **Lieblingsschale** = die nach dem Befüllen am schnellsten leer gefressene (Display-Kachel „Liebling, leer in“);
+  Statistik mit Nettogewichten nach Tara, gleiche Rechnung in Firmware und App (Paritätstest mit Zufallsverläufen).
+- Web-App: Abschnitte Speicher, Firmware, Schalen, Katzen am Napf; Diagramme gestapelt je Schale.
+- Diagnose: `/api/log`, `/api/get`, USB-Konsole (`status`); Napf-Firmware wird beim Napf erfragt.
+
+**Behoben / robuster**
+- WLAN-Wächter: hängt ein Verbindungsversuch 45 s, wird er neu gestartet.
+- RAM: WLAN-Puffer verkleinert. LVGL behält seinen festen 48-KB-Speicher: Mit Speicher aus dem allgemeinen Heap
+  (Versuch aus 1.1.0) blieb am echten Board die Bilddrehung hängen (Watchdog, danach kein WLAN).
+- Foto: Die Größe der JPEG-Plätze richtet sich nach der Partition (128 KB → 40 KB); die App verkleinert die Qualität,
+  bis das Foto passt. Ein Foto aus einer anderen Speicheraufteilung wird verworfen statt falsch angezeigt.
+
+**Milow in seinen echten Farben** (nach Fotos des echten Katers, damit die Idee ihn überdauert)
+- Gehäuse in den fünf Bambu-PLA-Spulen aus dem AMS: Matte Dark Brown `#7D6556` (Grundfell), Matte Charcoal
+  (Streifen), Matte Caramel `#AE835B` (Backen, Bauch), Matte Ivory White (Kinn, Kehle, Latz, Pfoten), Basic Beige
+  `#F7E6DE` (Nase, Innenohren).
+- Mehr Schwarz wie beim echten Milow: Streifen 20 % breiter, Rückenstreifen 25 % breiter, Rücken fast schwarz.
+- Weiche Übergänge: alle Farbgrenzen fransen fellartig aus statt glatter Kanten.
+- Weißes Kinn als kleiner Fleck unter dem Mund, Kehle und V-Latz durchgehend weiß; der Latz folgt der Kopfneigung.
+- Karamell als warmes Band an Bauch und unteren Flanken, die Streifen laufen darüber.
+- Filamente heißen dunkelbraun, schwarz, karamell, weiß, beige (Dateinamen der STLs entsprechend).
+- App-Icon und Logo in der App zeigen Milows Gesicht mit der Display-Brille (statt Napf bzw. Silhouette);
+  Maskottchen `docs/bilder/milow.svg` in denselben Farben.
+
+**Version:** weiter semantisch (1.2.0); ein Update erkennt die App an der Build-Kennung in `/api/storage`.
+
 ## 1.1.0 – 2026-11-23
 Milow bekommt seinen Auftritt. Die Firmware bleibt 1.0.0 (unverändert).
 

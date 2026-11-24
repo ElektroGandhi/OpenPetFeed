@@ -1,16 +1,70 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0b0f14"/>
-  <!-- cat ears -->
-  <path d="M150 210 L188 110 L238 186 Z" fill="#2ed3b7"/>
-  <path d="M362 210 L324 110 L274 186 Z" fill="#2ed3b7"/>
-  <!-- head / bowl rim -->
-  <ellipse cx="256" cy="236" rx="150" ry="58" fill="#2ed3b7"/>
-  <!-- bowl -->
-  <path d="M106 246 Q118 392 256 400 Q394 392 406 246 Z" fill="#ffa94d"/>
-  <ellipse cx="256" cy="244" rx="134" ry="40" fill="#0b0f14"/>
-  <!-- food -->
-  <ellipse cx="256" cy="252" rx="104" ry="24" fill="#c97a2c"/>
-  <circle cx="226" cy="246" r="10" fill="#e8a25a"/>
-  <circle cx="262" cy="240" r="9" fill="#e8a25a"/>
-  <circle cx="292" cy="250" r="10" fill="#e8a25a"/>
+  <!-- App icon: Milow's face (same drawing as docs/bilder/milow.svg), colours of the real Milow -->
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6ead6"/><stop offset="1" stop-color="#e6cfae"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g transform="translate(256 286) scale(1.62) translate(-150 -146)">
+<defs>
+    <radialGradient id="irisL" cx="50%" cy="50%" r="55%">
+      <stop offset="0" stop-color="#d8f59a"/><stop offset=".55" stop-color="#7cc94a"/><stop offset="1" stop-color="#2f6d22"/>
+    </radialGradient>
+    <radialGradient id="irisR" cx="50%" cy="50%" r="55%">
+      <stop offset="0" stop-color="#ffe48a"/><stop offset=".55" stop-color="#f3a03a"/><stop offset="1" stop-color="#9a4c12"/>
+    </radialGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a7262"/><stop offset="1" stop-color="#6e5849"/>
+    </linearGradient>
+    <clipPath id="visor"><rect x="64" y="110" width="172" height="70" rx="28"/></clipPath>
+    <clipPath id="headclip"><path d="M150 64 C216 64 262 102 262 152 C262 208 212 244 150 244 C88 244 38 208 38 152 C38 102 84 64 150 64 Z"/></clipPath>
+  </defs>
+  <!-- ears (the right one tilted outwards, like the model) -->
+  <path d="M74 118 C64 82 66 50 80 30 C102 46 120 68 130 92 Z" fill="url(#fur)" stroke="#2a2218" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M84 104 C80 82 82 62 89 50 C101 62 110 76 116 92 Z" fill="#f7e6de"/>
+  <g transform="translate(300 0) scale(-1 1) rotate(-16 100 100)">
+    <path d="M74 118 C64 82 66 50 80 30 C102 46 120 68 130 92 Z" fill="url(#fur)" stroke="#2a2218" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M84 104 C80 82 82 62 89 50 C101 62 110 76 116 92 Z" fill="#f7e6de"/>
+  </g>
+  <!-- head -->
+  <path d="M150 64 C216 64 262 102 262 152 C262 208 212 244 150 244 C88 244 38 208 38 152 C38 102 84 64 150 64 Z"
+        fill="url(#fur)" stroke="#2a2218" stroke-width="3.5"/>
+  <!-- tabby stripes: forehead "M" and the start of Milow's spine stripe, cheeks -->
+  <g fill="#161616" clip-path="url(#headclip)">
+    <path d="M150 66 C144 80 144 96 150 112 C156 96 156 80 150 66 Z"/>
+    <path d="M126 70 C118 82 118 96 125 106 C129 96 130 82 126 70 Z"/>
+    <path d="M174 70 C182 82 182 96 175 106 C171 96 170 82 174 70 Z"/>
+    <path d="M104 80 C96 88 94 98 98 106 C103 98 106 90 104 80 Z"/>
+    <path d="M196 80 C204 88 206 98 202 106 C197 98 194 90 196 80 Z"/>
+    <path d="M40 176 C54 170 70 170 84 176 C70 180 54 182 40 176 Z"/>
+    <path d="M46 196 C58 190 72 190 86 194 C72 199 58 201 46 196 Z"/>
+    <path d="M260 176 C246 170 230 170 216 176 C230 180 246 182 260 176 Z"/>
+    <path d="M254 196 C242 190 228 190 214 194 C228 199 242 201 254 196 Z"/>
+  </g>
+  <!-- sunglasses = the display -->
+  <rect x="36" y="128" width="40" height="34" rx="9" fill="#141414"/>
+  <rect x="224" y="128" width="40" height="34" rx="9" fill="#141414"/>
+  <rect x="60" y="106" width="180" height="78" rx="32" fill="#0d0f14" stroke="#000" stroke-width="4"/>
+  <g clip-path="url(#visor)">
+    <rect x="64" y="110" width="172" height="70" fill="#121722"/>
+    <circle cx="112" cy="145" r="27" fill="url(#irisL)"/>
+    <ellipse cx="112" cy="145" rx="5" ry="20" fill="#05070a"/>
+    <circle cx="103" cy="135" r="5.5" fill="#fbfbf6"/><circle cx="120" cy="155" r="2.4" fill="#fbfbf6"/>
+    <circle cx="188" cy="145" r="27" fill="url(#irisR)"/>
+    <ellipse cx="188" cy="145" rx="5" ry="20" fill="#05070a"/>
+    <circle cx="179" cy="135" r="5.5" fill="#fbfbf6"/><circle cx="196" cy="155" r="2.4" fill="#fbfbf6"/>
+    <path d="M66 176 L118 110 L140 110 L88 176 Z" fill="#ffffff" opacity=".10"/>
+    <path d="M100 176 L152 110 L160 110 L108 176 Z" fill="#ffffff" opacity=".07"/>
+  </g>
+  <!-- muzzle -->
+  <!-- like the real Milow: caramel cheeks beside the nose, white chin, light nose (same colours as the printed case) -->
+  <ellipse cx="128" cy="206" rx="28" ry="20" fill="#ae835b"/>
+  <ellipse cx="172" cy="206" rx="28" ry="20" fill="#ae835b"/>
+  <ellipse cx="150" cy="227" rx="17" ry="11" fill="#ffffff"/>
+  <path d="M140 190 Q150 186 160 190 Q158 199 150 203 Q142 199 140 190 Z" fill="#f7e6de" stroke="#8a6a5a" stroke-width="1.5"/>
+  <g fill="none" stroke="#2b1d12" stroke-width="3" stroke-linecap="round">
+    <path d="M150 203 L150 210 Q143 218 134 212 M150 210 Q157 218 166 212"/>
+  </g>
+  <g fill="none" stroke="#2b1d12" stroke-width="2" stroke-linecap="round" opacity=".85">
+    <path d="M110 202 L66 196 M110 208 L64 212 M112 214 L72 226"/>
+    <path d="M190 202 L234 196 M190 208 L236 212 M188 214 L228 226"/>
+  </g>
+  </g>
 </svg>

@@ -37,6 +37,8 @@ static void log_add(uint8_t action, uint16_t secs, float lf, float lt, float rf,
                                 .l_from = lf, .l_to = lt, .r_from = rf, .r_to = rt};
     if (g_log_n < 8) g_log_n++;
 }
+static const uint8_t g_strange[7] = {9, 9, 9, 9, 9, 9, 9};   // chip of a strange cat (the own one has a name)
+bool catlog_chip_own(const uint8_t chip[7]) { return memcmp(chip, g_strange, 7) != 0; }
 int catlog_read(catlog_entry_t *out, int max, uint32_t skip) { (void)skip; int n = g_log_n < max ? g_log_n : max; memcpy(out, g_log, n * sizeof *out); return n; }
 bool catlog_last_meal(catlog_entry_t *out) {
     if (!g_have_meal) return false;
@@ -65,7 +67,13 @@ int main(void) {
     tick();                                        // state; the old log entry is not a new meal
     log_add(5, 30, 10.0f, 40.0f, 10.0f, 10.0f);    // refill by hand: no meal
     log_add(1, 12, 40.0f, 39.6f, 10.0f, 10.0f);    // only sniffed (0.4 g): no meal
-    log_add(1, 95, 39.6f, 31.0f, 10.0f, 8.5f);     // meal: 8.6 + 1.5 = 10.1 g
+    log_add(1, 95, 39.6f, 31.0f, 25.0f, 23.5f);    // meal: 8.6 + 1.5 = 10.1 g (right bowl above its tara of 10 g)
+    memcpy(g_log[0].chip, "\x01\x02\x03\x04\x05\x06\x0f", 7);   // with the cat's microchip
+    log_add(2, 40, 31.0f, 30.0f, 10.0f, 8.0f);     // right bowl below its tara (drift, no food): a meal of 1.0 g
+    log_add(1, 50, 30.0f, 25.0f, 12.0f, 11.0f);    // one big bowl: (20 + 2) - (15 + 1) = 6.0 g, all "left"
+    g_log[0].big_bowl = true;
+    log_add(1, 70, 25.0f, 15.0f, 12.0f, 12.0f);    // a strange cat ate 10 g: not the own cat's meal
+    memcpy(g_log[0].chip, g_strange, 7);
     tick();
     char *st = state_json();
     printf("STATE\t%s\n", st);

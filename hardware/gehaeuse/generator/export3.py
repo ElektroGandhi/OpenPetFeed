@@ -10,8 +10,8 @@ os.makedirs(outdir, exist_ok=True)
 d = pickle.load(open(src, 'rb'))
 ZC = d['z_cut']
 
-FIL = [('braun', 'brown', '#7A4A23'), ('schwarz', 'black', '#161616'), ('beige', 'beige', '#E8D3A8'),
-       ('weiss', 'white', '#F4F4F2'), ('rot', 'red', '#C81E1E')]
+FIL = [('dunkelbraun', 'brown', '#7D6556'), ('schwarz', 'black', '#000000'), ('karamell', 'ochre', '#AE835B'),
+       ('weiss', 'white', '#FFFFFF'), ('beige', 'pink', '#F7E6DE')]   # Milows Farben = Bambu-PLA-Spulen im AMS
 SLOT = {key: i + 1 for i, (_, key, _) in enumerate(FIL)}
 NAME = {key: n for (n, key, _) in FIL}
 HEX = {key: hx for (_, key, hx) in FIL}
@@ -34,7 +34,7 @@ OBJECTS = [
     ('Kater_Koerper', [(f'Koerper_{NAME[c]}', c, m) for c, m in body_w.items()], (68.0, 82.0), 0.0),
     ('Kater_Kopf', [(f'Kopf_{NAME[c]}', c, m.translate([0, 0, -ZC])) for c, m in head_w.items()], (186.0, 84.0), 0.0),
     ('Brille_Displaytraeger', [('Brille_schwarz', 'black', glasses_p)], (72.0, 196.0), 0.0),
-    ('USB_Einsatz', [('USB_Einsatz_braun', 'brown', cradle_p)], (186.0, 200.0), 0.0),
+    ('USB_Einsatz', [('USB_Einsatz_dunkelbraun', 'brown', cradle_p)], (186.0, 200.0), 0.0),
 ]
 
 def mesh_xml(v, f):

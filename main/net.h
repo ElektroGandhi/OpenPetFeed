@@ -1,4 +1,5 @@
-// Wi-Fi (station, setup network as access point - also as fallback), mDNS name "opencatfeed", SNTP time.
+// Wi-Fi: station in the home network, or the setup network in a setup window at boot (feeder radio
+// paused meanwhile, see net.c), mDNS name "opencatfeed", SNTP time.
 #pragma once
 
 #include <stdbool.h>
@@ -7,23 +8,31 @@
 
 typedef enum {
     NET_OFF,
-    NET_SETUP,          // own access point "OpenCatFeed-Setup" is open for entering Wi-Fi data
+    NET_SETUP,          // setup window: own access point "OpenCatFeed-Setup" for entering Wi-Fi data
     NET_CONNECTING,
     NET_CONNECTED,
 } net_state_t;
 
-void net_start(void);                       // after NVS init
+// After NVS init. Without stored Wi-Fi (or when a setup was requested) this opens the setup window:
+// Wi-Fi only, because the C6 cannot accept clients on its access point while the 802.15.4 radio
+// listens continuously. The caller must not start the feeder radio until net_setup_wait() returns.
+void net_start(void);
+void net_setup_wait(void);                  // blocks while the setup window is open
+uint32_t net_setup_remaining(void);         // seconds left in the setup window (0 = closed)
+void net_setup_end(void);                   // end the window now (no Wi-Fi stored: remember "without Wi-Fi")
+void net_open_setup_and_restart(void);      // keep stored Wi-Fi, restart into a setup window
 net_state_t net_state(void);
 const char *net_ip(void);                   // "" if none
 const char *net_ssid(void);                 // configured / connected network
 const char *net_setup_ssid(void);
 const char *net_setup_pass(void);           // per-device password of the setup network (random, kept in NVS)
-bool net_setup_active(void);                // the setup network is open (no Wi-Fi yet, or home Wi-Fi unreachable)
+bool net_setup_active(void);                // the setup window is open
+uint8_t net_failed_attempts(void);          // failed connects to the home Wi-Fi in a row
 bool net_time_valid(void);
 uint32_t net_setup_ip(void);                // IPv4 of the setup network (lwIP byte order), 0 when closed
-int net_scan_results(char (*out)[33], int max);   // Wi-Fi names seen by the last scan, strongest first
+int net_scan_results(char (*out)[33], int max);   // Wi-Fi names seen at the start of the setup window
 
 // Store new station credentials (from the setup page) and restart into station mode
 void net_save_and_restart(const char *ssid, const char *pass);
-// Forget the stored Wi-Fi and restart into setup mode
+// Forget the stored Wi-Fi and restart into the setup window
 void net_forget_and_restart(void);

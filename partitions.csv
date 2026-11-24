@@ -1,8 +1,11 @@
 # Name,   Type, SubType, Offset,   Size, Flags
 nvs,      data, nvs,     0x9000,   0x6000,
 phy_init, data, phy,     0xf000,   0x1000,
-factory,  app,  factory, 0x10000,  6M,
-# feeding history ring log (tools: main/catlog.c), 1 MB = ~32k events
+# two app slots for updates over Wi-Fi / SD card (ota_0 runs, ota_1 receives, then they swap)
+otadata,  data, ota,     0x10000,  0x2000,
+ota_0,    app,  ota_0,   0x20000,  0x2F0000,
+ota_1,    app,  ota_1,   0x310000, 0x300000,
+# feeding history ring log (tools: main/catlog.c), 1 MB = ~32k events; unchanged position
 catlog,   data, 0x40,    0x610000, 1M,
-# name/photo of the cat (main/catinfo.c): 2 header sectors, 2 slots each for the 96x96 display thumbnail and the JPEG
-photo,    data, 0x41,    0x710000, 256K,
+# name/photo of the cat (main/catinfo.c): 2 header sectors, 2 slots each for the 96x96 display thumbnail and the JPEG (40 KB)
+photo,    data, 0x41,    0x710000, 128K,

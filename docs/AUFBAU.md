@@ -1,7 +1,7 @@
 # Aufbau – vom Druck bis zur Katze im Home Assistant
 
 Teile siehe [STUECKLISTE.md](STUECKLISTE.md), Gehäuse-Details in [../hardware/gehaeuse/README.md](../hardware/gehaeuse/README.md).
-Zeitbedarf: ca. 24 h Druck, 1 h Löten und Zusammenbau, 15 min Einrichten.
+Zeitbedarf: ca. 27 h Druck, 1 h Löten und Zusammenbau, 15 min Einrichten.
 
 ## 1. Gehäuse drucken
 1. Die passende Projektdatei aus `hardware/gehaeuse/3mf/` in Bambu Studio öffnen:
@@ -9,15 +9,17 @@ Zeitbedarf: ca. 24 h Druck, 1 h Löten und Zusammenbau, 15 min Einrichten.
    Andere Slicer: `Milow_Standard.3mf` (Farben als 3MF-Materialien) oder die STLs in `stl/` –
    dann Stützen nur außen setzen: Körper „nur vom Druckbett“ (normale, keine Baumstützen), Kopf ohne Stützen in
    Halsbuchse, Kabelkanal, Hohlraum hinter dem Display und Brillenschacht.
-2. Filamente den AMS-Plätzen zuordnen: 1 braun, 2 schwarz, 3 beige, 4 weiß, 5 rot. Drucken.
+2. Filamente den AMS-Plätzen zuordnen: 1 dunkelbraun, 2 schwarz, 3 karamell, 4 weiß, 5 beige (Bambu-Spulen in der
+   [Stückliste](STUECKLISTE.md)); vorher prüfen, ob die Restmengen reichen. Drucken.
 3. Stützen entfernen (Kinn/Wangen des Kopfes, Pfoten/Schwanz des Körpers). Innen gibt es keine Stützen.
 
 ## 2. Firmware aufspielen
 Am einfachsten **vor** dem Zusammenbau: Board per USB-C an den Rechner.
-- **Fertige Firmware:** siehe [../README.md](../README.md#fertige-firmware-flashen) (Bootloader, Partitionstabelle, App).
-- **Selbst bauen:** siehe [../README.md](../README.md#selbst-bauen).
+- **Fertige Firmware:** siehe [../README.md](../README.md#firmware-flashen) (eine Datei für die Erstinstallation).
+- **Selbst bauen:** siehe [../README.md](../README.md#für-bastler).
 
-Beim ersten Flashen immer die **Partitionstabelle mitflashen**. Spätere Updates behalten Kopplung, WLAN und Verlauf.
+Beim ersten Flashen immer die **Partitionstabelle mitflashen**. Danach gehen Updates ohne Kabel: per WLAN aus der
+Web-App oder als Datei auf der SD-Karte. Kopplung, WLAN und Verlauf bleiben dabei erhalten.
 Später kommt man an die USB-C-Buchse, indem man die Brille aus dem Kopf zieht (Schlitz für den Stecker an beiden Seiten).
 
 ## 3. Elektronik vorbereiten
@@ -47,8 +49,8 @@ Später kommt man an die USB-C-Buchse, indem man die Brille aus dem Kopf zieht (
    **Passwort dieses Geräts** (groß, gelb; jedes Gerät hat ein eigenes). Handy damit verbinden, im Browser
    `http://192.168.4.1` öffnen, Heim-WLAN aus der Liste wählen, Passwort eintragen, speichern. Das Board startet
    neu und verbindet sich.
-   Ist das Heim-WLAN später einmal nicht erreichbar (neuer Router, neues Passwort), öffnet sich nach etwa einer
-   halben Minute wieder das Setup-WLAN – das Display zeigt dann wieder Name und Passwort.
+   Neues Heim-WLAN (neuer Router, neues Passwort)? Auf der Hub-Seite lange auf den WLAN-Text drücken: Das Board
+   öffnet für 10 Minuten wieder das Setup-WLAN (der Napf-Funk pausiert so lange).
 2. **Web-App:** Im Heim-WLAN `http://opencatfeed.local` öffnen (oder die IP-Adresse von der Hub-Seite).
    iPhone: Teilen → „Zum Home-Bildschirm“. Auf Bild oder Namen tippen und Name und Foto der Katze eintragen –
    das liegt auf dem Board, alle Handys sehen dieselbe Katze.
@@ -71,10 +73,13 @@ Später kommt man an die USB-C-Buchse, indem man die Brille aus dem Kopf zieht (
 | Problem | Abhilfe |
 |---|---|
 | Passwort des Setup-WLANs vergessen | steht auf der Hub-Seite, solange das Setup-WLAN offen ist; außerdem im seriellen Log beim Start |
-| Anderes WLAN eintragen | `http://opencatfeed.local/wifi` – oder altes WLAN aus: nach ~30 s öffnet sich das Setup-WLAN |
+| Anderes WLAN eintragen | `http://opencatfeed.local/wifi` – oder auf der Hub-Seite lange auf den WLAN-Text drücken (Setup-WLAN für 10 min) |
 | `opencatfeed.local` nicht erreichbar | IP-Adresse von der Hub-Seite am Display verwenden (manche Android-Handys kennen kein mDNS) |
 | App zeigt „Keine Verbindung zum Napf-Hub“ | Handy im selben WLAN? Board an? „Nochmal versuchen“ |
 | Napf zeigt „offline“ / roter Punkt | Abstand verringern; nach Neu-Koppeln ggf. Batterien des Napfs kurz entnehmen |
 | „Batterien kurz raus“ am Display | Napf einmal neu starten (Batterien kurz raus) – danach sind die Werte lesbar |
+| Update über WLAN schlägt fehl | Schalter „Updates über WLAN“ (Web-App → Napf → Firmware) an? Es geht nur `opencatfeed.bin`, keine Komplettdatei. Läuft die neue Version nicht an, ist nach 5 min die alte wieder da |
+| SD-Karte wird nicht erkannt | als FAT32 formatieren; die Web-App zeigt unter „Speicher“ den Grund |
+| Board meldet sich im WLAN, ist aber nicht erreichbar | USB-Konsole: `status` zeigt WLAN und freien Speicher; nach 45 s ohne Fortschritt startet das Board den Verbindungsversuch selbst neu |
 | Augen sitzen nicht mittig hinter der Brille | in `main/ui_hub.c` das Vorzeichen in `eye_cx()` tauschen, neu bauen |
 | Brille sitzt zu stramm / zu locker | Überdeckung `W_BUMP` in `hardware/gehaeuse/generator/build3.py` anpassen, neu erzeugen |

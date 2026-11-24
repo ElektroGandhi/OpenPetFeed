@@ -28,7 +28,10 @@
 #include "catlog.h"
 #include "catinfo.h"
 #include "settings.h"
+#include "console.h"
 #include "web.h"
+#include "storage.h"
+#include "ota.h"
 #include <sys/time.h>
 
 static const char *TAG = "main";
@@ -129,9 +132,14 @@ void app_main(void)
         lvgl_port_unlock();
     }
     board_set_backlight(80);
-    radio_start(CONFIG_APP_CHANNEL, SP_PAN, addr, false);
+    storage_start();                 // SD card: firmware file is installed first, then the history archive
     net_start();
+    ota_start();                     // a freshly updated version confirms itself once Wi-Fi is up
     web_start();
+    console_start();                 // setup over USB: wifi / cat / status
+    // setup window: Wi-Fi only (SoftAP clients cannot join while 802.15.4 listens)
+    net_setup_wait();
+    radio_start(CONFIG_APP_CHANNEL, SP_PAN, addr, false);
     ESP_LOGI(TAG, "hub running, addr %02x%02x%02x%02x%02x%02x%02x%02x",
              addr[7], addr[6], addr[5], addr[4], addr[3], addr[2], addr[1], addr[0]);
 #else

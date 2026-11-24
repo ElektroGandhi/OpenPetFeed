@@ -108,6 +108,10 @@ a.kv b { color: var(--ink); }
 
 /* bowls */
 .bowls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.legend { display: flex; gap: 18px; justify-content: center; margin-top: 8px; color: var(--muted); font-size: .9rem; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.progress { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin-top: 10px; }
+.progress div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
 .bowls.single { grid-template-columns: 1fr; }
 .bowl { text-align: center; }
 .bowl svg { width: 100%; max-width: 170px; }
@@ -229,8 +233,20 @@ let offline = false, lastOk = 0;                            // board not reachab
 let cat = { name: '', photo: false, thumb: false, v: 0 };   // name/photo stored on the board
 const TARGET_MAX = 500;                                      // grams, same limit as the board
 const NAME_MAX_BYTES = 48;                                   // UTF-8 bytes the board stores
+const CHIP_NAME_MAX_BYTES = 24;                              // same for a chip name
 let state = null;
 let events = [];
+let chips = [];   // [{chip, name}] names for microchips, stored on the board
+
+// Who was at the bowl: the chip's name; a chip without a name is a strange cat once any chip has a name.
+// Records without chip (before 2026-11-23) and boards without names count as the own cat.
+function chipName(e) {
+  if (!e.chip || !chips.length) return petName();
+  const c = chips.find(c => c.chip === e.chip);
+  return c ? c.name : null;
+}
+const isMine = e => chipName(e) !== null;
+const chipShort = c => c ? '…' + c.slice(-6).toUpperCase() : '';
 
 function demoData() {
   // 30 days of plausible cat behaviour: 5-9 visits a day, mostly from the left bowl
@@ -248,7 +264,7 @@ function demoData() {
       const fromL = 30 + rnd() * 40, fromR = 15 + rnd() * 25;
       const eatL = ate ? 3 + rnd() * 12 : rnd() * .6, eatR = ate && rnd() > .55 ? 1 + rnd() * 6 : rnd() * .4;
       ev.push({ t, action: ACT.ANIMAL_CLOSED, secs: Math.round(ate ? 40 + rnd() * 200 : 5 + rnd() * 15),
-        l_from: fromL, l_to: fromL - eatL, r_from: fromR, r_to: fromR - eatR, tag: 'Katze' });
+        l_from: fromL, l_to: fromL - eatL, r_from: fromR, r_to: fromR - eatR, chip: rnd() > .04 ? '0102030405e8c1' : '0a0b0c0d0e9f21' });
     }
     if (d % 2 === 0) ev.push({ t: day0 + 7.8 * 3600, action: ACT.MANUAL_CLOSED, secs: 12, l_from: 8, l_to: 60, r_from: 4, r_to: 35 });
   }
@@ -256,7 +272,7 @@ function demoData() {
   const last = ev.find(e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.MANUAL_CLOSED);
   return {
     state: { online: true, battery_v: 6.2, fw: 406, bowls: 2, left_g: last.l_to, right_g: last.r_to,
-      target_l: 60, target_r: 35, lid_open: false, close_delay: 'normal' },
+      target_l: 60, target_r: 35, lid_open: false, close_delay: 'normal', version: 'Demo' },
     events: ev
   };
 }
@@ -269,17 +285,23 @@ async function api(path, body) {
 }
 
 let settings = { brightness: 80, night_on: false, night_from: '22:00', night_to: '06:30',
-  wet_l: false, wet_r: false };
+  wet_l: false, wet_r: false, sd_archive: false, ota_allowed: true };
+let storage = null;   // SD card / firmware info, loaded on the Napf page
 async function load() {
   try {
     [state, events] = await Promise.all([api('/api/state'), api('/api/events')]);
+    events.sort((a, b) => b.t - a.t);   // entries from before the first NTP sync can be out of order
     demo = false; offline = false; lastOk = Date.now();
-    try { settings = await api('/api/settings'); } catch (e) { }
+    try { settings = Object.assign({}, settings, await api('/api/settings')); } catch (e) { }
     try { cat = await api('/api/cat'); migrateCat(); } catch (e) { }
+    try { chips = await api('/api/chips'); } catch (e) { }
+    if (tab === 'feeder') try { storage = await api('/api/storage'); } catch (e) { }
   } catch (e) {
-    if (DEMO_OK) { if (!state) { const d = demoData(); state = d.state; events = d.events; demo = true; } }
+    if (DEMO_OK) { if (!state) { const d = demoData(); state = d.state; events = d.events; demo = true; chips = store.get('chips', []); } }
     else offline = true;   // keep showing the last values, with a hint
   }
+  if (demo && !storage) storage = { sd: true, sd_total_mb: 15193, sd_free_mb: 15104, sd_error: '', archive_on: false,
+    archive_active: false, archived: 0, pending: 0, flash_records: events.length, flash_capacity: 32640, version: 'Demo', ota_allowed: true };
   document.getElementById('demo').hidden = !demo;
   // do not rebuild the page while a setting is being edited (slider, time field)
   if (document.activeElement && document.activeElement.matches('input[data-set]')) return;
@@ -288,17 +310,47 @@ async function load() {
 async function saveSetting(patch) {
   Object.assign(settings, patch);
   try {
-    if (!demo) settings = await api('/api/settings', patch);
+    if (!demo) settings = Object.assign({}, settings, await api('/api/settings', patch));
     toast('✓ Gespeichert');
   } catch (e) { toast('Senden fehlgeschlagen'); }
 }
 
 /* ------------------------------------------------------------------ derived values */
-const meals = () => events.filter(e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER);
+const meals = () => events.filter(e => (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) && isMine(e));
 // rounded to 0.1 g like the device: 12.3 - 11.3 must be 1.0 g, not 0.999...
 const eaten = e => Math.round((Math.max(0, (e.l_from - e.l_to)) + Math.max(0, (e.r_from - e.r_to))) * 10) / 10;
 const EAT_MIN = 1;   // scale noise is about ±1 g
 const isMeal = e => eaten(e) >= EAT_MIN;
+const eatenL = e => Math.max(0, e.l_from - e.l_to), eatenR = e => Math.max(0, e.r_from - e.r_to);
+/* FAV-BEGIN  Favourite bowl = the one eaten empty fastest after a refill (same rules as main/catstats.c):
+   a rise of more than 2 g is a refill; at most 2 g (or 10 % of the refill) left = eaten empty.
+   Without any such cycle yet: the bowl with the larger eaten amount. Works in tenths of a gram. */
+function favourite(evs) {   // evs newest first (as loaded)
+  const st = [{ t: 0, g: 0, n: 0, s: 0 }, { t: 0, g: 0, n: 0, s: 0 }];
+  let sumL = 0, sumR = 0;
+  for (let i = evs.length - 1; i >= 0; i--) {
+    const e = evs[i];
+    if (e.action !== 1 && e.action !== 2 && e.action !== 5) continue;
+    if ((e.action === 1 || e.action === 2) && isMine(e) && eaten(e) >= EAT_MIN) { sumL += Math.round(eatenL(e) * 10); sumR += Math.round(eatenR(e) * 10); }
+    if (!e.t) continue;
+    [[e.l_from, e.l_to], [e.r_from, e.r_to]].forEach(([from, to], b) => {
+      if (e.big && b === 1) return;
+      const x = st[b], f10 = Math.round(from * 10), t10 = Math.round(to * 10);
+      if (t10 - f10 > 20) { x.t = e.t; x.g = t10; return; }
+      if (x.t && t10 <= Math.max(20, Math.floor(x.g / 10))) { if (e.t > x.t) { x.n++; x.s += e.t - x.t; } x.t = 0; }
+    });
+  }
+  const avg = st.map(x => x.n ? Math.floor(x.s / x.n) : 0);
+  let bowl = -1;
+  if (st[0].n && st[1].n) bowl = avg[1] < avg[0] ? 1 : 0;
+  else if (st[0].n) bowl = 0;
+  else if (st[1].n) bowl = 1;
+  if (bowl >= 0) return { bowl, avg: avg[bowl], n: st[bowl].n, sumL, sumR };
+  if (sumL + sumR <= 0) return { bowl: -1, avg: 0, n: 0, sumL, sumR };
+  return { bowl: sumR > sumL ? 1 : 0, avg: 0, n: 0, sumL, sumR };
+}
+/* FAV-END */
+const fmtSpan = s => s >= 36000 ? Math.round(s / 3600) + ' Std.' : s >= 3600 ? (s / 3600).toFixed(1).replace('.', ',') + ' Std.' : Math.round(s / 60) + ' min';
 const startOfDay = t => { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime() / 1000; };
 const today0 = () => startOfDay(Date.now() / 1000);
 const g = v => Math.round(v) + ' g';
@@ -331,19 +383,34 @@ function ring(value, target, color) {
   </svg>`;
 }
 // Own drawings (SVG), no third-party artwork
-const CATLOGO = `<svg class="catlogo" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 26 L16 8 L28 20 Q32 19 36 20 L48 8 L52 26 Q56 34 52 44 Q46 56 32 56 Q18 56 12 44 Q8 34 12 26 Z" fill="var(--accent)"/>
-  <ellipse cx="24" cy="34" rx="3.2" ry="4.2" fill="var(--card)"/><ellipse cx="40" cy="34" rx="3.2" ry="4.2" fill="var(--card)"/>
-  <path d="M29 42 L32 45 L35 42 Z" fill="var(--card)"/><path d="M8 40 h10 M8 45 l10 -2 M56 40 h-10 M56 45 l-10 -2" stroke="var(--card)" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+const CATLOGO = `<svg class="catlogo" viewBox="0 0 64 64" aria-hidden="true"><!-- Milow: colours of the real cat, glasses = the display -->
+  <path d="M10 30 L12 6 L27 17 Z M54 30 L52 6 L37 17 Z" fill="#7d6556" stroke="#2a2218" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M14 24 L15 11 L23 18 Z M50 24 L49 11 L41 18 Z" fill="#f7e6de"/>
+  <ellipse cx="32" cy="36" rx="25" ry="22" fill="#7d6556" stroke="#2a2218" stroke-width="1.6"/>
+  <path d="M32 15 v8 M26 16 l1 6 M38 16 l-1 6" stroke="#161616" stroke-width="2.4" stroke-linecap="round"/>
+  <rect x="10" y="27" width="44" height="16" rx="7" fill="#0d0f14"/>
+  <circle cx="22" cy="35" r="5.2" fill="#7cc94a"/><circle cx="42" cy="35" r="5.2" fill="#f3a03a"/>
+  <ellipse cx="22" cy="35" rx="1.2" ry="3.8" fill="#05070a"/><ellipse cx="42" cy="35" rx="1.2" ry="3.8" fill="#05070a"/>
+  <ellipse cx="27" cy="49" rx="6.5" ry="4.6" fill="#ae835b"/><ellipse cx="37" cy="49" rx="6.5" ry="4.6" fill="#ae835b"/>
+  <ellipse cx="32" cy="54" rx="4" ry="2.6" fill="#ffffff"/><path d="M29.5 45.5 h5 l-2.5 3 Z" fill="#f7e6de" stroke="#5a4438" stroke-width=".8" stroke-linejoin="round"/></svg>`;
 const PAW = '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><circle cx="6" cy="10.5" r="2.1"/><circle cx="10" cy="6.5" r="2.1"/><circle cx="14" cy="6.5" r="2.1"/><circle cx="18" cy="10.5" r="2.1"/></svg>';
-// mood faces: 0 content, 1 neutral, 2 hungry
+// mood faces (Milow, colours of the real cat): 0 content, 1 neutral, 2 hungry
 function moodFace(m) {
-  const mouth = ['M24 41 Q28 45 32 41 Q36 45 40 41', 'M26 43 h12', 'M27 45 Q32 39 37 45'][m];
+  const mouth = ['M26 47 Q29 50 32 47 Q35 50 38 47', 'M27 48 h10', 'M28 50 Q32 45 36 50'][m];
+  const ink = '#1b1b1b';
   const eyes = m === 0
-    ? '<path d="M19 31 q4 -4 8 0 M37 31 q4 -4 8 0" stroke="var(--text)" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
-    : '<ellipse cx="23" cy="31" rx="3.4" ry="' + (m === 2 ? 5 : 4) + '" fill="var(--text)"/><ellipse cx="41" cy="31" rx="3.4" ry="' + (m === 2 ? 5 : 4) + '" fill="var(--text)"/>';
-  return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 24 L14 6 L26 18 Q32 16 38 18 L50 6 L54 24 Q60 36 54 46 Q46 58 32 58 Q18 58 10 46 Q4 36 10 24 Z" fill="var(--accent)"/>
-    ${eyes}<path d="M30 37 L32 39 L34 37 Z" fill="var(--text)"/><path d="${mouth}" stroke="var(--text)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-    <path d="M4 36 h12 M5 42 l11 -3 M60 36 h-12 M59 42 l-11 -3" stroke="var(--text)" stroke-width="1.4" stroke-linecap="round" opacity=".55"/></svg>`;
+    ? `<path d="M18 32 q5 -5 10 0 M36 32 q5 -5 10 0" stroke="${ink}" stroke-width="2.8" fill="none" stroke-linecap="round"/>`
+    : `<ellipse cx="23" cy="31" rx="4.6" ry="${m === 2 ? 5.6 : 4.6}" fill="#b5ad45" stroke="${ink}" stroke-width="1.2"/><ellipse cx="41" cy="31" rx="4.6" ry="${m === 2 ? 5.6 : 4.6}" fill="#b5ad45" stroke="${ink}" stroke-width="1.2"/>
+       <ellipse cx="23" cy="31" rx="1.3" ry="${m === 2 ? 4.4 : 3.4}" fill="${ink}"/><ellipse cx="41" cy="31" rx="1.3" ry="${m === 2 ? 4.4 : 3.4}" fill="${ink}"/>`;
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M10 24 L14 6 L26 18 Q32 16 38 18 L50 6 L54 24 Q60 36 54 46 Q46 58 32 58 Q18 58 10 46 Q4 36 10 24 Z" fill="#7d6556" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M15 20 L16 11 L23 18 Z M49 20 L48 11 L41 18 Z" fill="#f7e6de"/>
+    <path d="M32 17 v8 M26 18 l1 6 M38 18 l-1 6 M8 33 h6 M50 33 h6" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
+    <ellipse cx="27" cy="44" rx="7" ry="5" fill="#ae835b"/><ellipse cx="37" cy="44" rx="7" ry="5" fill="#ae835b"/>
+    <ellipse cx="32" cy="53" rx="5" ry="3" fill="#ffffff"/>
+    ${eyes}<path d="M29.5 39.5 h5 l-2.5 3 Z" fill="#f7e6de" stroke="${ink}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="${mouth}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="M2 38 h10 M3 44 l9 -3 M62 38 h-10 M61 44 l-9 -3" stroke="var(--text)" stroke-width="1.4" stroke-linecap="round" opacity=".55"/></svg>`;
 }
 // bowl with ears, filled with kibble according to pct (0..1)
 function bowlPic(pct, color, id) {
@@ -419,9 +486,9 @@ function viewHome() {
   <section class="card">
     <div class="bowls ${s.bowls === 1 ? 'single' : ''}">
       <div class="bowl">${bowlPic(s.left_g / tl, 'var(--left)', 'l')}
-        <div class="g">${g(s.left_g)}</div><div class="t"><b class="l">${s.bowls === 1 ? 'Napf' : 'Links'}</b> · Ziel ${g(s.target_l)}</div></div>
+        <div class="g">${g(s.left_g)}</div><div class="t"><b class="l">${s.bowls === 1 ? 'Napf' : 'Links'}</b> · ${s.target_l > 0 ? 'Ziel ' + g(s.target_l) : 'kein Ziel'}</div></div>
       ${s.bowls === 1 ? '' : `<div class="bowl">${bowlPic(s.right_g / tr, 'var(--right)', 'r')}
-        <div class="g">${g(s.right_g)}</div><div class="t"><b class="r">Rechts</b> · Ziel ${g(s.target_r)}</div></div>`}
+        <div class="g">${g(s.right_g)}</div><div class="t"><b class="r">Rechts</b> · ${s.target_r > 0 ? 'Ziel ' + g(s.target_r) : 'kein Ziel'}</div></div>`}
     </div>
     <div style="margin-top:14px;text-align:center"><span class="pill ${lid[1]}">${lid[0]}</span></div>
   </section>
@@ -436,13 +503,17 @@ function eventRow(e) {
     const meal = eat >= EAT_MIN;
     ico = icon.cat; cls = meal ? '' : 'off';
     if (!meal) ico = icon.sniff;
-    title = meal ? `${esc(petName())} hat gefuttert` : `${esc(petName())} hat nur geschnuppert`;
-    sub = fmtDur(e.secs) + (meal && state.bowls !== 1
+    const who = chipName(e);
+    title = meal ? `${esc(who)} hat gefuttert` : `${esc(who)} hat nur geschnuppert`;
+    sub = fmtDur(e.secs) + (meal && state.bowls !== 1 && !e.big
       ? ` · L ${g(Math.max(0, e.l_from - e.l_to))} · R ${g(Math.max(0, e.r_from - e.r_to))}` : '');
-    if (e.action === ACT.INTRUDER) { title = 'Fremde Katze am Napf!'; cls = 'warm'; }
+    if (e.action === ACT.INTRUDER || who === null) {
+      title = meal ? 'Fremde Katze hat gefuttert!' : 'Fremde Katze am Napf!'; cls = 'warm';
+      if (e.chip) sub += ` · Chip ${chipShort(e.chip)}`;
+    }
   } else if (e.action === ACT.MANUAL_CLOSED) {
     ico = icon.hand; cls = 'warm'; title = 'Napf aufgefüllt';
-    sub = state.bowls === 1 ? g(e.l_to) : `L ${g(e.l_to)} · R ${g(e.r_to)}`;
+    sub = state.bowls === 1 || e.big ? g(e.l_to) : `L ${g(e.l_to)} · R ${g(e.r_to)}`;
   } else if (e.action === ACT.TARE) {
     ico = icon.scale; cls = 'off'; title = 'Waage auf null'; sub = '';
   } else {
@@ -476,15 +547,17 @@ let range = 7;
 function viewInsights() {
   const all = meals(), t0 = today0() - (range - 1) * 86400;
   const inRange = all.filter(e => e.t >= t0), eatenRange = inRange.filter(isMeal);
-  // grams per day
-  const days = [];
+  // grams per day, split by bowl
+  const days = [], daysL = [], daysR = [];
   for (let i = 0; i < range; i++) {
-    const a = t0 + i * 86400;
+    const a = t0 + i * 86400, d = inRange.filter(e => e.t >= a && e.t < a + 86400 && isMeal(e));
+    daysL.push(d.reduce((s, e) => s + eatenL(e), 0));
+    daysR.push(d.reduce((s, e) => s + eatenR(e), 0));
     days.push(inRange.filter(e => e.t >= a && e.t < a + 86400).reduce((s, e) => s + eaten(e), 0));
   }
-  // time of day
-  const hours = new Array(24).fill(0);
-  eatenRange.forEach(e => { hours[new Date(e.t * 1000).getHours()] += eaten(e); });
+  // time of day, split by bowl
+  const hoursL = new Array(24).fill(0), hoursR = new Array(24).fill(0);
+  eatenRange.forEach(e => { const h = new Date(e.t * 1000).getHours(); hoursL[h] += eatenL(e); hoursR[h] += eatenR(e); });
   // nerd stats over the whole log
   const allMeals = all.filter(isMeal), amounts = allMeals.map(eaten);
   const sumL = allMeals.reduce((s, e) => s + Math.max(0, e.l_from - e.l_to), 0);
@@ -493,10 +566,11 @@ function viewInsights() {
   const lidCycles = events.filter(e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.MANUAL_CLOSED || e.action === ACT.INTRUDER).length;
   const avgDur = allMeals.length ? allMeals.reduce((s, e) => s + e.secs, 0) / allMeals.length : 0;
   const longest = allMeals.reduce((m, e) => Math.max(m, e.secs), 0);
-  // value + small share line, so it fits the tile at large font sizes
-  const fav = state.bowls === 1 ? 'Eine' : sumL >= sumR
-    ? `Links<small>${Math.round(100 * sumL / (total || 1))} % der Menge</small>`
-    : `Rechts<small>${Math.round(100 * sumR / (total || 1))} % der Menge</small>`;
+  // value + small explanation line, so it fits the tile at large font sizes
+  const fv = favourite(events), side = fv.bowl === 1 ? 'Rechts' : 'Links';
+  const fav = state.bowls === 1 ? 'Eine' : fv.bowl < 0 ? '–'
+    : fv.avg ? `${side}<small>leer in Ø ${fmtSpan(fv.avg)}</small>`
+    : `${side}<small>${Math.round(100 * (fv.bowl ? sumR : sumL) / (total || 1))} % der Menge</small>`;
   const tiles = [
     ['Ø pro Tag', g(days.reduce((a, b) => a + b, 0) / range)],
     ['Lieblingsschale', fav],
@@ -511,18 +585,22 @@ function viewInsights() {
     ['Längstes Festmahl', fmtDur(longest)],
     ['Mahlzeiten/Tag', (eatenRange.length / range).toFixed(1).replace('.', ',')]
   ];
+  const two = state.bowls !== 1;
+  const legend = two ? `<div class="legend"><span><i style="background:var(--left)"></i>Links</span><span><i style="background:var(--right)"></i>Rechts</span></div>` : '';
   return `<h1>${CATLOGO}Einblicke</h1>
   <div class="seg">${[[1, 'Tag'], [7, 'Woche'], [30, 'Monat'], [180, '6 Mon.']]
     .map(([v, l]) => `<button class="${range === v ? 'on' : ''}" data-range="${v}">${l}</button>`).join('')}</div>
   <h2>${range === 1 ? 'Heute gefuttert' : 'Futter pro Tag'}</h2>
-  <section class="card">${range === 1 ? `<div class="big">${g(days[0])}</div><div class="muted">${eatenRange.length} Mahlzeiten</div>` : bars(days, range)}</section>
+  <section class="card">${range === 1 ? `<div class="big">${g(days[0])}</div><div class="muted">${eatenRange.length} Mahlzeiten${two ? ` · links ${g(daysL[0])} · rechts ${g(daysR[0])}` : ''}</div>` : bars(daysL, daysR, range) + legend}</section>
   <h2>Wann knurrt der Magen?</h2>
-  <section class="card">${hourChart(hours)}</section>
+  <section class="card">${hourChart(hoursL, hoursR)}${legend}</section>
   <h2>Für Katzennerds</h2>
   <div class="grid2">${tiles.map(([l, v]) => `<div class="tile"><div class="ti">${PAW}</div><span>${l}</span><b>${v}</b></div>`).join('')}</div>`;
 }
 
-function bars(vals, n) {
+// stacked bars: left bowl at the bottom (teal), right bowl on top (orange)
+function bars(valsL, valsR, n) {
+  const vals = valsL.map((v, i) => v + valsR[i]);
   const W = 340, H = 190, pad = 22, max = Math.max(10, ...vals) * 1.1;
   const bw = (W - pad) / vals.length;
   const t0 = today0() - (n - 1) * 86400;
@@ -532,8 +610,10 @@ function bars(vals, n) {
     s += `<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="0" y="${y + 4}" font-size="10" fill="var(--muted)">${Math.round(max * f)}</text>`;
   });
   vals.forEach((v, i) => {
-    const h = (v / max) * (H - pad - 10), x = pad + i * bw + bw * .15;
-    s += `<rect x="${x}" y="${H - pad - h}" width="${bw * .7}" height="${Math.max(h, 1)}" rx="${Math.min(4, bw * .3)}" fill="var(--accent)"><title>${g(v)}</title></rect>`;
+    const k = (H - pad - 10) / max, hl = valsL[i] * k, hr = valsR[i] * k, x = pad + i * bw + bw * .15;
+    const tip = `<title>${g(v)} (links ${g(valsL[i])}, rechts ${g(valsR[i])})</title>`;
+    s += `<rect x="${x}" y="${H - pad - Math.max(hl, 1)}" width="${bw * .7}" height="${Math.max(hl, 1)}" rx="${Math.min(3, bw * .2)}" fill="var(--left)">${tip}</rect>`;
+    if (hr > .5) s += `<rect x="${x}" y="${H - pad - hl - hr}" width="${bw * .7}" height="${hr}" rx="${Math.min(3, bw * .2)}" fill="var(--right)">${tip}</rect>`;
     if (n <= 7 || i % Math.ceil(n / 6) === 0) {
       const d = new Date((t0 + i * 86400) * 1000);
       const lbl = n <= 7 ? d.toLocaleDateString('de-DE', { weekday: 'short' }) : d.getDate() + '.' + (d.getMonth() + 1) + '.';
@@ -543,12 +623,15 @@ function bars(vals, n) {
   return s + '</svg>';
 }
 
-function hourChart(hours) {
+function hourChart(hoursL, hoursR) {
+  const hours = hoursL.map((v, i) => v + hoursR[i]);
   const W = 340, H = 150, pad = 18, max = Math.max(1, ...hours), bw = W / 24;
   let s = `<svg class="chart" style="height:150px" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fressen nach Uhrzeit">`;
   hours.forEach((v, i) => {
-    const h = (v / max) * (H - pad - 8);
-    s += `<rect x="${i * bw + 1}" y="${H - pad - h}" width="${bw - 2}" height="${Math.max(h, 1)}" rx="3" fill="var(--warm)"><title>${i} Uhr: ${g(v)}</title></rect>`;
+    const k = (H - pad - 8) / max, hl = hoursL[i] * k, hr = hoursR[i] * k;
+    const tip = `<title>${i} Uhr: ${g(v)} (links ${g(hoursL[i])}, rechts ${g(hoursR[i])})</title>`;
+    s += `<rect x="${i * bw + 1}" y="${H - pad - Math.max(hl, 1)}" width="${bw - 2}" height="${Math.max(hl, 1)}" rx="2" fill="var(--left)">${tip}</rect>`;
+    if (hr > .5) s += `<rect x="${i * bw + 1}" y="${H - pad - hl - hr}" width="${bw - 2}" height="${hr}" rx="2" fill="var(--right)">${tip}</rect>`;
     if (i % 6 === 0) s += `<text x="${i * bw + 2}" y="${H - 3}" font-size="11" fill="var(--muted)">${i} Uhr</text>`;
   });
   return s + '</svg>';
@@ -582,13 +665,19 @@ function viewFeeder() {
       <button class="left ${editBowl === 'l' ? 'on' : ''}" data-bowl="l">Links</button>
       <button class="${editBowl === 'r' ? 'on' : ''}" data-bowl="r">Rechts</button></div>`}
     <div class="stepper"><button data-step="-1" aria-label="weniger">−</button>
-      <output id="tval">${editVal} g</output><button data-step="1" aria-label="mehr">+</button></div>
+      <output id="tval">${editVal ? editVal + ' g' : 'kein Ziel'}</output><button data-step="1" aria-label="mehr">+</button></div>
     <button class="btn ${s.bowls === 1 || editBowl === 'l' ? 'left' : ''}" data-act="target">Zielgewicht senden</button>
   </section>
   <h2>Klappe schließt</h2>
   <section class="card"><div class="opts">
     ${[['fast', 'Sofort'], ['normal', '4 s'], ['slow', '20 s']]
       .map(([k, l]) => `<button class="${s.close_delay === k ? 'on' : ''}" data-delay="${k}">${l}</button>`).join('')}</div></section>
+  <h2>Schalen</h2>
+  <section class="card"><div class="opts" style="grid-template-columns:1fr 1fr">
+      <button class="${s.bowls !== 1 ? 'on' : ''}" data-bowls="2">Zwei Schalen</button>
+      <button class="${s.bowls === 1 ? 'on' : ''}" data-bowls="1">Eine große</button></div>
+    <div class="muted" style="margin-top:10px">Eine große Schale liegt auf beiden Wiegezellen: Gewicht, Ziel und beide Augen am Display gelten dann für diese eine Schale. Nach dem Umstellen die leere Schale auf null stellen.</div>
+  </section>
   <h2>Display am Napf</h2>
   <section class="card">
     <div class="kv" style="border:0;padding-bottom:0"><span>Helligkeit</span><b id="brv">${settings.brightness} %</b></div>
@@ -609,16 +698,110 @@ function viewFeeder() {
       return `<div class="kv"><span>${n} ist Nassfutter</span><button class="switch" role="switch" aria-checked="${!!on}" data-toggle="wet_${k}" aria-label="${n} ist Nassfutter"></button></div>`;
     }).join('')}
   </section>`}
+  ${viewChips()}
   <h2>Profil</h2>
   <section class="card">
     <div class="kv"><span>Name und Foto der Katze</span><button class="chip" data-act="profile">${esc(petName())}</button></div>
     <div class="kv"><span>Darstellung</span><button class="chip" data-act="theme">${{ auto: 'Automatisch', light: 'Hell', dark: 'Dunkel' }[store.get('theme', 'auto')]}</button></div>
   </section>
+  ${viewStorage()}
   ${demo ? '' : `<h2>Verbindungen</h2>
   <section class="card">
     <a class="kv" href="/wifi"><span>WLAN</span><b>ändern ›</b></a>
     <a class="kv" href="/mqtt"><span>Home Assistant (MQTT)</span><b>einrichten ›</b></a>
   </section>`}`;
+}
+
+// Microchips seen at the bowl (from the history) with their names
+function viewChips() {
+  const seen = new Map();
+  for (const e of events) {
+    if (!e.chip || (e.action !== ACT.ANIMAL_CLOSED && e.action !== ACT.INTRUDER)) continue;
+    const s = seen.get(e.chip) || { n: 0, t: 0 };
+    s.n++; s.t = Math.max(s.t, e.t || 0); seen.set(e.chip, s);
+  }
+  for (const c of chips) if (!seen.has(c.chip)) seen.set(c.chip, { n: 0, t: 0 });
+  const rows = [...seen.entries()].sort((a, b) => b[1].n - a[1].n).map(([chip, s]) => {
+    const c = chips.find(c => c.chip === chip);
+    return `<div class="kv"><span>${c ? esc(c.name) : (chips.length ? 'Fremde Katze' : 'Unbenannt')}
+        <span class="muted" style="display:block;font-size:.85em">Chip ${chipShort(chip)} · ${s.n}× am Napf${s.t ? ' · ' + ago(s.t) : ''}</span></span>
+      <button class="chip ${c ? 'on' : ''}" data-chip="${chip}">${c ? 'Ändern' : 'Benennen'}</button></div>`;
+  }).join('');
+  return `<h2>Katzen am Napf</h2>
+  <section class="card">
+    ${rows || '<div class="muted">Noch kein Chip gesehen. Der Napf meldet den Chip ab jetzt bei jedem Besuch.</div>'}
+    ${rows && !chips.length ? `<div class="muted" style="margin-top:8px">Gib dem Chip von ${esc(petName())} einen Namen. Danach werden andere Chips als fremde Katze angezeigt und nicht mitgezählt.</div>` : ''}
+  </section>`;
+}
+
+async function saveChip(chip, name) {
+  if (demo) {
+    chips = chips.filter(c => c.chip !== chip);
+    if (name) chips.push({ chip, name });
+    store.set('chips', chips);
+  } else chips = await api('/api/chips', { chip, name });
+}
+
+// SD card archive and firmware updates (data from /api/storage, loaded on the Napf page)
+function viewStorage() {
+  const st = storage;
+  if (!st) return '';
+  const gb = mb => mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : mb + ' MB';
+  const card = st.sd ? `eingelegt · ${gb(st.sd_free_mb)} frei` : (st.sd_error || 'keine Karte');
+  const pct = Math.round(100 * st.flash_records / (st.flash_capacity || 1));
+  let arch = '';
+  if (settings.sd_archive) {
+    arch = st.archive_active
+      ? `${st.archived.toLocaleString('de-DE')} Einträge auf der Karte${st.pending ? ` · ${st.pending} warten` : ''}`
+      : 'Wartet auf die SD-Karte – bis dahin sammelt der interne Speicher.';
+  }
+  const sw = (key, label) => `<button class="switch" role="switch" aria-checked="${!!settings[key]}" data-toggle="${key}" aria-label="${label}"></button>`;
+  return `<h2>Speicher</h2>
+  <section class="card">
+    <div class="kv"><span>SD-Karte</span><b>${esc(card)}</b></div>
+    <div class="kv"><span>Verlauf auf SD-Karte sichern</span>${sw('sd_archive', 'Verlauf auf SD-Karte sichern')}</div>
+    ${arch ? `<div class="kv sub"><span class="muted">${arch}</span></div>` : ''}
+    <div class="kv"><span>Interner Speicher</span><b>${pct} % belegt</b></div>
+    <div class="muted" style="margin-top:8px">Intern ist Platz für ${st.flash_capacity.toLocaleString('de-DE')} Einträge, danach werden die ältesten überschrieben.
+      Mit SD-Karte (FAT32) bleibt alles erhalten; Verlauf und Statistik kommen dann von der Karte.</div>
+  </section>
+  <h2>Firmware</h2>
+  <section class="card">
+    <div class="kv"><span>Version</span><b>${esc(st.version || state.version || '–')}</b></div>
+    <div class="kv"><span>Updates über WLAN</span>${sw('ota_allowed', 'Updates über WLAN erlauben')}</div>
+    ${settings.ota_allowed ? `<label class="btn ghost" id="fwLbl">Firmware-Datei wählen (opencatfeed.bin)<input type="file" accept=".bin,application/octet-stream" data-fw hidden></label>
+    <div class="progress" id="fwProg" hidden><div></div></div>` : ''}
+    <div class="muted" style="margin-top:8px">Ohne WLAN: Datei <b>opencatfeed.bin</b> auf die SD-Karte legen und neu starten – sie wird beim Start installiert.
+      Läuft eine neue Version nicht sauber an, kehrt der Napf nach 5 Minuten von selbst zur alten zurück.</div>
+  </section>`;
+}
+
+// Upload, then wait until the board answers with a different build (or gives up after 3 min)
+function uploadFirmware(file) {
+  if (demo) { toast('Demo: kein Board verbunden'); return; }
+  const lbl = document.getElementById('fwLbl'), prog = document.getElementById('fwProg');
+  const oldBuild = storage && storage.build;
+  if (prog) prog.hidden = false;
+  if (lbl) lbl.textContent = 'Wird übertragen …';
+  const x = new XMLHttpRequest();
+  x.open('POST', '/api/update');
+  x.upload.onprogress = ev => { if (prog && ev.lengthComputable) prog.firstElementChild.style.width = (100 * ev.loaded / ev.total) + '%'; };
+  x.onload = async () => {
+    let r = {};
+    try { r = JSON.parse(x.responseText); } catch (e) { }
+    if (!r.ok) { toast('Update fehlgeschlagen: ' + (r.error || x.status)); render(); return; }
+    if (lbl) lbl.textContent = 'Installiert – der Napf startet neu …';
+    let st = null;
+    for (let i = 0; i < 90; i++) {   // the board restarts and joins the Wi-Fi again
+      await new Promise(res => setTimeout(res, 2000));
+      try { st = await api('/api/storage'); if (st.build !== oldBuild) break; } catch (e) { }
+    }
+    if (st && st.build !== oldBuild) { storage = st; toast('✓ Neue Firmware läuft: Version ' + st.version); }
+    else toast('Der Napf läuft noch mit der bisherigen Firmware');
+    load();
+  };
+  x.onerror = () => { toast('Update fehlgeschlagen (Verbindung)'); render(); };
+  x.send(file);
 }
 
 /* ------------------------------------------------------------------ interaction */
@@ -731,7 +914,14 @@ async function uploadPhoto(img) {
   const c = squareCanvas(img, 256);
   store.set('photo', c.toDataURL('image/jpeg', .85));
   if (demo) return true;
-  const jpg = await new Promise(res => c.toBlob(res, 'image/jpeg', .85));
+  // the board reports how much its photo partition takes (128 KB table: 40 KB) - lower the quality until it fits
+  const max = cat.jpg_max || 40960;
+  let jpg = null;
+  for (const q of [.85, .75, .65, .5, .4]) {
+    jpg = await new Promise(res => c.toBlob(res, 'image/jpeg', q));
+    if (jpg && jpg.size <= max) break;
+  }
+  if (!jpg || jpg.size > max) throw new Error('too big');
   const post = (kind, body) => fetch('/api/photo?kind=' + kind, { method: 'POST', body }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
   await post('jpg', jpg);
   cat = await post('thumb', thumbBytes(img));
@@ -796,16 +986,36 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('button, [data-act]');
   if (!el) return;
   const d = el.dataset;
-  if (d.tab) { tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); return; }
+  if (d.tab) { tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); if (tab === 'feeder') load(); return; }
   if (d.filter) { tlFilter = d.filter; render(); return; }
   if (d.range) { range = +d.range; render(); return; }
   if (d.bowl) { editBowl = d.bowl; editVal = null; render(); return; }
   if (d.step) {
     editVal = Math.max(0, Math.min(TARGET_MAX, editVal + +d.step));
-    document.getElementById('tval').textContent = editVal + ' g';
+    document.getElementById('tval').textContent = editVal ? editVal + ' g' : 'kein Ziel';
     return;
   }
-  if (d.toggle) { saveSetting({ [d.toggle]: !settings[d.toggle] }); render(); return; }
+  if (d.toggle) {
+    saveSetting({ [d.toggle]: !settings[d.toggle] }).then(() => { if (tab === 'feeder') load(); });
+    render(); return;
+  }
+  if (d.bowls) {
+    const b = +d.bowls;
+    if (b === state.bowls || (b === 2 && state.bowls !== 1)) return;
+    if (!demo) api('/api/bowls', { bowls: b }).then(r => { if (!r.ok) throw 0; toast('✓ Gesendet – jetzt die leere Schale auf null stellen'); })
+      .catch(() => toast('Senden fehlgeschlagen'));
+    state.bowls = b; render(); return;
+  }
+  if (d.chip) {
+    const c = chips.find(c => c.chip === d.chip);
+    sheet(`<h3>Chip ${chipShort(d.chip)}</h3><label for="cn" style="font-weight:650">Name der Katze mit diesem Chip</label>
+      <input id="cn" class="field" value="${esc(c ? c.name : (chips.length ? '' : petName()))}" maxlength="12" autocomplete="off" enterkeyhint="done">
+      <button class="btn" data-act="save-chip" data-c="${d.chip}">Speichern</button>
+      ${c ? `<button class="btn warm" data-act="drop-chip" data-c="${d.chip}">Name entfernen</button>` : ''}
+      <button class="btn ghost" data-act="close">Abbrechen</button>`);
+    setTimeout(() => { const cn = document.getElementById('cn'); if (cn) cn.focus(); }, 50);
+    return;
+  }
   if (d.delay) {
     if (!demo) api('/api/close_delay', { mode: d.delay }).catch(() => toast('Senden fehlgeschlagen'));
     state.close_delay = d.delay; toast('✓ Gespeichert'); render(); return;
@@ -835,6 +1045,13 @@ document.addEventListener('click', ev => {
     case 'photo-del':
       removePhoto().then(() => toast('✓ Foto entfernt')).catch(() => toast('Senden fehlgeschlagen')).then(() => { closeSheet(); render(); });
       break;
+    case 'save-chip': case 'drop-chip': {
+      const v = d.act === 'save-chip' ? document.getElementById('cn').value.replace(/[\u0000-\u001f\u007f]/g, '').trim() : '';
+      if (d.act === 'save-chip' && !v) { toast('Bitte einen Namen eintragen'); break; }
+      if (new TextEncoder().encode(v).length > CHIP_NAME_MAX_BYTES) { toast('Der Name ist zu lang'); break; }
+      saveChip(d.c, v).then(() => { toast('✓ Gespeichert'); render(); }).catch(() => toast('Senden fehlgeschlagen'));
+      closeSheet(); break;
+    }
     case 'theme': {
       const order = ['auto', 'light', 'dark'], cur = store.get('theme', 'auto');
       store.set('theme', order[(order.indexOf(cur) + 1) % 3]); applyTheme(); pawBg(); render(); break;
@@ -848,6 +1065,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => {
   if (ev.target.matches('input[type=file][data-photo]')) { onPhoto(ev); return; }
+  if (ev.target.matches('input[type=file][data-fw]')) { const f = ev.target.files && ev.target.files[0]; if (f) uploadFirmware(f); return; }
   const el = ev.target, k = el.dataset && el.dataset.set;
   if (!k || !el.value) return;
   saveSetting({ [k]: el.type === 'range' ? +el.value : el.value });

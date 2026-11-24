@@ -7,7 +7,14 @@ STATE = {'paired': True, 'online': True, 'decoded': True, 'battery_v': 5.6, 'fw'
          'left_g': 32.0, 'right_g': 18.5, 'target_l': 40, 'target_r': 40, 'lid_open': False,
          'close_delay': 'normal', 'tare_acks': 0, 'now': now, 'version': '1.0.0'}
 EVENTS = [{'t': now - 3600 * h, 'action': 1, 'secs': 40 + h, 'l_from': 40, 'l_to': 36, 'r_from': 30, 'r_to': 29} for h in range(1, 6)]
-SETTINGS = {'brightness': 80, 'night_on': False, 'night_from': '22:00', 'night_to': '06:30', 'wet_l': False, 'wet_r': False}
+# OCF_MOCK_CHIPS=1: the feeder reports microchips (one own cat, one visitor) - like the board since 2026-11-23
+if os.environ.get('OCF_MOCK_CHIPS'):
+    for i, e in enumerate(EVENTS): e['chip'] = '0a0b0c0d0e9f21' if i == 2 else '0102030405e8c1'
+SETTINGS = {'brightness': 80, 'night_on': False, 'night_from': '22:00', 'night_to': '06:30', 'wet_l': False, 'wet_r': False,
+            'sd_archive': False, 'ota_allowed': True}
+CHIPS = []
+STORAGE = {'sd': True, 'sd_total_mb': 7600, 'sd_free_mb': 7480, 'sd_error': '', 'archive_on': False, 'archive_active': False,
+           'archived': 0, 'pending': 0, 'flash_records': 120, 'flash_capacity': 32640, 'version': '1.2.0', 'build': 'b1'}
 def cat(): return {'name': board['name'], 'photo': bool(board['jpg']), 'thumb': bool(board['thumb']), 'v': board['v']}
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -24,8 +31,11 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/api/events': return self.send(200, EVENTS)
         if p == '/api/settings': return self.send(200, SETTINGS)
         if p == '/api/cat': return self.send(200, cat())
+        if p == '/api/chips': return self.send(200, CHIPS)
+        if p == '/api/storage': return self.send(200, {**STORAGE, 'ota_allowed': SETTINGS['ota_allowed'], 'archive_on': SETTINGS['sd_archive']})
         if p == '/api/photo': return self.send(200, board['jpg'], 'image/jpeg') if board['jpg'] else self.send(404, b'kein Foto', 'text/plain')
-        if p == '/__board': return self.send(200, {**cat(), 'jpg_len': len(board['jpg']), 'thumb_len': len(board['thumb']), 'log': board['log']})
+        if p == '/__board': return self.send(200, {**cat(), 'jpg_len': len(board['jpg']), 'thumb_len': len(board['thumb']), 'log': board['log'],
+                                                  'bowls': STATE['bowls'], 'chips': CHIPS, 'settings': SETTINGS, 'build': STORAGE['build']})
         fp = os.path.join(WEB, p.lstrip('/'))
         if os.path.isfile(fp): return self.send(200, open(fp, 'rb').read(), 'application/octet-stream')
         self.send(404, b'', 'text/plain')
@@ -41,6 +51,20 @@ class H(http.server.BaseHTTPRequestHandler):
             if kind == 'thumb' and len(body) != 96 * 96 * 2: return self.send(400, b'thumb size', 'text/plain')
             if kind == 'jpg' and (len(body) > 104 * 1024 or body[:2] != b'\xff\xd8'): return self.send(400, b'jpg', 'text/plain')
             board[kind] = body; board['v'] += 1; board['log'].append(kind); return self.send(200, cat())
+        if p == '/api/chips':
+            j = json.loads(body or b'{}'); c, n = j.get('chip', ''), j.get('name')
+            if len(c) != 14 or not isinstance(n, str) or len(n.encode()) > 24: return self.send(400, b'Chip/Name ungueltig', 'text/plain')
+            CHIPS[:] = [x for x in CHIPS if x['chip'] != c] + ([{'chip': c, 'name': n}] if n else [])
+            board['log'].append('chip'); return self.send(200, CHIPS)
+        if p == '/api/bowls':
+            b = json.loads(body or b'{}').get('bowls')
+            if b not in (1, 2): return self.send(200, {'ok': False})
+            STATE['bowls'] = b; board['log'].append('bowls'); return self.send(200, {'ok': True})
+        if p == '/api/update':
+            # like the board: refused when switched off, else accepted, "restart" = new build id
+            if not SETTINGS['ota_allowed']: return self.send(200, {'ok': False, 'error': 'Updates ueber WLAN sind ausgeschaltet'})
+            if len(body) < 1024 or body[0] != 0xE9: return self.send(200, {'ok': False, 'error': 'keine Firmware-Datei'})
+            STORAGE['build'] = 'b2'; STORAGE['version'] = '1.2.1'; board['log'].append('update'); return self.send(200, {'ok': True, 'error': ''})
         if p == '/api/settings': SETTINGS.update(json.loads(body or b'{}')); return self.send(200, SETTINGS)
         if p == '/api/target':
             j = json.loads(body or b'{}')

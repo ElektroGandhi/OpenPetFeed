@@ -160,6 +160,21 @@ static void publish_discovery(esp_mqtt_client_handle_t c)
 #undef S
 }
 
+// Grams*10 eaten in a log entry, same rule as the statistics (catlog/catstats): net weights after the
+// tara, never below 0, a big bowl counts as one bowl. *l10 / *r10: per bowl (big bowl: all on the left).
+static int32_t entry_eaten10(const catlog_entry_t *e, int32_t *l10, int32_t *r10)
+{
+    hub_dev_info_t d;
+    int32_t zl = 0, zr = 0;
+    if (hub_get_dev(0, &d)) { zl = lroundf(d.zero_l * 10); zr = lroundf(d.zero_r * 10); }
+    int32_t lf = lroundf(e->l_from * 10) - zl, lt = lroundf(e->l_to * 10) - zl;
+    int32_t rf = lroundf(e->r_from * 10) - zr, rt = lroundf(e->r_to * 10) - zr;
+    int32_t all = catstats_eaten10(e->big_bowl, lf, lt, rf, rt);
+    *l10 = e->big_bowl ? all : catstats_eaten10(false, lf, lt, 0, 0);
+    *r10 = e->big_bowl ? 0 : catstats_eaten10(false, 0, 0, rf, rt);
+    return all;
+}
+
 // State as JSON; returns a malloc'ed string
 static char *state_json(void)
 {
@@ -177,8 +192,8 @@ static char *state_json(void)
     cJSON_AddBoolToObject(j, "lid_open", have && d.lid_open);
     cJSON_AddBoolToObject(j, "cat_present", have && d.lid_open && d.lid_animal);
     if (meal) {   // newest lid cycle of the cat with >= 1 g eaten (refills by hand do not count)
-        float eaten = fmaxf(0, m.l_from - m.l_to) + fmaxf(0, m.r_from - m.r_to);
-        cJSON_AddNumberToObject(j, "last_meal_g", r1(eaten));
+        int32_t l10, r10;
+        cJSON_AddNumberToObject(j, "last_meal_g", entry_eaten10(&m, &l10, &r10) / 10.0);
         cJSON_AddNumberToObject(j, "last_meal_secs", m.secs);
         if (m.unix_t > 1600000000) {
             char iso[32];
@@ -194,7 +209,8 @@ static char *state_json(void)
     return s;
 }
 
-// .../meal: one message per meal (same rule as the statistics: cat closed the lid, >= 1 g eaten)
+// .../meal: one message per meal of the own cat (same rule as the statistics: cat closed the lid, >= 1 g
+// eaten, no strange cat - see catlog_chip_own)
 static void publish_meals(void)
 {
     catlog_entry_t e[8];
@@ -204,15 +220,20 @@ static void publish_meals(void)
     for (int i = n - 1; i >= 0; i--) {
         if (e[i].seq <= s_meal_seq) continue;
         s_meal_seq = e[i].seq;
-        int32_t eaten10 = catstats_eaten10((int16_t)lroundf(e[i].l_from * 10), (int16_t)lroundf(e[i].l_to * 10),
-                                           (int16_t)lroundf(e[i].r_from * 10), (int16_t)lroundf(e[i].r_to * 10));
-        if (!catstats_is_meal(e[i].action, eaten10)) continue;
+        int32_t l10, r10, eaten10 = entry_eaten10(&e[i], &l10, &r10);
+        if (!catstats_is_meal(e[i].action, eaten10) || !catlog_chip_own(e[i].chip)) continue;
         cJSON *j = cJSON_CreateObject();
         cJSON_AddNumberToObject(j, "t", (double)e[i].unix_t);
         cJSON_AddNumberToObject(j, "secs", e[i].secs);
         cJSON_AddNumberToObject(j, "eaten_g", eaten10 / 10.0);
-        cJSON_AddNumberToObject(j, "eaten_l", r1(fmaxf(0, e[i].l_from - e[i].l_to)));
-        cJSON_AddNumberToObject(j, "eaten_r", r1(fmaxf(0, e[i].r_from - e[i].r_to)));
+        cJSON_AddNumberToObject(j, "eaten_l", l10 / 10.0);
+        cJSON_AddNumberToObject(j, "eaten_r", r10 / 10.0);
+        static const uint8_t no_chip[7];
+        if (memcmp(e[i].chip, no_chip, 7)) {   // the feeder reported the animal's microchip
+            char hex[15];
+            for (int k = 0; k < 7; k++) snprintf(hex + 2 * k, 3, "%02x", e[i].chip[k]);
+            cJSON_AddStringToObject(j, "chip", hex);
+        }
         char *s = cJSON_PrintUnformatted(j);
         cJSON_Delete(j);
         if (s) { pub(s_cli, "meal", s, false); free(s); }

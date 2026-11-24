@@ -40,7 +40,7 @@ PRINTERS = {
     'P1S': ('Bambu Lab P1S 0.4 nozzle', '0.20mm Standard @BBL X1C', 'Bambu PLA Basic @BBL P1S 0.4 nozzle'),
     'A1': ('Bambu Lab A1 0.4 nozzle', '0.20mm Standard @BBL A1', 'Bambu PLA Basic @BBL A1'),
 }
-COLORS = [('braun', '#7A4A23'), ('schwarz', '#161616'), ('beige', '#E8D3A8'), ('weiss', '#F4F4F2'), ('rot', '#C81E1E')]
+COLORS = [('dunkelbraun', '#7D6556'), ('schwarz', '#000000'), ('karamell', '#AE835B'), ('weiss', '#FFFFFF'), ('beige', '#F7E6DE')]
 for key, (mach, proc, fil) in PRINTERS.items():
     m = flat(M, mach); m.pop('inherits', None); m.update(name=mach, **{'from': 'system'}); templates('machine', mach, m)
     p = flat(P, proc); p.pop('inherits', None); p.update(name=proc, **{'from': 'system'})

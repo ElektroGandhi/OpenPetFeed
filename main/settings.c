@@ -5,7 +5,14 @@
 #include "freertos/FreeRTOS.h"
 #include "nvs.h"
 
-#define VERSION 2   // 2: wet-food flag replaced the meal time window
+#define VERSION 3   // 2: wet-food flag replaced the meal time window, 3: SD archive, updates
+
+typedef struct {     // version 2 layout, migrated on load
+    uint8_t brightness;
+    bool night_on;
+    uint16_t night_from, night_to;
+    bool wet[2];
+} settings_v2_t;
 
 typedef struct {
     uint8_t version;
@@ -17,6 +24,8 @@ static settings_t s_set = {
     .brightness = 80,
     .night_on = false, .night_from = 22 * 60, .night_to = 6 * 60 + 30,
     .wet = {false, false},
+    .sd_archive = false,
+    .ota_allowed = true,
 };
 
 static void clamp(settings_t *s)
@@ -31,11 +40,21 @@ void settings_init(void)
 {
     nvs_handle_t h;
     if (nvs_open("ui", NVS_READONLY, &h) != ESP_OK) return;
-    stored_t st;
+    union { stored_t v3; struct { uint8_t version; settings_v2_t s; } v2; } st;
     size_t n = sizeof st;
-    if (nvs_get_blob(h, "set", &st, &n) == ESP_OK && n == sizeof st && st.version == VERSION) {
-        clamp(&st.s);
-        s_set = st.s;
+    if (nvs_get_blob(h, "set", &st, &n) == ESP_OK) {
+        if (n == sizeof st.v3 && st.v3.version == VERSION) {
+            clamp(&st.v3.s);
+            s_set = st.v3.s;
+        } else if (n == sizeof st.v2 && st.v2.version == 2) {   // keep the display settings
+            s_set.brightness = st.v2.s.brightness;
+            s_set.night_on = st.v2.s.night_on;
+            s_set.night_from = st.v2.s.night_from;
+            s_set.night_to = st.v2.s.night_to;
+            s_set.wet[0] = st.v2.s.wet[0];
+            s_set.wet[1] = st.v2.s.wet[1];
+            clamp(&s_set);
+        }
     }
     nvs_close(h);
 }

@@ -27,7 +27,7 @@ static hub_feed_t g_feeds[12];
 static int g_nfeeds;
 static uint32_t g_pair_rem;
 static net_state_t g_net = NET_CONNECTED;
-static bool g_fallback;
+static uint8_t g_fail;             // failed connects to the home Wi-Fi
 static char g_ssid[33] = "FRITZ!Box 7590 XY";
 static char g_name[CATINFO_NAME_MAX] = "";
 static uint32_t g_cat_ver = 1;
@@ -54,7 +54,11 @@ const char *net_ip(void) { return g_net == NET_SETUP ? "192.168.4.1" : g_net == 
 const char *net_ssid(void) { return g_ssid; }
 const char *net_setup_ssid(void) { return "OpenCatFeed-Setup"; }
 const char *net_setup_pass(void) { return "k7m4q-2xbnw"; }   // same format as net.c
-bool net_setup_active(void) { return g_net == NET_SETUP || g_fallback; }
+bool net_setup_active(void) { return g_net == NET_SETUP; }
+uint32_t net_setup_remaining(void) { return g_net == NET_SETUP ? 541 : 0; }
+uint8_t net_failed_attempts(void) { return g_fail; }
+void net_setup_end(void) {}
+void net_open_setup_and_restart(void) {}
 void net_forget_and_restart(void) {}
 void settings_get(settings_t *out) { *out = g_set; }
 bool settings_night_now(void) { return false; }
@@ -258,7 +262,8 @@ static void feed(int i, int ago_min, uint8_t action, int secs, float l_from, flo
     f->secs = (uint16_t)secs;
     f->l_from = l_from; f->l_to = l_to; f->r_from = r_from; f->r_to = r_to;
     f->eaten_l = l_from - l_to; f->eaten_r = r_from - r_to;
-    catstats_add(&g_stats, action, (uint16_t)secs, (int16_t)(l_from * 10), (int16_t)(l_to * 10), (int16_t)(r_from * 10), (int16_t)(r_to * 10));
+    catstats_add(&g_stats, (uint32_t)f->unix_t, action, (uint16_t)secs, false, true, (int32_t)(l_from * 10), (int32_t)(l_to * 10),
+                 (int32_t)(r_from * 10), (int32_t)(r_to * 10));
 }
 
 static void make_thumb(void)
@@ -317,7 +322,14 @@ int main(int argc, char **argv)
     feed(3, 300, 2, 8, 25.0f, 25.0f, 41.0f, 41.0f);
     feed(4, 410, 1, 1234, 60.0f, 25.0f, 60.0f, 41.0f);
     g_nfeeds = 5;
-    for (int i = 0; i < 60; i++) catstats_add(&g_stats, 1, 120 + i, 400, 300 + i, 500, 460);
+    // older history: 20 days, refilled every morning, the left bowl is eaten empty after about 3.5 h
+    for (int d = 0; d < 20; d++) {
+        uint32_t t0 = 1793000000u + d * 86400u;
+        catstats_add(&g_stats, t0, 5, 20, false, true, 20, 600, 100, 500);
+        for (int m = 0; m < 3; m++)
+            catstats_add(&g_stats, t0 + 3600u * (m + 1) + (m == 2 ? 1800u : 0u), 1, 120 + d + m, false, true, 600 - m * 200,
+                         m == 2 ? 10 : 400 - m * 200, 500 - m * 60, 440 - m * 60);
+    }
     snprintf(g_name, sizeof g_name, "%s", "Milow");
     make_thumb();
 
@@ -354,10 +366,24 @@ int main(int argc, char **argv)
     g_net = NET_CONNECTING;
     snprintf(g_ssid, sizeof g_ssid, "%s", "Sehr langer WLAN-Name 12345678");
     scene("12_hub_verbinde_langer_name", 4, false);
-    g_fallback = true;
-    scene("12b_hub_wlan_weg_setup_offen", 4, false);
-    g_fallback = false;
+    g_fail = 4;
+    scene("12b_hub_wlan_nicht_erreichbar", 4, false);
+    g_fail = 0;
+    g_net = NET_OFF;
+    scene("12c_hub_ohne_wlan", 4, false);
     g_net = NET_CONNECTED;
+    // target page: no target set, "Ohne Ziel" asks first
+    g_dev.target_l = 0;
+    seg_update();
+    scene("12d_ziel_ohne", 1, false);
+    on_no_target(NULL);
+    scene("12e_ziel_ohne_frage", 1, false);
+    s_notarget_armed_until = 0;
+    lv_label_set_text(s_lbl_notarget, "Ohne Ziel");
+    lv_obj_set_style_bg_color(s_btn_notarget, lv_color_hex(C_BTN), 0);
+    lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_TEXT), 0);
+    g_dev.target_l = 40;
+    seg_update();
     // single bowl, big numbers, long name with umlauts, no photo
     snprintf(g_name, sizeof g_name, "%s", "Prinzessin Schnurrhäschen");
     g_cat_ver++;
@@ -367,6 +393,10 @@ int main(int argc, char **argv)
     scene("14_napf_grosse_zahl", 0, false);
     g_dev.bowls = 1;
     scene("15_ein_napf", 0, false);
+    g_dev.left_g = 31.4f; g_dev.right_g = 12.0f; g_dev.fill_l = 70; g_dev.target_l = 0;
+    scene("15b_eine_schale_augen", 0, true);
+    scene("15c_eine_schale_ziel", 1, false);
+    g_dev.left_g = 1234; g_dev.target_l = 200;
     g_dev.bowls = 2; g_dev.left_g = 0; g_dev.right_g = 52;
     scene("16_augen_links_leer", 0, true);
     g_dev.online = false; g_dev.decoded = false;

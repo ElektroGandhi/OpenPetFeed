@@ -1,16 +1,23 @@
 // API (used by web/index.html):
 //   GET  /api/state         current feeder state
-//   GET  /api/events        lid cycles / meals from the persistent log, newest first (?limit=N)
+//   GET  /api/events        lid cycles / meals from the persistent log, newest first (?limit=N);
+//                           "chip" (14 hex digits) when the feeder reported one, "big":1 in big-bowl mode
 //   POST /api/tare          {}                     -> {ok, tare_acks}; confirmation shows as tare_acks+1 in /api/state
 //   POST /api/target        {bowl:0|1, grams}      -> {ok}
 //   POST /api/close_delay   {mode:fast|normal|slow}-> {ok}
 //   GET  /api/settings      display settings (times as "HH:MM")
 //   POST /api/settings      any subset of those fields -> the full settings
-//   GET  /api/cat           {name, photo, thumb, v}  name/photo of the cat stored on the board
+//   GET  /api/cat           {name, photo, thumb, v, jpg_max}  name/photo of the cat stored on the board
 //   POST /api/cat           {name}                   -> same as GET
+//   GET  /api/chips         [{chip, name}]  names for microchips
+//   POST /api/chips         {chip, name}   -> same as GET; name "" removes it
+//   GET  /api/log           last hub events (diagnosis);  POST /api/get {type[, sub]} asks the feeder
 //   GET  /api/photo         JPEG (404 if none)
-//   POST /api/photo?kind=jpg|thumb   raw body: JPEG (<= 104 KB) or 96x96 RGB565 big-endian (18432 B)
+//   POST /api/photo?kind=jpg|thumb   raw body: JPEG (<= jpg_max, 40 KB) or 96x96 RGB565 big-endian (18432 B)
 //   DELETE /api/photo       removes the photo (JPEG and thumbnail)
+//   POST /api/bowls         {bowls:1|2}            -> {ok}  1 = one big bowl on both load cells
+//   GET  /api/storage       SD card / archive / firmware info
+//   POST /api/update        raw body: opencatfeed.bin -> {ok, error}; restarts into the new version
 //   GET  /wifi, POST /wifi  Wi-Fi setup page (also served at / to everyone who comes in over the setup network)
 //   GET  /mqtt, POST /mqtt  Home Assistant / MQTT broker (password never shown again)
 // Full description: docs/API.md. There is no login: OpenCatFeed belongs into the own (home) Wi-Fi only.
@@ -33,6 +40,8 @@
 #include "catinfo.h"
 #include "mqtt_ha.h"
 #include "lwip/sockets.h"
+#include "storage.h"
+#include "ota.h"
 
 static const char *TAG = "web";
 
@@ -79,6 +88,8 @@ static cJSON *read_json(httpd_req_t *req)
     char buf[256];
     return read_body(req, buf, sizeof buf) ? cJSON_Parse(buf) : NULL;
 }
+
+static char s_io[1024];   // shared transfer buffer: httpd runs one request at a time, RAM is tight
 
 static double round1(float v) { return ((int)(v * 10.0f + (v < 0 ? -0.5f : 0.5f))) / 10.0; }
 
@@ -150,16 +161,18 @@ static esp_err_t h_state(httpd_req_t *req)
     cJSON_AddBoolToObject(j, "need_restart", have && d.need_restart);
     cJSON_AddNumberToObject(j, "battery_v", have ? round1(d.battery_v) : 0);
     cJSON_AddNumberToObject(j, "fw", have ? d.fw : 0);
+    const bool big = have && d.bowls == 1;   // one big bowl: weight of both load cells
+    const float lg = have ? fmaxf(0, d.left_g - d.zero_l) : 0, rg = have ? fmaxf(0, d.right_g - d.zero_r) : 0;
     cJSON_AddNumberToObject(j, "bowls", have && d.bowls ? d.bowls : 2);
-    cJSON_AddNumberToObject(j, "left_g", have ? round1(fmaxf(0, d.left_g - d.zero_l)) : 0);
-    cJSON_AddNumberToObject(j, "right_g", have ? round1(fmaxf(0, d.right_g - d.zero_r)) : 0);
+    cJSON_AddNumberToObject(j, "left_g", round1(big ? lg + rg : lg));
+    cJSON_AddNumberToObject(j, "right_g", big ? 0 : round1(rg));
     cJSON_AddNumberToObject(j, "target_l", have ? d.target_l : 0);
     cJSON_AddNumberToObject(j, "target_r", have ? d.target_r : 0);
     cJSON_AddBoolToObject(j, "lid_open", have && d.lid_open);
     cJSON_AddStringToObject(j, "close_delay", have ? delay_name(d.close_delay_ms) : "unknown");
     cJSON_AddNumberToObject(j, "tare_acks", hub_tare_acks());
     cJSON_AddNumberToObject(j, "now", (double)time(NULL));
-    cJSON_AddStringToObject(j, "version", esp_app_get_description()->version);   // firmware of the hub
+    cJSON_AddStringToObject(j, "version", ota_version());   // firmware of the hub
     return send_json(req, j);
 }
 
@@ -177,22 +190,29 @@ static esp_err_t h_events(httpd_req_t *req)
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    static catlog_entry_t batch[64];          // static: keep the httpd task stack small
-    static char out[64 * 140 + 8];
+    static catlog_entry_t batch[48];          // static: keep the httpd task stack small (RAM is tight)
+    static char out[48 * 170 + 8];
     uint32_t skip = 0;
     bool first = true;
     httpd_resp_send_chunk(req, "[", 1);
     while (skip < (uint32_t)limit) {
-        int want = limit - skip < 64 ? limit - skip : 64;
-        int n = catlog_read(batch, want, skip);
+        int want = limit - skip < 48 ? limit - skip : 48;
+        int n = storage_read(batch, want, skip);
         if (n <= 0) break;
         size_t pos = 0;
         for (int i = 0; i < n; i++) {
+            const catlog_entry_t *e = &batch[i];
+            float lf = fmaxf(0, e->l_from - zl), lt = fmaxf(0, e->l_to - zl);
+            float rf = fmaxf(0, e->r_from - zr), rt = fmaxf(0, e->r_to - zr);
+            if (e->big_bowl) { lf += rf; lt += rt; rf = rt = 0; }   // one big bowl on both load cells
+            char chip[32] = "";
+            if (e->chip[0] | e->chip[1] | e->chip[2] | e->chip[3] | e->chip[4] | e->chip[5] | e->chip[6])
+                snprintf(chip, sizeof chip, ",\"chip\":\"%02x%02x%02x%02x%02x%02x%02x\"", e->chip[0], e->chip[1],
+                         e->chip[2], e->chip[3], e->chip[4], e->chip[5], e->chip[6]);
             pos += snprintf(out + pos, sizeof out - pos,
-                            "%s{\"t\":%lld,\"action\":%u,\"secs\":%u,\"l_from\":%.1f,\"l_to\":%.1f,\"r_from\":%.1f,\"r_to\":%.1f}",
-                            first ? "" : ",", (long long)batch[i].unix_t, batch[i].action, batch[i].secs,
-                            fmaxf(0, batch[i].l_from - zl), fmaxf(0, batch[i].l_to - zl),
-                            fmaxf(0, batch[i].r_from - zr), fmaxf(0, batch[i].r_to - zr));
+                            "%s{\"t\":%lld,\"action\":%u,\"secs\":%u,\"l_from\":%.1f,\"l_to\":%.1f,\"r_from\":%.1f,\"r_to\":%.1f%s%s}",
+                            first ? "" : ",", (long long)e->unix_t, e->action, e->secs, lf, lt, rf, rt,
+                            e->big_bowl ? ",\"big\":1" : "", chip);
             first = false;
         }
         if (httpd_resp_send_chunk(req, out, pos) != ESP_OK) return ESP_FAIL;
@@ -221,6 +241,44 @@ static esp_err_t h_target(httpd_req_t *req)
     bool ok = false;
     if (cJSON_IsNumber(bowl) && cJSON_IsNumber(grams) && grams->valuedouble >= 0 && grams->valuedouble <= 500)
         ok = hub_cmd_target(-1, bowl->valueint ? 1 : 0, (float)grams->valuedouble);
+    cJSON_Delete(in);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "ok", ok);
+    return send_json(req, j);
+}
+
+static esp_err_t h_bowls(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *b = in ? cJSON_GetObjectItem(in, "bowls") : NULL;
+    bool ok = cJSON_IsNumber(b) && hub_cmd_bowls(-1, (uint8_t)b->valueint);
+    cJSON_Delete(in);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "ok", ok);
+    return send_json(req, j);
+}
+
+// Diagnosis: recent hub events, and asking the feeder for a message type (POST {"type": 9})
+static esp_err_t h_log(httpd_req_t *req)
+{
+    cJSON *j = cJSON_CreateArray();
+    char line[96];
+    const int n = hub_log_get(0, NULL, 0);
+    for (int i = 0; i < n; i++) {
+        hub_log_get(i, line, sizeof line);
+        cJSON_AddItemToArray(j, cJSON_CreateString(line));
+    }
+    return send_json(req, j);
+}
+
+static esp_err_t h_get(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *t = in ? cJSON_GetObjectItem(in, "type") : NULL;
+    cJSON *sub = in ? cJSON_GetObjectItem(in, "sub") : NULL;
+    bool ok = cJSON_IsNumber(t) && t->valueint > 0 && t->valueint < 0x40 &&
+              (cJSON_IsNumber(sub) ? hub_cmd_get_sub(-1, (uint8_t)t->valueint, sub->valueint & 0xff)
+                                   : hub_cmd_get(-1, (uint8_t)t->valueint));
     cJSON_Delete(in);
     cJSON *j = cJSON_CreateObject();
     cJSON_AddBoolToObject(j, "ok", ok);
@@ -276,6 +334,8 @@ static esp_err_t send_settings(httpd_req_t *req)
     add_hhmm(j, "night_to", s.night_to);
     cJSON_AddBoolToObject(j, "wet_l", s.wet[0]);
     cJSON_AddBoolToObject(j, "wet_r", s.wet[1]);
+    cJSON_AddBoolToObject(j, "sd_archive", s.sd_archive);
+    cJSON_AddBoolToObject(j, "ota_allowed", s.ota_allowed);
     return send_json(req, j);
 }
 
@@ -294,10 +354,71 @@ static esp_err_t h_settings_set(httpd_req_t *req)
         get_hhmm(in, "night_to", &s.night_to);
         get_bool(in, "wet_l", &s.wet[0]);
         get_bool(in, "wet_r", &s.wet[1]);
+        get_bool(in, "sd_archive", &s.sd_archive);
+        get_bool(in, "ota_allowed", &s.ota_allowed);
         settings_set(&s);
+        storage_settings_changed();
         cJSON_Delete(in);
     }
     return send_settings(req);
+}
+
+// ---------------------------------------------------------------- SD card, firmware
+static esp_err_t h_storage(httpd_req_t *req)
+{
+    storage_info_t si;
+    storage_info(&si);
+    settings_t s;
+    settings_get(&s);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "sd", si.mounted);
+    cJSON_AddNumberToObject(j, "sd_total_mb", (double)(si.total_bytes / (1024 * 1024)));
+    cJSON_AddNumberToObject(j, "sd_free_mb", (double)(si.free_bytes / (1024 * 1024)));
+    cJSON_AddStringToObject(j, "sd_error", si.error);
+    cJSON_AddBoolToObject(j, "archive_on", si.archive_on);
+    cJSON_AddBoolToObject(j, "archive_active", si.archive_active);
+    cJSON_AddNumberToObject(j, "archived", si.archived);
+    cJSON_AddNumberToObject(j, "pending", si.pending);
+    cJSON_AddNumberToObject(j, "flash_records", si.flash_records);
+    cJSON_AddNumberToObject(j, "flash_capacity", 1024 * 1024 / CATLOG_REC_SIZE - 4096 / CATLOG_REC_SIZE);
+    cJSON_AddStringToObject(j, "version", ota_version());
+    cJSON_AddStringToObject(j, "build", ota_build_id());
+    cJSON_AddBoolToObject(j, "ota_allowed", s.ota_allowed);
+    return send_json(req, j);
+}
+
+static esp_err_t h_update(httpd_req_t *req)
+{
+    char err[64] = "";
+    settings_t s;
+    settings_get(&s);
+    bool ok = false;
+    if (!s.ota_allowed) {
+        snprintf(err, sizeof err, "Updates ueber WLAN sind ausgeschaltet");
+    } else {
+        ota_job_t *jb = ota_begin(req->content_len, err, sizeof err);
+        if (jb) {
+            size_t left = req->content_len;
+            int timeouts = 0;
+            ok = true;
+            while (ok && left > 0) {
+                int r = httpd_req_recv(req, s_io, left < sizeof s_io ? left : sizeof s_io);
+                if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 4) continue;   // stalled for a minute: give up
+                if (r <= 0) { ok = false; snprintf(err, sizeof err, "Verbindung abgebrochen"); break; }
+                timeouts = 0;
+                ok = ota_write(jb, s_io, (size_t)r, err, sizeof err);
+                left -= (size_t)r;
+            }
+            if (ok) ok = ota_finish(jb, err, sizeof err);
+            else ota_abort(jb);
+        }
+    }
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "ok", ok);
+    cJSON_AddStringToObject(j, "error", err);
+    esp_err_t r = send_json(req, j);
+    if (ok) ota_restart_soon();
+    return r;
 }
 
 // ---------------------------------------------------------------- cat name / photo
@@ -310,6 +431,7 @@ static esp_err_t send_cat(httpd_req_t *req)
     cJSON_AddBoolToObject(j, "photo", catinfo_photo_len(CATINFO_JPG) > 0);
     cJSON_AddBoolToObject(j, "thumb", catinfo_photo_len(CATINFO_THUMB) > 0);
     cJSON_AddNumberToObject(j, "v", catinfo_version());
+    cJSON_AddNumberToObject(j, "jpg_max", (double)catinfo_jpg_max());
     return send_json(req, j);
 }
 
@@ -325,15 +447,51 @@ static esp_err_t h_cat_set(httpd_req_t *req)
     return send_cat(req);
 }
 
+// Chip names: GET -> [{chip, name}], POST {chip: "14 hex digits", name: ""=remove}
+static esp_err_t send_chips(httpd_req_t *req)
+{
+    catinfo_chip_t c[CATINFO_CHIPS];
+    int n = catinfo_chips(c);
+    cJSON *j = cJSON_CreateArray();
+    for (int i = 0; i < n; i++) {
+        char hex[15];
+        for (int b = 0; b < 7; b++) snprintf(hex + 2 * b, 3, "%02x", c[i].chip[b]);
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "chip", hex);
+        cJSON_AddStringToObject(o, "name", c[i].name);
+        cJSON_AddItemToArray(j, o);
+    }
+    return send_json(req, j);
+}
+
+static esp_err_t h_chips_get(httpd_req_t *req) { return send_chips(req); }
+
+static esp_err_t h_chips_set(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *c = in ? cJSON_GetObjectItem(in, "chip") : NULL, *n = in ? cJSON_GetObjectItem(in, "name") : NULL;
+    uint8_t chip[7];
+    bool ok = cJSON_IsString(c) && strlen(c->valuestring) == 14 && cJSON_IsString(n);
+    for (int b = 0; ok && b < 7; b++) {
+        unsigned v;
+        ok = sscanf(c->valuestring + 2 * b, "%2x", &v) == 1;
+        chip[b] = (uint8_t)v;
+    }
+    ok = ok && catinfo_chip_set(chip, n->valuestring);
+    cJSON_Delete(in);
+    if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Chip/Name ungueltig");
+    return send_chips(req);
+}
+
 static esp_err_t h_photo_get(httpd_req_t *req)
 {
     size_t len = catinfo_photo_len(CATINFO_JPG);
     if (!len) return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "kein Foto");
     httpd_resp_set_type(req, "image/jpeg");
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
-    static char buf[1024];   // httpd runs one request at a time
+    char *buf = s_io;
     for (size_t off = 0; off < len;) {
-        size_t n = len - off < sizeof buf ? len - off : sizeof buf;
+        size_t n = len - off < sizeof s_io ? len - off : sizeof s_io;
         if (!catinfo_photo_read(CATINFO_JPG, off, buf, n)) return httpd_resp_send_chunk(req, NULL, 0);
         if (httpd_resp_send_chunk(req, buf, n) != ESP_OK) return ESP_FAIL;
         off += n;
@@ -348,11 +506,11 @@ static esp_err_t h_photo_set(httpd_req_t *req)
     catinfo_kind_t k = strcmp(kind, "thumb") == 0 ? CATINFO_THUMB : CATINFO_JPG;
     if (!catinfo_photo_begin(k, req->content_len))
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Foto zu gross oder falsches Format");
-    static char buf[1024];
+    char *buf = s_io;
     size_t left = req->content_len;
     int timeouts = 0;
     while (left > 0) {
-        int r = httpd_req_recv(req, buf, left < sizeof buf ? left : sizeof buf);
+        int r = httpd_req_recv(req, buf, left < sizeof s_io ? left : sizeof s_io);
         if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;   // the phone stalls: give up after ~15 s
         if (r <= 0 || !catinfo_photo_write(buf, (size_t)r)) {
             catinfo_photo_abort();   // the previous photo stays
@@ -567,7 +725,8 @@ static esp_err_t h_mqtt_save(httpd_req_t *req)
 void web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 24;
+    cfg.max_uri_handlers = 32;
+    cfg.recv_wait_timeout = 15;   // firmware upload over a busy radio
     cfg.stack_size = 6144;
     cfg.lru_purge_enable = true;
     httpd_handle_t srv;
@@ -586,10 +745,17 @@ void web_start(void)
         {.uri = "/api/tare", .method = HTTP_POST, .handler = h_tare},
         {.uri = "/api/target", .method = HTTP_POST, .handler = h_target},
         {.uri = "/api/close_delay", .method = HTTP_POST, .handler = h_close_delay},
+        {.uri = "/api/bowls", .method = HTTP_POST, .handler = h_bowls},
+        {.uri = "/api/storage", .method = HTTP_GET, .handler = h_storage},
+        {.uri = "/api/log", .method = HTTP_GET, .handler = h_log},
+        {.uri = "/api/get", .method = HTTP_POST, .handler = h_get},
+        {.uri = "/api/update", .method = HTTP_POST, .handler = h_update},
         {.uri = "/api/settings", .method = HTTP_GET, .handler = h_settings_get},
         {.uri = "/api/settings", .method = HTTP_POST, .handler = h_settings_set},
         {.uri = "/api/cat", .method = HTTP_GET, .handler = h_cat_get},
         {.uri = "/api/cat", .method = HTTP_POST, .handler = h_cat_set},
+        {.uri = "/api/chips", .method = HTTP_GET, .handler = h_chips_get},
+        {.uri = "/api/chips", .method = HTTP_POST, .handler = h_chips_set},
         {.uri = "/api/photo", .method = HTTP_GET, .handler = h_photo_get},
         {.uri = "/api/photo", .method = HTTP_POST, .handler = h_photo_set},
         {.uri = "/api/photo", .method = HTTP_DELETE, .handler = h_photo_delete},
@@ -598,7 +764,7 @@ void web_start(void)
         {.uri = "/wifi", .method = HTTP_GET, .handler = h_setup_page},
         {.uri = "/wifi", .method = HTTP_POST, .handler = h_setup_save},
     };
-    _Static_assert(sizeof uris / sizeof uris[0] <= 24, "raise max_uri_handlers");
+    _Static_assert(sizeof uris / sizeof uris[0] <= 32, "raise max_uri_handlers");
     for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) httpd_register_uri_handler(srv, &uris[i]);
     ESP_LOGI(TAG, "http server running");
 }

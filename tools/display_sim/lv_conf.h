@@ -7,8 +7,9 @@
 #define LV_ASSERT_HANDLER { fprintf(stderr, "LVGL assert (Speicher?)\n"); abort(); }
 #define LV_COLOR_DEPTH 16
 #define LV_COLOR_16_SWAP 0          // the firmware swaps for SPI; the simulator writes plain RGB565
-// like the firmware (CONFIG_LV_MEM_CUSTOM): LVGL takes its memory from the normal heap; the simulator
-// counts it (sim_malloc) to report the peak
+// The firmware uses LVGL's fixed 48 KB pool (CONFIG_LV_MEM_SIZE_KILOBYTES; heap memory made the software
+// rotation hang on the real board). The simulator counts every allocation (sim_malloc) and reports the peak,
+// which must stay below 48 KB on the C6 (32-bit pointers: less than the 64-bit PC shows)
 #define LV_MEM_CUSTOM 1
 #define LV_MEM_CUSTOM_INCLUDE "sim_mem.h"
 #define LV_MEM_CUSTOM_ALLOC sim_malloc

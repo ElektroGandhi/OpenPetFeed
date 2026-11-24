@@ -47,7 +47,11 @@ Rendered with the actual firmware code.</sub></p>
 | 🏠 **Home Assistant** | Optional via MQTT discovery: weights, last meal, meal duration, lid, cat at the bowl, tare, target weight. |
 | ⚖️ **Tare & target weight** | On the display or in the app, with a confirmation step – so nobody changes something by accident. |
 | 🌙 **Night mode** | Display off at night, a tap wakes it. Adjustable brightness. |
-| 🖨️ **Print your own** | Ready-made Bambu projects for X1C, P1S and A1 in 5 colours. Everything snaps together, no glue. |
+| 🐾 **Who was it?** | The feeder reports the microchip. Give Milow's chip a name – visits of other cats are then left out. |
+| ❤️ **Favourite bowl** | The bowl that is eaten empty fastest after a refill. Or keep it simple: one big bowl across both load cells. |
+| 🔄 **Wireless updates** | New firmware over Wi-Fi from the app or from the SD card. If it does not start cleanly, the feeder goes back to the old one by itself. |
+| 💾 **SD card** | Optionally the whole history is also kept on a microSD card – then nothing is ever lost. |
+| 🖨️ **Print your own** | Ready-made Bambu projects for X1C, P1S and A1 in Milow's 5 colours. Everything snaps together, no glue. |
 
 ## How it works
 
@@ -63,7 +67,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 ## Build one in 5 steps
 
-1. **Print** – open `hardware/gehaeuse/3mf/Milow_X1C.3mf` (or `_P1S`, `_A1`) in Bambu Studio and print, about 24 h.
+1. **Print** – open `hardware/gehaeuse/3mf/Milow_X1C.3mf` (or `_P1S`, `_A1`) in Bambu Studio and print, about 27 h.
 2. **Flash** – connect the board via USB-C and flash a single file (see [below](#flashing-the-firmware)).
 3. **Assemble** – screw the display into the glasses, pull two wires through the cat, solder the micro-USB socket, snap everything together.
 4. **Wi-Fi** – on first start Milow shows the setup network and its own password. Connect your phone, enter your home Wi-Fi.
@@ -92,8 +96,10 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- 🧪 **Firmware 1.0.0** is built and checked with many tests without a board (display simulator, web app, MQTT, photo
-  storage, case wall thickness, snap fits, supports in the G-code) – **but has not run on the board yet**.
+- ✅ **Wi-Fi updates** with automatic rollback run on the real board.
+- 🧪 **Firmware 1.2.0** is built and checked with many tests without a board (display simulator, web app, MQTT,
+  statistics, photo storage, case wall thickness, snap fits, supports in the G-code) – **but has not run on the board
+  in this form yet**. SD card, big bowl and chip names are untested on the real feeder.
 - 🖨️ **The case has not been printed yet.** Please check the fits on your first print.
 - ❓ Target weight and lid close delay are sent; whether the feeder reacts has not been tested.
 
@@ -101,20 +107,29 @@ Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.0.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.2.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.0.0-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.2.0-komplett.bin
 ```
 
-**Update** (keeps pairing, Wi-Fi, tare, history and photo):
+**From 1.0.0 / 1.1.0 to 1.2.0, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history
+and name are kept, please upload a photo again):
 ```sh
 cd firmware
 esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash \
-  0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 opencatfeed.bin
+  0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 ota_data_initial.bin 0x20000 opencatfeed.bin
 ```
+
+**From 1.2.0 on, no cable:**
+- Web app → Feeder → Firmware → "Firmware-Datei wählen" (`opencatfeed.bin`), or
+  `curl --data-binary @firmware/opencatfeed.bin http://opencatfeed.local/api/update`
+- or put `opencatfeed.bin` into the root folder of the SD card (FAT32) and restart.
+
+A new version confirms itself once it has run for 30 s and joined the Wi-Fi. Otherwise the previous one starts again
+after 5 minutes.
 
 ## Security
 
@@ -146,10 +161,10 @@ idf.py -p /dev/ttyACM0 flash monitor
 |---|---|
 | `tools/display_sim/run.sh [dir]` | real display UI (LVGL) on the PC: pictures of all pages, no clipped text |
 | `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | eye renderer: animation and all states |
-| `tools/test_catstats.sh` | statistics on the display = formulas of the web app |
+| `tools/test_catstats.sh` | statistics on the display = formulas of the web app, also with random histories |
 | `tools/test_catinfo.sh` | name/photo storage: A/B slots, aborted upload, power loss |
 | `tools/test_mqtt_ha.sh` | MQTT: discovery JSON, HA templates (Jinja2), commands, client restart |
-| `tools/webtest/run.sh` | web app against a board mock: upload, second phone, offline, 320 px, contrast, touch targets |
+| `tools/webtest/run.sh` | web app against a board mock: upload, second phone, offline, 320 px, contrast, touch targets, storage, update, big bowl, chips |
 | `python3 tools/test_surepet.py` | radio protocol: decoder/encoder |
 | `hardware/gehaeuse/generator/` | `wall_check.py`, `insertion_test.py`, `bambu/support_check.py`: walls, snap fits, supports |
 
@@ -161,7 +176,7 @@ Needs: gcc, zlib, Python 3 with `jinja2`; for the web tests Node.js with `playwr
 
 | | |
 |---|---|
-| `main/` | firmware: radio (`radio.c`, `surepet_proto.c`, `hub.c`), UI and eyes (`ui_hub.c`, `eye_draw.c`), Wi-Fi and app (`net.c`, `web.c`), history and statistics (`catlog.c`, `catstats.c`), name/photo (`catinfo.c`), MQTT (`mqtt_ha.c`) |
+| `main/` | firmware: radio (`radio.c`, `surepet_proto.c`, `hub.c`), UI and eyes (`ui_hub.c`, `eye_draw.c`), Wi-Fi and app (`net.c`, `web.c`), history and statistics (`catlog.c`, `catstats.c`), name/photo/chips (`catinfo.c`), MQTT (`mqtt_ha.c`), updates (`ota.c`), SD card (`storage.c`), USB console (`console.c`) |
 | `web/` | the app – a single HTML file, embedded in the firmware |
 | `hardware/gehaeuse/` | 3MF, STL, pictures and the generator everything is made from ([README](hardware/gehaeuse/README.md)) |
 | `docs/` | [assembly](docs/AUFBAU.md), [parts](docs/STUECKLISTE.md), [API](docs/API.md), [radio protocol](docs/PROTOKOLL.md), [development](docs/ENTWICKLUNG.md) (German) |

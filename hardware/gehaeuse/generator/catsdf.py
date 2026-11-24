@@ -1,4 +1,4 @@
-"""SDF-Modell 'Milow': sitzender, braun-schwarz getigerter Cartoon-Kater mit Display-Sonnenbrille.
+"""SDF-Modell 'Milow': sitzender, graubraun-schwarz getigerter Cartoon-Kater (Farben nach dem echten Milow) mit Display-Sonnenbrille.
 Koordinaten (mm, real): x = rechts (Betrachter), y = nach hinten (Kater schaut nach -y), z = oben.
 - Katze in Design-Koordinaten, Skalierung S.
 - Kopf ist gegenüber dem Körper geneigt/gedreht (lebendiger); alles Kopf-bezogene wird in
@@ -139,7 +139,7 @@ def parts0(q, qh):
     P['grooves'] = g
     return P
 
-STRIPE_WMUL = 1.65     # globaler Breitenfaktor der Tigerstreifen
+STRIPE_WMUL = 2.0      # globaler Breitenfaktor der Tigerstreifen (echter Milow: breit, fast schwarzer Rücken)
 KOPF_LO = 1.08
 RUMPF_LO = 0.85        # ab welchem Winkel (0 = Bauchmitte) die Rumpfstreifen beginnen
 # 14 Rumpfstreifen je Seite (Höhe z, Breite) - 40 % mehr als zuvor, dafür etwas schmaler
@@ -199,7 +199,7 @@ def body_stripes0(q):
 # Rückenstreifen (wie bei Milow): ein schwarzer Streifen genau auf der Wirbelsäule - am Kopf schmal, über dem Rücken
 # breit, zum Schwanz hin wieder schmal, dann oben auf dem Schwanz entlang.
 SPINE_Z = [10, 16, 24, 34, 46, 56, 66, 76, 84, 92, 97]             # Höhe am Rücken (Design)
-SPINE_W = [3.6, 4.8, 6.8, 9.4, 11.0, 11.0, 9.6, 7.0, 4.8, 3.6, 3.2]  # halbe Breite
+SPINE_W = [4.4, 6.0, 8.6, 11.8, 13.8, 13.8, 12.0, 8.8, 6.0, 4.4, 3.6]  # halbe Breite
 # Lendenbereich -> Schwanzansatz -> oben auf dem Schwanz (auf die Oberfläche projiziert, siehe _spine_tail_pts)
 SPINE_TAIL_GUESS = [(0, 36, 14), (6, 35, 13), (12, 31, 14), (27, 29, 13.7), (40, 14, 13.5), (45, -6, 13.1), (42, -26, 13.1), (35, -39, 14.2)]
 SPINE_TAIL_W = [3.6, 3.4, 3.2, 2.9, 2.6, 2.3, 2.0, 1.6]
@@ -429,6 +429,15 @@ def body(p, P=None):
     d = smax(d, -p[:, 2], 0.5)
     return d
 
+# Fellrand: feines, unregelmäßiges Ausfransen aller Farbgrenzen (wie Haarbüschel), damit die Flächen weich
+# ineinander übergehen statt mit glatten Kanten. Summe schräger Wellen, Amplitude ~±1 (Design-Einheiten).
+_FELL_K = np.array([[0.93, 0.31, 0.19], [-0.42, 0.88, 0.22], [0.17, -0.35, 0.92], [0.71, 0.66, -0.24],
+                    [-0.58, -0.21, 0.79], [0.26, 0.83, 0.49]], np.float32)
+_FELL_F = np.array([1.15, 1.37, 0.97, 1.61, 1.29, 1.83], np.float32)
+def fell(q, amp=0.8):
+    ph = (q @ _FELL_K.T) * _FELL_F + np.arange(6, dtype=np.float32) * 1.7
+    return amp * np.sin(ph).sum(1) / 2.2
+
 def regions(p, P=None):
     if P is None:
         P = body_parts(p)
@@ -445,18 +454,36 @@ def regions(p, P=None):
         e = cone_seg(qq, a2, b2, 9.0, 1.0) / 1.9
         inner_ear = e if inner_ear is None else np.minimum(inner_ear, e)
     R['inner_ear'] = smax(inner_ear, qh[:, 1] - (EARS0[1][0][1] - 2.0), 0.5) * S
-    R['white'] = np.minimum(P['paws'] - 0.5, P['feet'] - 0.5)
-    beige = np.minimum(P['jowls'] - 1.0, P['chin'] - 1.0)
-    R['beige'] = np.minimum(beige, ell(q, (0, -33, 46), (17, 13, 28)) * S)
+    # wie beim echten Milow: weiße Pfoten, weißes Kinn und ein weißer Latz (V-förmig von der Kehle in die Brust),
+    # darunter ein warmer Ockerbauch; Ocker auch an den Backen neben der Nase
+    x, y, z = q[:, 0], q[:, 1], q[:, 2]
+    f = fell(q)
+    # Latz: V von der Brust die Kehle hinauf bis unters Kinn. Seitlich begrenzt durch den Winkel zur Vorderseite
+    # (folgt der Rundung), oben durch die Kinnlinie in Kopf-Koordinaten (folgt der Kopfneigung), damit Kehle und
+    # Kinn ohne braunen Ring ineinander übergehen.
+    phi_f = np.arctan2(np.abs(x), -(y - 4.0))
+    vee = np.abs(x) - (2.5 + 0.55 * (z - 46.0))           # V: schmal unten in der Brust, breit an der Kehle
+    bib = np.maximum(np.maximum(vee, (phi_f - 0.62) * 25.0), np.maximum(46.0 - z, qh[:, 2] - 91.0))
+    chin = smax(P['chin'] - 2.2, qh[:, 1] - (-36.0), 0.5)  # nur der vordere Teil: kleiner Fleck unter dem Mund
+    # Pfoten rein weiß (glatte Kante), nur Kinn und Latz fransen aus
+    R['white'] = np.minimum(np.minimum(P['paws'] - 0.5, P['feet'] - 0.5), np.minimum(chin, bib * S) + f * S)
+    # Ocker wie am echten Milow: warmes Band an Bauch und unteren Flanken (die Streifen laufen darüber),
+    # Oberkante wellig; dazu die Backen neben der Nase
+    phi = np.arctan2(np.abs(x), -(y - 4.0))
+    belly = (z - (27.0 + 3.0 * np.sin(phi * 3.1) + 2.0 * np.sin(x * 0.37))) + np.maximum(phi - 2.2, 0) * 12
+    R['ochre'] = np.minimum(P['jowls'] - 1.0, belly * S) + f * S
     R['mouth'] = mouth0(qh) * S
-    R['black'] = np.minimum(np.minimum(body_stripes0(q), head_stripes0(qh)), spine0(q, qh)) * S
+    R['black'] = (np.minimum(np.minimum(body_stripes0(q), head_stripes0(qh)), spine0(q, qh)) + 0.7 * f) * S
     return R
 
-PRIORITY = ['temples', 'nose', 'mouth', 'inner_ear', 'white', 'beige', 'black']
-REGION_COLOR = {'temples': 'black', 'nose': 'red', 'mouth': 'black', 'inner_ear': 'beige',
-                'white': 'white', 'beige': 'beige', 'black': 'black'}
-RGB = {'brown': (0.50, 0.30, 0.15), 'black': (0.07, 0.07, 0.08), 'beige': (0.90, 0.80, 0.62),
-       'white': (0.96, 0.96, 0.95), 'red': (0.80, 0.10, 0.10), 'glass': (0.10, 0.14, 0.22)}
+PRIORITY = ['temples', 'nose', 'mouth', 'inner_ear', 'white', 'black', 'ochre']   # Streifen laufen über das Ocker
+REGION_COLOR = {'temples': 'black', 'nose': 'pink', 'mouth': 'black', 'inner_ear': 'pink',
+                'white': 'white', 'ochre': 'ochre', 'black': 'black'}
+# 'brown' = Milows Grundfell, 'ochre' = warmer Bauch/Backen, 'pink' = Nase/Innenohr; Werte = Filamente in export3.py
+_hx = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
+# = die Bambu-PLA-Spulen im AMS (Matte Dunkelbraun, Matte Schwarz, Matte Karamell, Matte Weiß, Basic Beige)
+RGB = {'brown': _hx('#7D6556'), 'black': _hx('#1B1B1B'), 'ochre': _hx('#AE835B'),
+       'white': _hx('#FFFFFF'), 'pink': _hx('#F7E6DE'), 'glass': (0.10, 0.14, 0.22)}
 
 def color_label(p):
     P = body_parts(p)

@@ -6,8 +6,11 @@
 #include <string.h>
 #include "../main/catinfo.c"
 
-uint8_t g_flash[CATINFO_PART_SIZE];
-esp_partition_t g_part = {CATINFO_PART_SIZE};
+#define FLASH_MAX 0x40000
+uint8_t g_flash[FLASH_MAX];
+esp_partition_t g_part = {CATINFO_PART_MIN};   // the board's partition table: 128 KB
+int g_named_chips = -1;
+void catlog_set_named_chips(const uint8_t (*chips)[7], int n) { (void)chips; g_named_chips = n; }
 int g_fail_after = -1;
 char g_nvs_name[64];
 uint32_t g_nvs_ver;
@@ -40,7 +43,7 @@ static bool upload(catinfo_kind_t k, const uint8_t *d, size_t n, size_t stop_at)
 static bool same(catinfo_kind_t k, const uint8_t *d, size_t n)
 {
     if (catinfo_photo_len(k) != n) return false;
-    static uint8_t buf[CATINFO_JPG_MAX];
+    static uint8_t buf[FLASH_MAX];
     if (!catinfo_photo_read(k, 0, buf, n)) return false;
     if (memcmp(buf, d, n)) return false;
     if (k == CATINFO_THUMB && (!catinfo_thumb() || memcmp(catinfo_thumb(), d, n))) return false;
@@ -58,6 +61,8 @@ int main(void)
 
     catinfo_init();
     CHECK(catinfo_photo_len(CATINFO_JPG) == 0 && catinfo_thumb() == NULL, "leere Partition: kein Foto");
+    CHECK(catinfo_jpg_max() == CATINFO_JPG_MIN, "128-KB-Partition: JPEG bis 40 KB");
+    CHECK(g_named_chips == 0, "Start: Chipnamen an den Verlauf gemeldet (keine)");
     uint32_t v0 = catinfo_version();
     CHECK(upload(CATINFO_JPG, jpg_a, sizeof jpg_a, SIZE_MAX) && upload(CATINFO_THUMB, thumb_a, sizeof thumb_a, SIZE_MAX), "Foto A hochgeladen");
     CHECK(same(CATINFO_JPG, jpg_a, sizeof jpg_a) && same(CATINFO_THUMB, thumb_a, sizeof thumb_a), "Foto A lesbar (JPEG + Vorschaubild)");
@@ -69,7 +74,7 @@ int main(void)
     CHECK(g_sem_taken == 0, "Sperre nach Abbruch freigegeben");
     uint8_t bad[100] = {1, 2, 3};
     CHECK(!upload(CATINFO_JPG, bad, sizeof bad, SIZE_MAX) && same(CATINFO_JPG, jpg_a, sizeof jpg_a), "kein JPEG: abgelehnt, altes bleibt");
-    CHECK(!catinfo_photo_begin(CATINFO_THUMB, 100) && !catinfo_photo_begin(CATINFO_JPG, CATINFO_JPG_MAX + 1), "falsche Groessen abgelehnt");
+    CHECK(!catinfo_photo_begin(CATINFO_THUMB, 100) && !catinfo_photo_begin(CATINFO_JPG, catinfo_jpg_max() + 1), "falsche Groessen abgelehnt");
 
     CHECK(upload(CATINFO_THUMB, thumb_b, sizeof thumb_b, SIZE_MAX) && same(CATINFO_THUMB, thumb_b, sizeof thumb_b), "neues Vorschaubild B");
     CHECK(catinfo_thumb() != thumb_ptr && !memcmp(thumb_ptr, thumb_a, sizeof thumb_a),
@@ -112,6 +117,42 @@ int main(void)
     reboot();
     CHECK(catinfo_photo_len(CATINFO_JPG) == 0 && catinfo_photo_len(CATINFO_THUMB) == 0, "nach Neustart weiter ohne Foto");
     CHECK(upload(CATINFO_JPG, jpg_b, sizeof jpg_b, SIZE_MAX) && same(CATINFO_JPG, jpg_b, sizeof jpg_b), "danach wieder hochladbar");
+    static uint8_t jpg_max[CATINFO_JPG_MIN];
+    memcpy(jpg_max, jpg_a, sizeof jpg_a);
+    CHECK(upload(CATINFO_JPG, jpg_max, sizeof jpg_max, SIZE_MAX) && upload(CATINFO_JPG, jpg_max, sizeof jpg_max, SIZE_MAX) &&
+          same(CATINFO_JPG, jpg_max, sizeof jpg_max), "groesstes JPEG (40 KB) passt in beide Plaetze");
+
+    uint8_t chip[7] = {1, 2, 3, 4, 5, 0xe8, 0xc1};
+    CHECK(catinfo_chip_set(chip, "Milow") && g_named_chips == 1, "Chip benannt: Verlauf kennt 1 benannten Chip");
+    CHECK(catinfo_chip_set(chip, "") && g_named_chips == 0, "Name entfernt: Verlauf kennt keinen mehr");
+
+    // larger partition (256 KB): larger JPEG slots; too small (64 KB): photo off, name still works
+    memset(g_flash, 0xFF, sizeof g_flash);
+    g_part.size = 0x40000;
+    reboot();
+    CHECK(catinfo_jpg_max() == 0x1A000 && upload(CATINFO_JPG, jpg_b, sizeof jpg_b, SIZE_MAX) && same(CATINFO_JPG, jpg_b, sizeof jpg_b),
+          "256-KB-Partition: JPEG bis 104 KB");
+    // switching the partition table from 1.0.0 (256 KB) to 1.2.0 (128 KB): the thumbnail stays, a JPEG of the other
+    // layout is dropped; a JPEG of an old header (before 1.2.0) survives only in slot 0, which never moves
+    CHECK(upload(CATINFO_THUMB, thumb_a, sizeof thumb_a, SIZE_MAX), "256-KB-Partition: Vorschaubild dazu");
+    g_part.size = CATINFO_PART_MIN;
+    reboot();
+    CHECK(catinfo_photo_len(CATINFO_JPG) == 0 && catinfo_photo_len(CATINFO_THUMB) == sizeof thumb_a,
+          "Wechsel 256 -> 128 KB: fremdes JPEG verworfen, Vorschaubild bleibt");
+    for (int slot = 0; slot < 2; slot++) {   // pretend the newest header came from 1.0.0 (no layout stored)
+        hdr_t h;
+        memcpy(&h, g_flash + s_hdr_sector * 0x1000, sizeof h);
+        h.jpg_len = sizeof jpg_a; h.jpg_slot = (uint8_t)slot; h.jpg_area_4k = 0; h.check = hdr_check(&h);
+        memcpy(g_flash + JPG_OFF, jpg_a, sizeof jpg_a);   // slot 0 sits at the same place in both layouts
+        memcpy(g_flash + s_hdr_sector * 0x1000, &h, sizeof h);
+        reboot();
+        CHECK(slot == 0 ? same(CATINFO_JPG, jpg_a, sizeof jpg_a) : catinfo_photo_len(CATINFO_JPG) == 0,
+              slot == 0 ? "alter Kopf, JPEG in Platz 0: bleibt lesbar" : "alter Kopf, JPEG in Platz 1: verworfen");
+    }
+    g_part.size = 0x10000;
+    reboot();
+    CHECK(catinfo_jpg_max() == 0 && !catinfo_photo_begin(CATINFO_JPG, sizeof jpg_a) && catinfo_set_name("Milow"),
+          "zu kleine Partition: kein Foto, Name geht trotzdem");
     printf(fails ? "%d Fehler\n" : "alles ok\n", fails);
     return fails ? 1 : 0;
 }

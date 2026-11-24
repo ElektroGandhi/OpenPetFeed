@@ -11,7 +11,7 @@ BLOCK = sys.argv[4] if len(sys.argv) > 4 else None   # Ordner mit Stützensperre
 P = f'{B}/squashfs-root/resources/profiles/BBL'
 MACH = {'X1C': 'Bambu Lab X1 Carbon 0.4 nozzle', 'P1S': 'Bambu Lab P1S 0.4 nozzle', 'A1': 'Bambu Lab A1 0.4 nozzle'}[printer]
 PROC = {'X1C': '0.20mm Standard @BBL X1C', 'P1S': '0.20mm Standard @BBL X1C', 'A1': '0.20mm Standard @BBL A1'}[printer]
-SLOT = {'braun': 1, 'schwarz': 2, 'beige': 3, 'weiss': 4, 'rot': 5}
+SLOT = {'dunkelbraun': 1, 'schwarz': 2, 'karamell': 3, 'weiss': 4, 'beige': 5}
 OBJ = {'Kater_Koerper': 1, 'Kater_Kopf': 2, 'Brille_Displaytraeger': 3, 'USB_Einsatz': 4}
 # Körper: klassische Stützen (wachsen senkrecht vom Druckbett, können nicht durch den USB-Tunnel in den Körper
 # abbiegen); Kopf: Baumstützen außen, alle Innenräume gesperrt

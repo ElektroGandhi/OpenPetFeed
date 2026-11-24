@@ -46,8 +46,10 @@ check(cmds == ['zero dev=-1 which=3', 'target dev=-1 bowl=0 grams=45.0', 'target
 check(any(l.startswith('SUB\topencatfeed/131415/cmd/#') for l in lines), 'Befehls-Topic abonniert')
 check(any(l.startswith('PUB\topencatfeed/131415/status\tonline\t1') for l in lines), 'Status online (retained), LWT offline')
 meals = [json.loads(l.split('\t')[2]) for l in lines if l.startswith('PUB\topencatfeed/131415/meal\t')]
-check(len(meals) == 1 and meals[0]['eaten_g'] == 10.1 and meals[0]['secs'] == 95,
-      f'Mahlzeit-Meldungen: {meals} (nur die echte Mahlzeit, nicht Nachfüllen/Schnuppern/Alt-Eintrag)')
+want = [(10.1, 8.6, 1.5, 95, '0102030405060f'), (1.0, 1.0, 0, 40, None), (6.0, 6.0, 0, 50, None)]
+got = [(m['eaten_g'], m['eaten_l'], m['eaten_r'], m['secs'], m.get('chip')) for m in meals]
+check(got == want, f'Mahlzeit-Meldungen: {got} (nur echte Mahlzeiten wie in der Statistik: Nettogewicht nach Tara, '
+                   'große Schale = eine Schale, Chip; nicht Nachfüllen/Schnuppern/Alt-Eintrag)')
 i_stop = next((i for i, l in enumerate(lines) if l == 'STOP'), -1)
 configs = [l for l in lines if l.startswith('CONFIG')]
 check(i_stop > 0 and lines[i_stop - 1].startswith('PUB\topencatfeed/131415/status\toffline') and len(configs) == 2
