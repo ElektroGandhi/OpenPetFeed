@@ -17,18 +17,18 @@
 
 | Filament (PLA) | Farbe | Menge X1C/P1S¹ | Menge A1¹ |
 |---|---|---:|---:|
-| 1 | dunkelbraun `#7D6556` – Bambu PLA Matte Dark Brown (Grundfell) | ≈ 161 g | ≈ 134 g |
-| 2 | schwarz `#000000` – Bambu PLA Matte Charcoal (Streifen, Brille) | ≈ 77 g | ≈ 74 g |
-| 3 | karamell `#AE835B` – Bambu PLA Matte Caramel (Backen, Bauch) | ≈ 41 g | ≈ 36 g |
+| 1 | dunkelbraun `#7D6556` – Bambu PLA Matte Dark Brown (Grundfell) | ≈ 160 g | ≈ 132 g |
+| 2 | schwarz `#000000` – Bambu PLA Matte Charcoal (Streifen, Brille, USB-Klappe) | ≈ 78 g | ≈ 76 g |
+| 3 | karamell `#AE835B` – Bambu PLA Matte Caramel (Backen, Bauch) | ≈ 41 g | ≈ 37 g |
 | 4 | weiß `#FFFFFF` – Bambu PLA Matte Ivory White (Latz, Kinn, Pfoten) | ≈ 58 g | ≈ 49 g |
 | 5 | beige `#F7E6DE` – Bambu PLA Basic Beige (Nase, Innenohren) | ≈ 47 g | ≈ 40 g |
 
 ¹ Aus dem Slicer (Bambu Studio 02.08.02.61) inklusive Spülmengen beim Farbwechsel – das Modell selbst braucht
 deutlich weniger. Druckzeit ca. 27 h (A1: 26 h), 775 Farbwechsel. Vor dem Druck die Restmengen der Spulen prüfen
-(vor allem Schwarz: ≈ 77 g). Optional: Stütz-Trennfilament als Kontaktschicht
+(vor allem Schwarz: ≈ 78 g). Optional: Stütz-Trennfilament als Kontaktschicht
 unter Kinn/Wangen des Kopfes.
 
-Gedruckte Teile: Kater-Körper, Kater-Kopf, Brille (Display-Träger, schwarz), USB-Einsatz. Alle Verbindungen
+Gedruckte Teile: Kater-Körper, Kater-Kopf, Brille (Display-Träger, schwarz), USB-Einsatz (schwarz wie der Rücken). Alle Verbindungen
 rasten ein, es wird nichts geklebt.
 
 ## Werkzeug

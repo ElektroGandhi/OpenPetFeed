@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-1.1.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-1.2.1-e8873a">
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/Cloud-keine-2fa592">
 <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">

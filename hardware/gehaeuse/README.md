@@ -11,7 +11,7 @@ Waveshare-Display. Vier Teile, alle Verbindungen rasten (PLA), nichts wird gekle
 | Kater_Koerper | aufrecht | normale Stützen nur vom Druckbett aus (innen bleibt alles frei) |
 | Kater_Kopf | aufrecht auf der Halsfläche | Baumstützen außen (Kinn/Wangen); gesperrt: Halsbuchse, Kabelkanal, Hohlraum hinter dem Display, Brillenschacht |
 | Brille_Displaytraeger | Front nach unten | keine |
-| USB_Einsatz | Deckplatte nach unten | keine |
+| USB_Einsatz (schwarz, Rückenfarbe) | Deckplatte nach unten | keine |
 
 ![Vorschau](bilder/vorschau.png)
 ![Milow von allen Seiten](bilder/streifen_vorschau.png)

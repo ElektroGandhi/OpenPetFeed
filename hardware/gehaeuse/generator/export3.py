@@ -34,7 +34,7 @@ OBJECTS = [
     ('Kater_Koerper', [(f'Koerper_{NAME[c]}', c, m) for c, m in body_w.items()], (68.0, 82.0), 0.0),
     ('Kater_Kopf', [(f'Kopf_{NAME[c]}', c, m.translate([0, 0, -ZC])) for c, m in head_w.items()], (186.0, 84.0), 0.0),
     ('Brille_Displaytraeger', [('Brille_schwarz', 'black', glasses_p)], (72.0, 196.0), 0.0),
-    ('USB_Einsatz', [('USB_Einsatz_dunkelbraun', 'brown', cradle_p)], (186.0, 200.0), 0.0),
+    ('USB_Einsatz', [('USB_Einsatz_schwarz', 'black', cradle_p)], (186.0, 200.0), 0.0),
 ]
 
 def mesh_xml(v, f):
@@ -108,7 +108,7 @@ def scene(explode=0.0):
     for c, m in head_w.items(): sc.append((c, m.translate([0, 0, explode])))
     gl = glasses_p.translate([0, 0, -explode * 0.8]); dl = display_loc.translate([0, 0, -explode * 1.6])
     sc.append(('black', xf(gl, L2W).translate([0, 0, explode]))); sc.append(('glass', xf(dl, L2W).translate([0, 0, explode])))
-    sc.append(('brown', mk(d['cradle']).transform(d['cr2world']).translate([0, explode * 0.9, 0])))
+    sc.append(('black', mk(d['cradle']).transform(d['cr2world']).translate([0, explode * 0.9, 0])))
     return [(c, arr(m)) for c, m in sc]
 
 def render(sc, az, el, res=560, ext=80.0, center=(0, -4, 66)):

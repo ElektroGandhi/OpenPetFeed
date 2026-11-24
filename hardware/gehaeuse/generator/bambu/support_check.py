@@ -86,7 +86,7 @@ def align(obj):
     w = np.array(walls[obj]); zs = np.unique(w[:, 2])
     pick = zs[np.linspace(len(zs) * 0.1, len(zs) * 0.9, 6).astype(int)]
     t = np.zeros(2)
-    for _ in range(8):
+    for _ in range(30):   # bis zur Konvergenz (8 reichten nicht immer: Rest blieb bei 0,6 mm hängen)
         disp, dist = [], []
         for zz in pick:
             q = w[w[:, 2] == zz][:, :2] + t

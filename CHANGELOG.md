@@ -3,6 +3,11 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 1.2.1 – 2026-11-24
+Nur das Gehäuse, die Firmware bleibt 1.2.0.
+- USB-Klappe (Einsatz mit der Micro-USB-Buchse am Schwanzansatz) in Schwarz wie Milows Rücken statt Dunkelbraun;
+  Bambu-Projekte, STL und Standard-3MF neu erzeugt.
+
 ## 1.2.0 – 2026-11-23
 Die Arbeit am echten Board aus der Übergabe vom 23.11. ist mit 1.1.0 zusammengeführt.
 
