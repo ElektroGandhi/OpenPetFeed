@@ -1,8 +1,8 @@
 # Gehäuse „Milow“
 
-Milow als sitzender Cartoon-Kater in den Farben des echten Milow: dunkelbraun mit breiten schwarzen Streifen und fast
-schwarzem Rücken, weißes Kinn, weiße Kehle und V-Latz, weiße Pfoten, karamellfarbene Backen und Bauch, helle Nase und
-Innenohren; alle Farbgrenzen fransen wie Fell aus; etwa 13 cm hoch – mit seinem schwarzen Streifen genau
+Milow als sitzender Cartoon-Kater nach dem echten Milow, gedruckt mit vier Filamenten: karamellfarbenes Fell mit breiten
+schwarzen Streifen und fast schwarzem Rücken, weißes Kinn, weiße Kehle und V-Latz, weiße Pfoten, beiges Bauchband,
+beige Backen und Innenohren, schwarze Nase; innen ist alles schwarz (Karamell nur als 2-mm-Haut); alle Farbgrenzen fransen wie Fell aus; etwa 13 cm hoch – mit seinem schwarzen Streifen genau
 auf der Wirbelsäule (am Kopf schmal, über dem Rücken breit, zum Schwanz wieder schmal). Die Sonnenbrille ist das
 Waveshare-Display. Vier Teile, alle Verbindungen rasten (PLA), nichts wird geklebt:
 
@@ -20,7 +20,7 @@ Waveshare-Display. Vier Teile, alle Verbindungen rasten (PLA), nichts wird gekle
 ## Dateien
 | Ordner | Inhalt |
 |---|---|
-| `3mf/` | Bambu-Studio-Projekte für **X1C, P1S, A1** (5 Filamente mit Farbe, Stützen samt Sperren, von Bambu Studio 02.08.02.61 erzeugt und gesliced) und `Milow_Standard.3mf` (Standard-3MF mit Farbmaterialien für andere Slicer) |
+| `3mf/` | Bambu-Studio-Projekte für **X1C, P1S, A1** (4 Filamente mit Farbe, Stützen samt Sperren, von Bambu Studio 02.08.02.61 erzeugt und gesliced) und `Milow_Standard.3mf` (Standard-3MF mit Farbmaterialien für andere Slicer) |
 | `stl/` | jedes Farbteil einzeln, in Druckposition (zusammen importieren = ein Objekt je Teil) |
 | `bilder/` | Ansichten, Schnitte durch die Rastverbindungen, Einsteck-Simulation, Farben aus dem echten G-Code |
 | `generator/` | parametrisches Modell (Python), aus dem alles erzeugt wird |

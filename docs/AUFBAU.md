@@ -1,15 +1,15 @@
 # Aufbau – vom Druck bis zur Katze im Home Assistant
 
 Teile siehe [STUECKLISTE.md](STUECKLISTE.md), Gehäuse-Details in [../hardware/gehaeuse/README.md](../hardware/gehaeuse/README.md).
-Zeitbedarf: ca. 27 h Druck, 1 h Löten und Zusammenbau, 15 min Einrichten.
+Zeitbedarf: ca. 28 h Druck, 1 h Löten und Zusammenbau, 15 min Einrichten.
 
 ## 1. Gehäuse drucken
 1. Die passende Projektdatei aus `hardware/gehaeuse/3mf/` in Bambu Studio öffnen:
-   `Milow_X1C.3mf`, `Milow_P1S.3mf` oder `Milow_A1.3mf` (fertig eingestellt und gesliced, 5 Filamente).
+   `Milow_X1C.3mf`, `Milow_P1S.3mf` oder `Milow_A1.3mf` (fertig eingestellt und gesliced, 4 Filamente).
    Andere Slicer: `Milow_Standard.3mf` (Farben als 3MF-Materialien) oder die STLs in `stl/` –
    dann Stützen nur außen setzen: Körper „nur vom Druckbett“ (normale, keine Baumstützen), Kopf ohne Stützen in
    Halsbuchse, Kabelkanal, Hohlraum hinter dem Display und Brillenschacht.
-2. Filamente den AMS-Plätzen zuordnen: 1 dunkelbraun, 2 schwarz, 3 karamell, 4 weiß, 5 beige (Bambu-Spulen in der
+2. Filamente den AMS-Plätzen zuordnen: 1 karamell, 2 schwarz, 3 beige, 4 weiß (Bambu-Spulen in der
    [Stückliste](STUECKLISTE.md)); vorher prüfen, ob die Restmengen reichen. Drucken.
 3. Stützen entfernen (Kinn/Wangen des Kopfes, Pfoten/Schwanz des Körpers). Innen gibt es keine Stützen.
 

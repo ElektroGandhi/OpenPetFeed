@@ -247,6 +247,8 @@ def spine0(q, qh):
         dt = np.minimum(dt, np.linalg.norm(q - a - h[:, None] * ba, axis=-1) - r)
     return np.minimum(d, dt)
 
+KOPF_WMUL = 1.2   # Kopfstreifen breiter als am Rumpf: Milows Stirn und Kopfseiten sind kräftig gezeichnet
+
 def head_stripes0(qh):
     x, y, z = qh[:, 0], qh[:, 1], qh[:, 2]
     d = np.full(len(qh), 1e3, np.float32)
@@ -254,7 +256,7 @@ def head_stripes0(qh):
     for xi, w, ln, sd in [(-9, 2.7, 30, 0.2), (0, 3.0, 34, 1.0), (9, 2.7, 30, 1.9), (-17, 2.0, 18, 2.6), (17, 2.0, 18, 3.3),
                           (-24, 1.6, 12, 4.1), (24, 1.6, 12, 4.7)]:
         c = xi * (1 + 0.004 * (y + 30)) + 1.2 * np.sin(y * 0.18 + sd)
-        st = tiger(y, x, c, w, -31, -31 + ln, 0.12, 0.6, sd)      # von der Stirn nach hinten über den Scheitel
+        st = tiger(y, x, c, w * KOPF_WMUL, -31, -31 + ln, 0.12, 0.6, sd)      # von der Stirn nach hinten über den Scheitel
         d = np.minimum(d, st + (1 - sstep(145, 150, z)) * 5)
     # Hinterkopf / Kopfseiten: 7 Streifen je Seite, laufen nach vorne spitz aus
     phih = np.arctan2(np.abs(x), -(y - HEAD_C0[1]))
@@ -263,7 +265,7 @@ def head_stripes0(qh):
     for i, (zi, w) in enumerate([(100, 1.9), (107, 2.1), (114, 2.2), (121, 2.3), (128, 2.2), (135, 2.1), (142, 1.9)]):
         sd = i * 2.1 + (sideh > 0) * 0.7
         c = zi + 2.0 * np.sin(phih * 3.0 + sd) + 0.8 * np.sin(phih * 7 + sd)
-        st = tiger(phih, z, c, w, KOPF_LO + 0.1 * np.sin(sd), np.pi + 0.3, 0.5, 0.05, sd)
+        st = tiger(phih, z, c, w * KOPF_WMUL, KOPF_LO + 0.1 * np.sin(sd), np.pi + 0.3, 0.5, 0.05, sd)
         d = np.minimum(d, st + (1 - headmask) * 5)
     return d
 
@@ -467,28 +469,29 @@ def regions(p, P=None):
     chin = smax(P['chin'] - 2.2, qh[:, 1] - (-36.0), 0.5)  # nur der vordere Teil: kleiner Fleck unter dem Mund
     # Pfoten rein weiß (glatte Kante), nur Kinn und Latz fransen aus
     R['white'] = np.minimum(np.minimum(P['paws'] - 0.5, P['feet'] - 0.5), np.minimum(chin, bib * S) + f * S)
-    # Ocker wie am echten Milow: warmes Band an Bauch und unteren Flanken (die Streifen laufen darüber),
-    # Oberkante wellig; dazu die Backen neben der Nase
+    # helle Partien wie am echten Milow: Band an Bauch und unteren Flanken (die Streifen laufen darüber),
+    # Oberkante wellig; dazu die Backen neben der Nase (Schnurrhaarkissen)
     phi = np.arctan2(np.abs(x), -(y - 4.0))
     belly = (z - (27.0 + 3.0 * np.sin(phi * 3.1) + 2.0 * np.sin(x * 0.37))) + np.maximum(phi - 2.2, 0) * 12
-    R['ochre'] = np.minimum(P['jowls'] - 1.0, belly * S) + f * S
+    R['light'] = np.minimum(P['jowls'] - 1.0, belly * S) + f * S
     R['mouth'] = mouth0(qh) * S
-    R['black'] = (np.minimum(np.minimum(body_stripes0(q), head_stripes0(qh)), spine0(q, qh)) + 0.7 * f) * S
+    R['black'] = (np.minimum(np.minimum(body_stripes0(q), head_stripes0(qh)), spine0(q, qh)) + 0.5 * f) * S
     return R
 
-PRIORITY = ['temples', 'nose', 'mouth', 'inner_ear', 'white', 'black', 'ochre']   # Streifen laufen über das Ocker
-REGION_COLOR = {'temples': 'black', 'nose': 'pink', 'mouth': 'black', 'inner_ear': 'pink',
-                'white': 'white', 'ochre': 'ochre', 'black': 'black'}
-# 'brown' = Milows Grundfell, 'ochre' = warmer Bauch/Backen, 'pink' = Nase/Innenohr; Werte = Filamente in export3.py
+PRIORITY = ['temples', 'nose', 'mouth', 'inner_ear', 'white', 'black', 'light']   # Streifen laufen über das Helle
+# Vier Filamente (die Spulen im AMS): 'fur' = Grundfell (Haut 2 mm, build3.py), 'black' = Streifen, Nase, Brille,
+# USB-Klappe und der ganze Kern, 'light' = Bauchband, Backen, Innenohren, 'white' = Kinn, Kehle, Latz, Pfoten.
+REGION_COLOR = {'temples': 'black', 'nose': 'black', 'mouth': 'black', 'inner_ear': 'light',
+                'white': 'white', 'light': 'light', 'black': 'black'}
 _hx = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
-# = die Bambu-PLA-Spulen im AMS (Matte Dunkelbraun, Matte Schwarz, Matte Karamell, Matte Weiß, Basic Beige)
-RGB = {'brown': _hx('#7D6556'), 'black': _hx('#1B1B1B'), 'ochre': _hx('#AE835B'),
-       'white': _hx('#FFFFFF'), 'pink': _hx('#F7E6DE'), 'glass': (0.10, 0.14, 0.22)}
+# Bambu PLA Matte Caramel, Matte Charcoal, Basic Beige, Matte Ivory White (Werte = Filamente in export3.py)
+RGB = {'fur': _hx('#AE835B'), 'black': _hx('#1B1B1B'), 'light': _hx('#F7E6DE'),
+       'white': _hx('#FFFFFF'), 'glass': (0.10, 0.14, 0.22)}
 
 def color_label(p):
     P = body_parts(p)
     R = regions(p, P)
-    lab = np.array(['brown'] * len(p), dtype=object)
+    lab = np.array(['fur'] * len(p), dtype=object)
     done = np.zeros(len(p), bool)
     for k in PRIORITY:
         m = (R[k] < 0) & ~done

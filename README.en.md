@@ -51,7 +51,7 @@ Rendered with the actual firmware code.</sub></p>
 | ❤️ **Favourite bowl** | The bowl that is eaten empty fastest after a refill. Or keep it simple: one big bowl across both load cells. |
 | 🔄 **Wireless updates** | New firmware over Wi-Fi from the app or from the SD card. If it does not start cleanly, the feeder goes back to the old one by itself. |
 | 💾 **SD card** | Optionally the whole history is also kept on a microSD card – then nothing is ever lost. |
-| 🖨️ **Print your own** | Ready-made Bambu projects for X1C, P1S and A1 in Milow's 5 colours. Everything snaps together, no glue. |
+| 🖨️ **Print your own** | Ready-made Bambu projects for X1C, P1S and A1 with 4 filaments in Milow's colours. Everything snaps together, no glue. |
 
 ## How it works
 
@@ -67,7 +67,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 ## Build one in 5 steps
 
-1. **Print** – open `hardware/gehaeuse/3mf/Milow_X1C.3mf` (or `_P1S`, `_A1`) in Bambu Studio and print, about 27 h.
+1. **Print** – open `hardware/gehaeuse/3mf/Milow_X1C.3mf` (or `_P1S`, `_A1`) in Bambu Studio and print, about 28 h.
 2. **Flash** – connect the board via USB-C and flash a single file (see [below](#flashing-the-firmware)).
 3. **Assemble** – screw the display into the glasses, pull two wires through the cat, solder the micro-USB socket, snap everything together.
 4. **Wi-Fi** – on first start Milow shows the setup network and its own password. Connect your phone, enter your home Wi-Fi.

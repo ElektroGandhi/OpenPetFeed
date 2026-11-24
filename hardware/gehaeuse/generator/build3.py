@@ -1,6 +1,6 @@
 """Milow (Rastverbindungen) – druckbare Teile:
   KOPF (mehrfarbig, aufrecht auf der Halsfläche)  |  KÖRPER (mehrfarbig)  |  BRILLE (schwarz, Front nach unten)
-  BODENDECKEL (dunkelbraun, optional)
+  BODENDECKEL (schwarz, optional)
 """
 import sys, time, pickle, numpy as np
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
@@ -54,14 +54,17 @@ else:
     total = to_manifold(vol['body'])
     inner = to_manifold(vol['body'] + 2.0)
     shell = total - inner
-    SHELL_ONLY = {'inner_ear', 'white', 'ochre', 'black', 'mouth'}
+    SHELL_ONLY = {'inner_ear', 'white', 'light', 'black', 'mouth'}
     assigned = Manifold(); colorparts = {}
     for k in C.PRIORITY:
         part = ((shell if k in SHELL_ONLY else total) ^ to_manifold(vol[k])) - assigned
         assigned = assigned + part
         c = C.REGION_COLOR[k]
         colorparts[c] = colorparts.get(c, Manifold()) + part
-    colorparts['brown'] = total - assigned
+    # Rest: außen (Haut 2 mm) das Grundfell, innen der Kern in Schwarz - so braucht das Fell-Filament nur die Haut
+    rest = total - assigned
+    colorparts['fur'] = rest ^ shell
+    colorparts['black'] = colorparts.get('black', Manifold()) + (rest - shell)
     print('Farbteile', f'{time.time() - t0:.0f}s')
 
     if CACHE:
@@ -274,7 +277,7 @@ head_parts, body_parts = {}, {}
 for c, m in colorparts.items():
     h = (m ^ above) - head_cut_w - channel - peg_socket
     b = (m ^ below) - channel - body_cav - usb_body_cut
-    if c == 'brown':
+    if c == 'black':                   # Halszapfen: steckt im Kopf, gehört zum schwarzen Kern
         b = b + (peg - channel)
     if h.volume() > 1: head_parts[c] = h
     if b.volume() > 1: body_parts[c] = b

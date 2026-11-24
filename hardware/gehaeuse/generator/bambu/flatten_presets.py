@@ -40,13 +40,15 @@ PRINTERS = {
     'P1S': ('Bambu Lab P1S 0.4 nozzle', '0.20mm Standard @BBL X1C', 'Bambu PLA Basic @BBL P1S 0.4 nozzle'),
     'A1': ('Bambu Lab A1 0.4 nozzle', '0.20mm Standard @BBL A1', 'Bambu PLA Basic @BBL A1'),
 }
-COLORS = [('dunkelbraun', '#7D6556'), ('schwarz', '#000000'), ('karamell', '#AE835B'), ('weiss', '#FFFFFF'), ('beige', '#F7E6DE')]
+COLORS = [('karamell', '#AE835B'), ('schwarz', '#000000'), ('beige', '#F7E6DE'), ('weiss', '#FFFFFF')]
 for key, (mach, proc, fil) in PRINTERS.items():
     m = flat(M, mach); m.pop('inherits', None); m.update(name=mach, **{'from': 'system'}); templates('machine', mach, m)
     p = flat(P, proc); p.pop('inherits', None); p.update(name=proc, **{'from': 'system'})
     json.dump(m, open(f'{B}/proj/machine_{key}.json', 'w'), indent=1)
     json.dump(p, open(f'{B}/proj/process_{key}.json', 'w'), indent=1)
     full = flat(F, fil)
+    for old in glob.glob(f'{B}/proj/fil_{key}_*.json'):   # Profile eines früheren Farbschemas nicht mitladen
+        os.remove(old)
     for i, (n, c) in enumerate(COLORS):
         j = dict(full)
         j.update({'name': f'PLA {n} (Milow) @{key}', 'from': 'system', 'instantiation': 'true',

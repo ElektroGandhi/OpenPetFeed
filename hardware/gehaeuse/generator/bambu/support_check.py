@@ -57,7 +57,10 @@ for o in model.find('m:resources', NS).findall('m:object', NS):
         if kind is None: continue
         v, t = sub_mesh(c.get(P_PATH), c.get('objectid'))
         v = apply(items[oid], apply(mat(c.get('transform')), v))
-        m = Manifold(Mesh(vert_properties=v.astype(np.float32), tri_verts=t.astype(np.uint32)))
+        mesh = Mesh(vert_properties=v.astype(np.float32), tri_verts=t.astype(np.uint32))
+        mesh.merge()   # Bambu legt beim Speichern sehr nahe Eckpunkte zusammen (Kanten mit 4 Flächen) - wieder schließen
+        m = Manifold(mesh)
+        assert m.status() == m.status().NoError, f'{name_of[oid]}: Teil nicht geschlossen ({m.status()})'
         kind[name_of[oid]] = kind[name_of[oid]] + m if name_of[oid] in kind else m
 
 sup = collections.defaultdict(list)       # object -> support points (x, y, z)

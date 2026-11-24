@@ -24,6 +24,14 @@ def fix_obj(m):
                               f'<metadata key="name" value="{NAMES[a]}"/>\n    <metadata key="enable_support" value="1"/>\n'
                               f'    <metadata key="support_type" value="{STYPE[a]}"/>\n    <metadata key="support_threshold_angle" value="35"/>\n    <metadata key="flush_into_infill" value="1"/>\n    <metadata key="flush_into_support" value="1"/>'
                               + ('\n    <metadata key="support_on_build_plate_only" value="1"/>' if a in BED_ONLY else ''), 1)
+    if a in ('assemble_1', 'assemble_2'):
+        # Kopf/Körper: Objekt-Filament = Schwarz (2). Bambu Studio druckt die Füllung mit dem Objekt-Filament - der Kern
+        # ist schwarz, sonst ginge das meiste Material in Karamell (Platz 1). Die Farbteile behalten ihr Filament.
+        i = block.find('<part')
+        head, tail = (block[:i], block[i:]) if i >= 0 else (block, '')
+        head = re.sub(r'\s*<metadata key="extruder" value="\d+"/>', '', head)
+        head = head.replace(f'<metadata key="name" value="{NAMES[a]}"/>', f'<metadata key="name" value="{NAMES[a]}"/>\n    <metadata key="extruder" value="2"/>', 1)
+        block = head + tail
     if a in ('assemble_3', 'assemble_4'):        # Brille und USB-Klappe (Rückenfarbe): ganzes Objekt schwarz (Filament 2)
         block = re.sub(r'<metadata key="extruder" value="\d+"/>', '<metadata key="extruder" value="2"/>', block)
         block = block.replace(f'<metadata key="name" value="{NAMES[a]}"/>', f'<metadata key="name" value="{NAMES[a]}"/>\n    <metadata key="extruder" value="2"/>', 1)

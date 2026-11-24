@@ -10,8 +10,8 @@ os.makedirs(outdir, exist_ok=True)
 d = pickle.load(open(src, 'rb'))
 ZC = d['z_cut']
 
-FIL = [('dunkelbraun', 'brown', '#7D6556'), ('schwarz', 'black', '#000000'), ('karamell', 'ochre', '#AE835B'),
-       ('weiss', 'white', '#FFFFFF'), ('beige', 'pink', '#F7E6DE')]   # Milows Farben = Bambu-PLA-Spulen im AMS
+FIL = [('karamell', 'fur', '#AE835B'), ('schwarz', 'black', '#000000'), ('beige', 'light', '#F7E6DE'),
+       ('weiss', 'white', '#FFFFFF')]   # Milows Farben = die vier Bambu-PLA-Spulen im AMS
 SLOT = {key: i + 1 for i, (_, key, _) in enumerate(FIL)}
 NAME = {key: n for (n, key, _) in FIL}
 HEX = {key: hx for (_, key, hx) in FIL}

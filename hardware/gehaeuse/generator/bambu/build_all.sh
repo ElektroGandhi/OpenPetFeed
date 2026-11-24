@@ -11,7 +11,7 @@ DST=$(cd "$2" && pwd)
 PY=${PYTHON:-python3}
 [ -x "$B/squashfs-root/bin/bambu-studio" ] || { echo "Bambu Studio fehlt: AppImage nach $B entpacken (--appimage-extract)"; exit 2; }
 [ -f "$B/stubs/libwebkit2gtk-4.1.so.0" ] || BAMBU_WORK="$B" sh "$here/make_stubs.sh"
-[ -f "$B/proj/machine_X1C.json" ] || BAMBU_WORK="$B" $PY "$here/flatten_presets.py"
+BAMBU_WORK="$B" $PY "$here/flatten_presets.py" > /dev/null   # immer: Filamentfarben stehen in COLORS
 export LD_LIBRARY_PATH="$B/squashfs-root/bin:$B/stubs" LC_ALL=C
 rc=0
 for p in ${PRINTERS:-X1C P1S A1}; do

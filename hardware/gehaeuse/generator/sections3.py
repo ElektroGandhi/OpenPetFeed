@@ -4,7 +4,7 @@ from matplotlib.path import Path
 from matplotlib.patches import PathPatch
 from manifold3d import Manifold, Mesh
 d = pickle.load(open(sys.argv[1], 'rb'))
-COL = {'brown': '#7d6556', 'black': '#151515', 'ochre': '#ae835b', 'white': '#f0f0f0', 'pink': '#f7e6de', 'glasses': '#3050c0', 'cradle': '#20a050'}
+COL = {'fur': '#ae835b', 'black': '#151515', 'light': '#f7e6de', 'white': '#f0f0f0', 'glasses': '#3050c0', 'cradle': '#20a050'}
 mk = lambda vf: Manifold(Mesh(vert_properties=vf[0].astype(np.float32), tri_verts=vf[1].astype(np.uint32)))
 M = []
 for grp in ('head', 'body'):

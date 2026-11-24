@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-1.2.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-1.2.2-e8873a">
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/Cloud-keine-2fa592">
 <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
@@ -52,7 +52,7 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 | ❤️ **Lieblingsschale** | Welche Schale nach dem Befüllen am schnellsten leer ist. Oder ganz einfach: eine große Schale über beide Wiegezellen. |
 | 🔄 **Updates ohne Kabel** | Neue Firmware per WLAN aus der App oder von der SD-Karte. Startet sie nicht sauber, kehrt der Napf von selbst zur alten zurück. |
 | 💾 **SD-Karte** | Auf Wunsch landet der ganze Verlauf zusätzlich auf einer microSD-Karte – dann geht nie etwas verloren. |
-| 🖨️ **Zum Nachdrucken** | Fertige Bambu-Projekte für X1C, P1S und A1 in Milows 5 Farben. Alles rastet, nichts wird geklebt. |
+| 🖨️ **Zum Nachdrucken** | Fertige Bambu-Projekte für X1C, P1S und A1 mit 4 Filamenten in Milows Farben. Alles rastet, nichts wird geklebt. |
 
 ## So funktioniert's
 
@@ -68,7 +68,7 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 
 ## Nachbauen in 5 Schritten
 
-1. **Drucken** – `hardware/gehaeuse/3mf/Milow_X1C.3mf` (oder `_P1S`, `_A1`) in Bambu Studio öffnen und drucken, ca. 27 h.
+1. **Drucken** – `hardware/gehaeuse/3mf/Milow_X1C.3mf` (oder `_P1S`, `_A1`) in Bambu Studio öffnen und drucken, ca. 28 h.
 2. **Flashen** – Board per USB-C an den Rechner, eine Datei aufspielen (siehe [unten](#firmware-flashen)).
 3. **Zusammenstecken** – Display in die Brille schrauben, zwei Kabel durch den Kater ziehen, Micro-USB-Buchse anlöten, alles einrasten.
 4. **WLAN** – Milow zeigt beim ersten Start Netzname und sein eigenes Passwort an. Handy verbinden, Heim-WLAN eintragen.

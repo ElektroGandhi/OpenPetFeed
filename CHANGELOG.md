@@ -3,6 +3,22 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 1.2.2 – 2026-11-24
+Nur das Gehäuse, die Firmware bleibt 1.2.0. Gedruckt wird jetzt mit **vier** Filamenten, die im AMS stecken
+(Dunkelbraun gibt es nicht mehr):
+- Fell Matte Caramel, Streifen Matte Charcoal, helle Partien Basic Beige (Bauchband, Backen, Innenohren),
+  Matte Ivory White (Kinn, Kehle, Latz, Pfoten); Nase schwarz.
+- Karamell nur als 2-mm-Haut, der ganze Kern ist schwarz (spart das Fell-Filament, Spülmengen landen im
+  schwarzen Inneren); der Halszapfen gehört zum schwarzen Kern.
+- Kopfstreifen 20 % breiter (kräftigeres „M“ auf der Stirn), feineres Ausfransen der Streifen (keine
+  Einzelpunkte auf dem hellen Fell).
+- Bambu-Projekte: Kopf und Körper haben Schwarz als Objekt-Filament (Bambu druckt die Füllung damit).
+- `bambu/build_all.sh` erzeugt die Filament-Profile bei jedem Lauf neu und löscht alte: vorher wären die
+  Profile eines früheren Farbschemas still weiterverwendet worden.
+- `bambu/support_check.py` schließt die Teile vor der Prüfung (`merge`): Bambu legt beim Speichern sehr nahe
+  Eckpunkte zusammen, der große schwarze Körperteil war dadurch für die Prüfung „nicht geschlossen“.
+- Verbrauch (X1C/P1S, mit Spülung): Karamell ≈ 173 g, Schwarz ≈ 105 g, Beige ≈ 84 g, Weiß ≈ 45 g; ca. 28 h.
+
 ## 1.2.1 – 2026-11-24
 Nur das Gehäuse, die Firmware bleibt 1.2.0.
 - USB-Klappe (Einsatz mit der Micro-USB-Buchse am Schwanzansatz) in Schwarz wie Milows Rücken statt Dunkelbraun;
