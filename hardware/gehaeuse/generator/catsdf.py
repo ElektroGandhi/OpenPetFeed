@@ -434,18 +434,32 @@ def lens2d(u, w):
     return np.minimum(d, rrect2(u, w, DISP_W / 2 + 2.3, DISP_H / 2 + 2.1, DISP_R + 2.1))
 
 PLATE_N = FRAME_T + 0.2
+# Kasten hinter der Brille (Kopfmaterial, Wand um den Steckschacht) und schwarze Manschette der Steckbrille: Die
+# Manschette gleitet beim Einstecken über den Kasten und endet am Gesicht. So ist die ganze Brille schwarz, auch dort,
+# wo das Gesicht weit hinter der Brillenfront liegt (oben und seitlich bis 22 mm).
+VISOR_A, VISOR_B, VISOR_N = 28.5, 17.5, 4.0
+SK_LUFT, SK_T = 0.2, 1.2        # Luft zwischen Kasten und Manschette, Wanddicke der Manschette
+PLATE_TIEF = 25.0               # Kasten reicht bis n = 25 mm in den Kopf
+
+def plate2d(u, w, off=0.0):
+    return superell2(u, w, VISOR_A + off, VISOR_B + off, VISOR_N)
+
+def visor2d(u, w):
+    """Außenkontur der Brille (Front und Manschette)"""
+    return plate2d(u, w, SK_LUFT + SK_T)
 
 def head_real(ph):
     d = head_real_noplate(ph)
     u, w, n = to_local(ph)
-    # Platte hinter der Brille: genug Wand (>= 1,6 mm) rund um den Steckschacht
-    plate = round_extrude(superell2(u, w, 28.5, 17.5, 4.0), np.maximum(PLATE_N - n, n - 25.0), 1.0)
-    return smin(d, plate, 6)
+    # Platte hinter der Brille: genug Wand (>= 1,6 mm) rund um den Steckschacht. Kleiner Übergang zum Gesicht,
+    # damit die Manschette fast bis an die Haut reicht
+    plate = round_extrude(plate2d(u, w), np.maximum(PLATE_N - n, n - PLATE_TIEF), 1.0)
+    return smin(d, plate, 2.5)
 
 TEMPLE_A0, TEMPLE_A1 = np.radians(42.0), np.radians(118.0)
 
-def temples(ph, headd):
-    """Breite Blindenbrillen-Bügel: flache Bänder auf der Kopfoberfläche (Teil des Kopfes, schwarz)."""
+def temple_band(ph):
+    """Grundriss der Bügelbänder (ohne Begrenzung auf die Kopfoberfläche)"""
     x, y, z = ph[:, 0], ph[:, 1], ph[:, 2]
     a = np.arctan2(np.abs(x), -(y + 6.0 * S))
     t = np.clip((a - TEMPLE_A0) / (TEMPLE_A1 - TEMPLE_A0), 0, 1)
@@ -453,16 +467,25 @@ def temples(ph, headd):
     h = 10.0 - 3.5 * t
     dz = np.abs(z - zc) - h
     da = np.maximum(TEMPLE_A0 - a, a - TEMPLE_A1) * 30.0
-    band = round_extrude(dz, da, 3.0)
+    # erst hinter der Manschette (wie das Scharnier einer echten Brille): nicht auf dem Kasten um den Steckschacht
+    u, w, n = to_local(ph)
+    da = np.maximum(da, 0.4 - visor2d(u, w))
+    return round_extrude(dz, da, 3.0)
+
+def temples(ph, headd):
+    """Breite Blindenbrillen-Bügel: flache Bänder auf der Kopfoberfläche (schwarze Steckteile 'Buegel')."""
+    band = temple_band(ph)
     shell = np.maximum(headd - 2.0, -headd - 1.0)
     return smax(band, shell, 0.6)
 
 def glasses_sdf(ph):
     """Abnehmbares Brillenteil (nur für Vorschau; Druckteil wird exakt mit manifold gebaut)."""
     u, w, n = to_local(ph)
-    frame = round_extrude(lens2d(u, w), np.maximum(-n, n - FRAME_T), 0.8)
+    frame = round_extrude(visor2d(u, w), np.maximum(-n, n - FRAME_T), 0.8)
     plug = np.maximum(rrect2(u, w, PLUG_HW, PLUG_HH, PLUG_R), np.maximum(FRAME_T - 0.5 - n, n - N_BACK))
-    return np.minimum(frame, plug)
+    ring = np.maximum(visor2d(u, w), -plate2d(u, w, SK_LUFT))
+    manschette = np.maximum(np.maximum(ring, np.maximum(FRAME_T - 0.5 - n, n - PLATE_TIEF)), -head_real(ph) - 0.2)
+    return np.minimum(np.minimum(frame, plug), manschette)
 
 # ================================================================ Zusammensetzen (real)
 def body_parts(p):
@@ -494,7 +517,7 @@ def body(p, P=None):
     d = smax(d, -P['grooves'], 0.4)
     # Aussparung für den Brillenrahmen (Brille sitzt in einer flachen Mulde)
     u, w, n = to_local(P['_ph'])
-    recess = np.maximum(lens2d(u, w) - 0.3, n - PLATE_N)
+    recess = np.maximum(visor2d(u, w) - 0.3, n - PLATE_N)
     d = np.maximum(d, -recess)
     d = smax(d, -p[:, 2], 0.5)
     return d
@@ -571,7 +594,12 @@ def einleger_regionen(p, P):
     for xi, sw, ln in ((-9.5, 2.8, 24), (0.0, 3.2, 28), (9.5, 2.8, 24)):
         c = xi * (1 + 0.004 * (yh + 30))
         stirn = np.minimum(stirn, strich(yh, xh, c, sw, -31, -31 + ln, 0.15, 0.4) + (1 - sstep(143, 148, zh)) * 5)
-    R['cap'] = np.minimum(np.minimum(kappe, scheitel), stirn) * S   # Brillenbügel: die schwarze Brille ist der Rahmen
+    R['cap'] = np.minimum(np.minimum(kappe, scheitel), stirn) * S
+    # 2 mm Abstand zum Brillenkasten: darunter liegen die Rastnuten der Brille (Wand >= 1,6 mm)
+    u_, w_, n_ = to_local(P['_ph'])
+    R['cap'] = np.maximum(R['cap'], np.minimum(2.0 - visor2d(u_, w_), 20.0 - n_))
+    # Brillenbügel: zwei schwarze Steckteile auf den erhabenen Bändern (0,8 mm breiter als das Band)
+    R['buegel'] = np.maximum(temple_band(P['_ph']) - 0.8, (DRUCK_SCHNITT / S - z) * S)
     # weiße Blässe: V von der Kehle über die Brust bis zum Bauch zwischen den Vorderbeinen
     vee = np.abs(x) - (3.0 + 0.30 * (z - 8.0))
     R['blaze'] = np.maximum(np.maximum(np.maximum(vee, (phi - 0.6) * 25.0), 8.0 - z), z - DRUCK_SCHNITT / S) * S   # nur am Körper
@@ -665,23 +693,23 @@ def misch_regionen(p, P, R):
          'p_polster': nur_zone(polster),
          'p_schwarz': nur_zone(np.minimum(schwarz_kopf, schwarz_koerper))}
     # Steckteile erst über der Zone
-    for k in ('ears', 'cap', 'saddle'):
+    for k in ('inner_ear', 'ears', 'cap', 'buegel', 'saddle'):
         M[k] = np.maximum(R[k], (zt + FUGE_T) - zw)
     M['blaze'] = R['blaze']
     return M
 
 # Reihenfolge = Vorrang; Art: 'groove' = Rille, 'solid' = Vollteil, 'shell' = 2,4-mm-Schale; Teil = Steckteil-Name
-EINLEGER_PRIORITY = ['mouth', 'nose', 'chin', 'paws', 'blaze', 'ears', 'cap', 'saddle']
+EINLEGER_PRIORITY = ['mouth', 'nose', 'chin', 'paws', 'blaze', 'inner_ear', 'ears', 'cap', 'buegel', 'saddle']
 EINLEGER_COLOR = {'mouth': 'black', 'nose': 'beige', 'chin': 'white', 'paws': 'white', 'blaze': 'white',
-                  'ears': 'black', 'cap': 'black', 'saddle': 'black'}
+                  'inner_ear': 'beige', 'ears': 'black', 'cap': 'black', 'buegel': 'black', 'saddle': 'black'}
 EINLEGER_ART = {'mouth': 'groove', 'nose': 'solid', 'chin': 'shell', 'paws': 'solid', 'blaze': 'shell',
-                'ears': 'solid', 'cap': 'shell', 'saddle': 'shell'}
-if MISCH:   # unten gedruckte Farben ('paint'), darüber nur noch Blässe, Kopfkappe (mit Ohren) und Rückendecke
-    EINLEGER_PRIORITY = ['p_mund', 'p_nase', 'p_weiss', 'p_polster', 'p_schwarz', 'blaze', 'ears', 'cap', 'saddle']
+                'inner_ear': 'shell', 'ears': 'solid', 'cap': 'shell', 'buegel': 'shell', 'saddle': 'shell'}
+if MISCH:   # unten gedruckte Farben ('paint'), darüber Blässe, Kopfkappe (mit Ohren), Bügel und Rückendecke
+    EINLEGER_PRIORITY = ['p_mund', 'p_nase', 'p_weiss', 'p_polster', 'p_schwarz', 'blaze', 'inner_ear', 'ears', 'cap', 'buegel', 'saddle']
     EINLEGER_COLOR.update({'p_mund': 'black', 'p_nase': 'beige', 'p_weiss': 'white', 'p_polster': 'beige', 'p_schwarz': 'black'})
     EINLEGER_ART.update({k: 'paint' for k in ('p_mund', 'p_nase', 'p_weiss', 'p_polster', 'p_schwarz')})
 EINLEGER_TEIL = {'nose': 'Nase', 'chin': 'Kinn', 'paws': 'Pfote', 'blaze': 'Blaesse', 'ears': 'Kopfkappe',
-                 'cap': 'Kopfkappe', 'saddle': 'Rueckendecke'}
+                 'inner_ear': 'Innenohr', 'cap': 'Kopfkappe', 'buegel': 'Kopfkappe', 'saddle': 'Rueckendecke'}
 
 def regions(p, P=None):
     if P is None:

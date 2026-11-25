@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-1.4.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-1.4.1-e8873a">
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/Cloud-keine-2fa592">
 <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
@@ -71,7 +71,7 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 
 ## Nachbauen in 5 Schritten
 
-1. **Drucken** – `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (oder `X1C`, `A1`; drei Platten: `_braun` mit AMS ca. 11 h, `_schwarz` 2 h, `_weiss` 0,6 h) in Bambu Studio öffnen und drucken.
+1. **Drucken** – `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (oder `X1C`, `A1`; vier Platten: `_braun` mit AMS ca. 11 h, `_schwarz` 2 h, `_weiss` 0,6 h, `_beige` 0,2 h) in Bambu Studio öffnen und drucken.
 2. **Flashen** – Board per USB-C an den Rechner, eine Datei aufspielen (siehe [unten](#firmware-flashen)).
 3. **Zusammenstecken** – Display in die Brille schrauben, zwei Kabel durch den Kater ziehen, Micro-USB-Buchse anlöten, alles einrasten.
 4. **WLAN** – Milow zeigt beim ersten Start Netzname und sein eigenes Passwort an. Handy verbinden, Heim-WLAN eintragen.

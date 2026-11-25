@@ -38,7 +38,10 @@ import numpy as np
 POS = {}; x, y, row = X0, Y0, 0.0
 for on in onames:
     lo, hi = size[on]; w, h = float(hi[0] - lo[0]), float(hi[1] - lo[1])
-    if x + w > BED: x, y, row = X0, y + row + GAP, 0.0
+    neue_reihe = MISCH and on not in ('Kater_Koerper', 'Kater_Kopf') and x > X0 and POS.get('_reihe') is None
+    if x + w > BED or neue_reihe:   # Mischplatte: kleine Teile in die zweite Reihe (rechts steht der Reinigungsturm)
+        x, y, row = X0, y + row + GAP, 0.0
+        if neue_reihe: POS['_reihe'] = True
     POS[on] = (x + w / 2 - float((lo[0] + hi[0]) / 2), y + h / 2 - float((lo[1] + hi[1]) / 2))
     x += w + GAP; row = max(row, h)
 objs = []
@@ -65,7 +68,7 @@ fils = ';'.join(sorted(glob.glob(f'{B}/proj/fil_{printer}_*_{FARBE}.json' if FAR
 print('Mischplatte' if MISCH else 'einfarbig', fils)
 proc = f'{B}/proj/process_{printer}.json'
 if MISCH:   # Reinigungsturm des AMS fest rechts neben den Teilen (nicht auf Teilen, nicht in der Sperrzone vorn links)
-    xmax = max(POS[on][0] + float(size[on][1][0]) for on in onames); ymin = Y0
+    xmax = max(POS[on][0] + float(size[on][1][0]) for on in onames if on in ('Kater_Koerper', 'Kater_Kopf')); ymin = Y0
     pj = json.load(open(proc)); pj['wipe_tower_x'] = [str(round(xmax + GAP + 6, 1))]; pj['wipe_tower_y'] = [str(ymin + 60)]
     proc = f'{B}/proj/process_{printer}_misch.json'; json.dump(pj, open(proc, 'w'), indent=1)
     print('Reinigungsturm bei', pj['wipe_tower_x'], pj['wipe_tower_y'])

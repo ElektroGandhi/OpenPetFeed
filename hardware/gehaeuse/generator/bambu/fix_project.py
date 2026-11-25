@@ -26,10 +26,17 @@ def fix_obj(m):
     # Objekt mit Filament 1; die Teile behalten ihren Slot (Mischplatte: gedruckte Farben unten), sonst ebenfalls 1
     i = block.find('<part'); i = len(block) if i < 0 else i
     head, parts = block[:i], block[i:]
+    alt = re.search(r'<metadata key="extruder" value="(\d+)"/>', head)
     head = re.sub(r'\s*<metadata key="extruder" value="\d+"/>', '', head)
+    # Mischplatte: ein Objekt aus nur einem Teil trägt seinen Slot nur auf Objekt-Ebene (z. B. beige Innenohren)
+    # (der Slicer nimmt bei einteiligen Objekten den Objekt-Slot, nicht den des Teils)
+    teil_slots = re.findall(r'<metadata key="extruder" value="(\d+)"/>', parts)
+    slot = '1'
+    if MISCH and parts.count('subtype="normal_part"') == 1:
+        slot = teil_slots[0] if teil_slots else (alt.group(1) if alt else '1')
     if not MISCH: parts = re.sub(r'(<metadata key="extruder" value=")\d+("/>)', r'\g<1>1\2', parts)
     block = head + parts
-    extra = '\n    <metadata key="extruder" value="1"/>'
+    extra = f'\n    <metadata key="extruder" value="{slot}"/>'
     if name not in OHNE_STUETZEN:
         extra += (f'\n    <metadata key="enable_support" value="1"/>\n    <metadata key="support_type" value="{STYPE[name]}"/>'
                   '\n    <metadata key="support_threshold_angle" value="35"/>'

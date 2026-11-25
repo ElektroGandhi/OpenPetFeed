@@ -5,9 +5,9 @@ Zeitbedarf: ca. 6,5 h Druck (vier Platten, je höchstens 3 h), 1 h Löten und Zu
 
 ## 1. Gehäuse drucken
 1. Für jede Farbe die passende Projektdatei aus `hardware/gehaeuse/3mf/` in Bambu Studio öffnen und drucken:
-   `Milow_<Drucker>_braun.3mf`, `_schwarz`, `_weiss` (Drucker: X1C, P1S oder A1; fertig eingestellt und gesliced).
+   `Milow_<Drucker>_braun.3mf`, `_schwarz`, `_weiss`, `_beige` (Drucker: X1C, P1S oder A1; fertig eingestellt und gesliced).
    Die braune Platte braucht das AMS mit vier Spulen (Slot 1 braun, 2 schwarz, 3 weiß, 4 beige) und dauert knapp
-   11 h; schwarz und weiß sind einfarbig.
+   11 h; schwarz, weiß und beige (nur die zwei Innenohren, 0,2 h) sind einfarbig.
    Andere Slicer: `Milow_Standard.3mf` (Farben als 3MF-Materialien) oder die STLs in `stl/` –
    dann Stützen nur außen setzen: Körper „nur vom Druckbett“ (normale, keine Baumstützen), Kopf ohne Stützen in
    Halsbuchse, Kabelkanal, Hohlraum hinter dem Display und Brillenschacht.
@@ -32,14 +32,15 @@ Später kommt man an die USB-C-Buchse, indem man die Brille aus dem Kopf zieht (
 ## 4. Zusammenbauen (alles rastet oder steckt)
 0. **Steckteile einsetzen** – jedes in seine Tasche, die Stifte zeigen die Richtung: in den Körper die Blässe (von
    vorn) und die Rückendecke (von hinten); auf den Kopf die Kopfkappe (von hinten oben aufsetzen, die Stirnstreifen
-   und Kopfseiten-Zacken federn kurz auf). Schnauze, Nase, Kinn und Pfoten sind schon farbig gedruckt.
+   und Kopfseiten-Zacken federn kurz auf), danach die beiden beigen Innenohren von vorn in die Ohren. Schnauze, Nase, Kinn und Pfoten sind schon farbig gedruckt.
    Fest andrücken, bis die Teile bündig sitzen; die Quetschrippen der Stifte halten sie.
 1. **Display → Brille:** Display von vorne in die Brille legen, von hinten mit 4 × M2 × 4 in die Abstandsbolzen
    schrauben. Die Stiftleiste ragt durch die Öffnung nach hinten.
 2. **Kabel durch den Kater:** die offenen Enden von vorne durch den Brillenschacht in den Kopf schieben, durch den
    Kabelkanal nach unten aus der Halsbuchse heraus, dann von oben durch den Zapfen in den Körper. Mit einer Pinzette
    durch die Öffnung am Schwanzansatz greifen und die Enden dort herausziehen. Die Dupont-Buchsen bleiben am Display.
-3. **Brille → Kopf:** eindrücken, bis beide Zungen einrasten.
+3. **Brille → Kopf:** gerade eindrücken, bis beide Zungen einrasten. Die schwarze Manschette gleitet dabei über den
+   Kasten am Kopf.
 4. **Kopf → Körper:** Kopf auf den Zapfen setzen (die zwei Nocken geben die Richtung vor) und einrasten.
    Kabel dabei hinten nachziehen.
 5. **Jetzt löten:** die Enden an die Micro-USB-Platine, VBUS → VBUS, GND → GND. Kabel direkt anlöten – eine

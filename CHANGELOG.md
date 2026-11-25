@@ -3,6 +3,21 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 1.4.1 – 2026-11-25
+**Die Sonnenbrille ist wieder ganz schwarz.** In 1.3.0 und 1.4.0 sah Milow aus, als trüge er eine braune Brille mit
+braunen Bügeln: Der Kasten um den Steckschacht und die Bügelbänder gehörten zum braunen Kopf.
+- Die Steckbrille hat jetzt eine 1,2 mm dünne schwarze Manschette. Sie gleitet beim Einstecken über den Kasten und
+  endet am Gesicht; die Front deckt den ganzen Kasten ab.
+- Die Bügel beginnen hinter der Manschette und sind Teil der schwarzen Kopfkappe (vier Stifte, Hinterschnitt 16,7 %).
+  Die Kopfkappe hält 2 mm Abstand zum Kasten, damit die Wand über den Rastnuten der Brille dick genug bleibt
+  (`wall_check.py`: ≥ 1,71 mm).
+- Neu: beige Innenohren, je ein Steckteil mit einem Stift Ø 1,8 mm, auf einer eigenen Platte (0,2 h).
+- Vier Platten: braun mit AMS (P1S/X1C 10,6 h, A1 10,7 h, 250 Farbwechsel), schwarz 2,2 h (A1 2,6 h), weiß 0,6 h,
+  beige 0,2 h.
+- Bambu-Pipeline: Auf der Mischplatte liegen kleine Teile in einer zweiten Reihe (der Reinigungsturm bleibt auf dem
+  Bett). Einteilige Objekte behalten dort ihren AMS-Slot.
+- Firmware unverändert 1.3.0.
+
 ## 1.4.0 – 2026-11-25
 **Mischdruck: unten Details per AMS, oben Steckteile.** Die filigranen Pfoten-Steckteile fallen weg.
 - Kopf und Körper sind in den unteren 22,4 mm mehrfarbig gedruckt (Körper ab dem Bett, Kopf ab der Halsnaht bis knapp

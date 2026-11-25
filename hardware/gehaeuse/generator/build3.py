@@ -141,17 +141,19 @@ def box(x0, x1, y0, y1, z0, z1):
     return Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0])
 
 
-# Brillen-Kontur als Polygon (u, w)
-uu = np.arange(-36, 36, 0.05); ww = np.arange(-22, 22, 0.05)
+# Brillen-Konturen als Polygon (u, w)
+uu = np.arange(-36, 36, 0.05); ww = np.arange(-24, 24, 0.05)
 U, W = np.meshgrid(uu, ww, indexing='ij')
-L2 = C.lens2d(U, W)
-cont = max(find_contours(L2, 0.0), key=len)
-poly = np.stack([uu[0] + cont[:, 0] * 0.05, ww[0] + cont[:, 1] * 0.05], 1)
-lens_cs = CrossSection([poly], FillRule.NonZero)
-if lens_cs.area() <= 0:
-    lens_cs = CrossSection([poly[::-1]], FillRule.NonZero)
-lens_cs = lens_cs.simplify(0.01)
-print('Brillenkontur', lens_cs.bounds(), 'Fläche', round(lens_cs.area(), 1))
+def kontur_cs(F):
+    cont = max(find_contours(F, 0.0), key=len)
+    poly = np.stack([uu[0] + cont[:, 0] * 0.05, ww[0] + cont[:, 1] * 0.05], 1)
+    cs = CrossSection([poly], FillRule.NonZero)
+    if cs.area() <= 0:
+        cs = CrossSection([poly[::-1]], FillRule.NonZero)
+    return cs.simplify(0.01)
+visor_cs = kontur_cs(C.visor2d(U, W))                    # Außenkontur Brillenfront und Manschette
+kasten_cs = kontur_cs(C.plate2d(U, W, C.SK_LUFT))        # Innenkante der Manschette (Kasten + Luft)
+print('Brillenkontur', visor_cs.bounds(), 'Fläche', round(visor_cs.area(), 1))
 
 # Lokales Brillen-System (X=u, Y=w, Z=n)  ->  Kopf-lokal (x=u, y=FF+n, z=DISP_Z+w)  ->  Welt
 FF, DZ = C.FRAME_FRONT, C.DISP_Z
@@ -172,7 +174,7 @@ def hull(pts):
 FT, NP, NB, NPCB = C.FRAME_T, C.N_PLATE, C.N_BACK, C.N_PCB
 POCKET = 0.3                            # Luft rund ums Display
 WI = C.DISP_H / 2 + POCKET              # Innenkante Steckzapfen-Wand (Display-Tasche)
-glasses = ext(lens_cs.offset(-0.6, JoinType.Round), 0, 0.6) + ext(lens_cs, 0.6, FT)
+glasses = ext(visor_cs.offset(-0.6, JoinType.Round), 0, 0.6) + ext(visor_cs, 0.6, FT)
 glasses += ext(rr_cs(C.PLUG_HW, C.PLUG_HH, C.PLUG_R), FT - 0.5, NB)
 glasses -= ext(rr_cs(C.DISP_W / 2 + POCKET, C.DISP_H / 2 + POCKET, C.DISP_R + POCKET), -1, NP)   # Display-Tasche
 glasses -= ext(rr_cs(15.2, WI, 2.0), -1, NB + 1)                                           # Durchbruch Stiftleisten (volle Höhe)
@@ -209,7 +211,7 @@ for sw in (-1, 1):
 print('Brille', round(glasses.volume()), glasses.status(), 'Komponenten', len(glasses.decompose()))
 
 # ================================================================ KOPF-Aussparungen (lokal -> Welt)
-head_cut = ext(lens_cs.offset(0.3, JoinType.Round), -20, C.PLATE_N)                         # Mulde Brillenrahmen
+head_cut = ext(visor_cs.offset(0.3, JoinType.Round), -20, C.PLATE_N)                        # Mulde Brillenrahmen
 head_cut += ext(rr_cs(C.PLUG_HW + 0.15, C.PLUG_HH + SHAFT_W, C.PLUG_R + 0.15), 1.0, NB + 1.0)  # Steckschacht (Platz für Schraubenköpfe)
 head_cut += ext(rr_cs(15.5, 11.5, 3.0), NB, NB + 22.0)                                     # Hohlraum Dupont-Stecker
 for sw in (-1, 1):                                                                          # Rastnuten für die Nasen
@@ -362,6 +364,16 @@ body_parts = clean_farben(body_parts)
 H_all = (total ^ above) - head_cut_w - channel - peg_socket
 B_all = (total ^ below) - channel - body_cav - usb_body_cut + (peg - channel)
 
+# ================================================================ Manschette der Brille (schwarz, gleitet über den Kasten)
+W2L = np.linalg.inv(np.vstack([LOC2WORLD, [0, 0, 0, 1]]))[:3]
+kopf_lokal = H_all.transform(W2L)
+manschette = ext(visor_cs - kasten_cs, FT - 0.3, C.PLATE_TIEF)
+manschette = manschette - kopf_lokal - kopf_lokal.translate([0, 0, -0.2])
+for du, dw in ((0.15, 0), (-0.15, 0), (0, 0.15), (0, -0.15)):
+    manschette = manschette - kopf_lokal.translate([du, dw, -0.2])
+glasses = max((glasses + manschette).decompose(), key=lambda c: c.volume())
+print('Brille mit Manschette', round(glasses.volume()), glasses.status(), 'Komponenten', len(glasses.decompose()))
+
 # ================================================================ Steckteile: Seite, Einsteckrichtung, Stifte
 # Jedes Steckteil ist einfarbig und wird entlang einer Richtung d (nach außen) in seine Tasche geschoben; Stifte
 # (Ø 3 mm) parallel zu d stecken in Bohrungen (Ø 3,2 mm) im Grundkörper. Pfoten: Vollteile, von unten eingesteckt.
@@ -374,7 +386,7 @@ def stift(a, b, r):
     v = np.asarray(b) - np.asarray(a); L_ = np.linalg.norm(v); u = v / L_
     a2 = np.asarray(a) + u * min(1.0, 0.3 * L_)
     return cyl_between(np.asarray(a), np.asarray(b), r) + cyl_between(a2, np.asarray(b) - u * 0.6, r + RIPPE, seg=3)
-KOPF_TEILE = {'nose', 'chin', 'ears', 'cap'}
+KOPF_TEILE = {'nose', 'chin', 'ears', 'cap', 'buegel', 'inner_ear'}
 B0 = C.BASE_COLOR
 
 def mesh_np(m):
@@ -411,19 +423,23 @@ if pieces:
         m = clean((m ^ (above_teile if side == 'head' else below)) - side_cut[side])
         if m.volume() < 1: continue
         groups.setdefault(C.EINLEGER_TEIL[k], []).append((k, m, side))
-    for name, lst in groups.items():
+    # Innenohren stecken in den Ohren der Kopfkappe (nicht im Grundkörper): erst nach der Kopfkappe bearbeiten
+    for name, lst in sorted(groups.items(), key=lambda g: g[0] == 'Innenohr'):
         side = lst[0][2]
         keys = [k for k, _, _ in lst]
         m = Manifold()
         for _, mm_, _ in lst: m = m + mm_
-        blobs = sorted(m.decompose(), key=lambda b: tuple(np.round(b.bounding_box()[:2], 0))) if name == 'Pfote' else [m]
+        teilen = name in ('Pfote', 'Buegel', 'Innenohr')        # je Seite ein eigenes Teil
+        blobs = sorted(m.decompose(), key=lambda b: tuple(np.round(b.bounding_box()[:2], 0))) if teilen else [m]
         for bi, blob in enumerate(blobs):
-            nm = f'{name}_{bi + 1}' if name == 'Pfote' else name
+            if teilen and blob.volume() < 20: continue
+            nm = f'{name}_{bi + 1}' if teilen else name
             if name == 'Pfote':
                 d_, under, area = np.array([0.0, 0.0, -1.0]), 0.0, 0.0
             else:
                 d_, under, area = mean_dir(blob)
             base = head_parts[B0] if side == 'head' else body_parts[B0]
+            if name == 'Innenohr': base = stueck['Kopfkappe']['mesh'] + head_parts[B0]   # Ohr oder Ohransatz
             # Kandidaten für Stifte
             v, _ = mesh_np(blob)
             if C.EINLEGER_ART[keys[-1]] == 'shell' or name == 'Kopfkappe':
@@ -433,9 +449,10 @@ if pieces:
                 cand = v[np.abs(bd + tf(v[:, 2])) < 0.35]
                 if len(cand):
                     Rr = C.regions(cand.astype(np.float32))[shell_key]
-                    cand = cand[Rr <= (-4.0 if area > 1500 else -2.0)]   # kleine Teile: näher an den Rand
+                    cand = cand[Rr <= (-4.0 if area > 1500 else -1.2 if name == 'Innenohr' else -2.0)]   # kleine Teile: näher an den Rand
                 want = int(np.clip(area / 1500 + 1, 2, 6))
-                order = fps(cand, 40, 11.0)
+                if name == 'Innenohr': want = 1   # ein Stift; gegen Verdrehen hält die unrunde Tasche
+                order = fps(cand, 60, 5.0 if name == 'Buegel' else 3.0 if name == 'Innenohr' else 11.0)   # Bügel: schmales Band, dichter suchen
                 pts = [cand[i] for i in order]
             elif name == 'Pfote':
                 # senkrechte Stifte: Stellen über der Grundfläche, an denen die Pfote oben in das Bein übergeht
@@ -451,8 +468,9 @@ if pieces:
             else:   # Nase: steckt als Zapfen in ihrer Tasche (zu klein für einen Stift; notfalls ein Tropfen Kleber)
                 pts = []; want = 0
             pins = []; holes = Manifold(); grund = collections.Counter()
-            r_pin, r_hole = (1.0, 1.1) if name == 'Nase' else (PIN_R, HOLE_R)
-            p_out, h_d = (2.0, 2.6) if name == 'Nase' else (PIN_OUT, HOLE_D)   # Nase: kurzer Stift
+            klein = name in ('Nase', 'Innenohr')                                 # kleine Teile: kurzer, dünner Stift
+            r_pin, r_hole = (0.9, 1.0) if name == 'Innenohr' else (1.0, 1.1) if klein else (PIN_R, HOLE_R)
+            p_out, h_d = (1.6, 2.0) if name == 'Innenohr' else (2.0, 2.6) if klein else (PIN_OUT, HOLE_D)
             for P in pts:
                 if len(pins) >= want: break
                 if name == 'Pfote':
@@ -472,10 +490,15 @@ if pieces:
                 if name == 'Pfote': hole_tr = cyl_between(P + np.array([0, 0, 0.5]), P + np.array([0, 0, HOLE_D]), r_hole)
                 if name == 'Pfote': hole_fat = cyl_between(P - np.array([0, 0, 3.3]), P + np.array([0, 0, HOLE_D + 1.6]), r_hole + 1.6)
                 if (root ^ blob).volume() < (0.8 if name == 'Pfote' else 0.5) * root.volume(): grund['Fuß nicht im Teil'] += 1; continue
-                if any(np.linalg.norm(np.asarray(P) - np.asarray(q_)) < 9.0 for q_ in pins): grund['zu nah'] += 1; continue
+                if any(np.linalg.norm(np.asarray(P) - np.asarray(q_)) < (5.0 if name == "Innenohr" else 9.0) for q_ in pins): grund['zu nah'] += 1; continue
                 if (hole_tr ^ base).volume() < 0.9 * hole_tr.volume(): grund['Bohrung nicht im Grundkörper'] += 1; continue
                 if (hole_fat ^ side_cut[side]).volume() > 0.01: grund['Bohrung zu nah am Hohlraum'] += 1; continue
+                if name == 'Innenohr':   # Bohrung im Ohr: rundum 0,8 mm Ohr, sonst bricht sie durch
+                    wand = cyl_between(P - d_ * (SOCKEL_H + 0.4), P - d_ * (h_d + 0.8), r_hole + 0.8)
+                    rest = wand - blob
+                    if (rest ^ base).volume() < 0.97 * rest.volume(): grund['Ohr zu dünn'] += 1; continue
                 pins.append(P); blob = blob + peg_; holes = holes + hole
+            if name == 'Innenohr': stueck['Kopfkappe']['mesh'] = stueck['Kopfkappe']['mesh'] - holes
             if side == 'head': head_parts[B0] = head_parts[B0] - holes
             else: body_parts[B0] = body_parts[B0] - holes
             blob = clean(blob)
