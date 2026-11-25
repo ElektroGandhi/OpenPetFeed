@@ -4,6 +4,7 @@ Die Zuordnung assemble_N -> Objektname schreibt make_project.py als names.json n
 import sys, zipfile, re, os, json
 src, dst = sys.argv[1], sys.argv[2]
 NAMES = json.load(open(os.path.join(os.path.dirname(src), 'names.json')))
+MISCH = os.path.exists(os.path.join(os.path.dirname(src), 'misch'))   # make_project.py legt die Marke an
 OHNE_STUETZEN = {'Brille_Displaytraeger', 'USB_Einsatz'}         # liegen flach, brauchen keine
 # Körper: klassische Stützen nur vom Druckbett (Hohlräume innen bleiben frei); alles andere: Baumstützen
 STYPE = {n: ('normal(auto)' if n == 'Kater_Koerper' else 'tree(auto)') for n in NAMES.values()}
@@ -22,8 +23,12 @@ def fix_obj(m):
         return block
     a = nm.group(1); name = NAMES[a]
     block = block.replace(f'<metadata key="name" value="{a}"/>', f'<metadata key="name" value="{name}"/>', 1)
-    # eine Platte = eine Farbe: Objekt und alle Teile mit Filament 1
-    block = re.sub(r'\s*<metadata key="extruder" value="\d+"/>', '', block)
+    # Objekt mit Filament 1; die Teile behalten ihren Slot (Mischplatte: gedruckte Farben unten), sonst ebenfalls 1
+    i = block.find('<part'); i = len(block) if i < 0 else i
+    head, parts = block[:i], block[i:]
+    head = re.sub(r'\s*<metadata key="extruder" value="\d+"/>', '', head)
+    if not MISCH: parts = re.sub(r'(<metadata key="extruder" value=")\d+("/>)', r'\g<1>1\2', parts)
+    block = head + parts
     extra = '\n    <metadata key="extruder" value="1"/>'
     if name not in OHNE_STUETZEN:
         extra += (f'\n    <metadata key="enable_support" value="1"/>\n    <metadata key="support_type" value="{STYPE[name]}"/>'

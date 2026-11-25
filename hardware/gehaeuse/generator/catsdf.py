@@ -93,8 +93,9 @@ def head_to_world_matrix():
 
 # ================================================================ Katze (Design-Koordinaten)
 HEAD_C0 = (0.0, -6.0, 122.0); HEAD_R0 = (42.0, 35.5, 36.0)
-TAIL_PTS0 = [(13, 29, 6.5), (27, 29, 6.5), (40, 14, 6.5), (45, -6, 6.5), (42, -26, 7.0), (35, -39, 8.5),
-             (29, -46, 15.0), (29, -46, 24.0), (33, -43, 30.0)]
+# Schwanz liegt flach neben den Füßen; die Spitze biegt sich nur wenig hoch (bleibt unter MISCH_H, ganz im AMS-Bereich)
+TAIL_PTS0 = [(13, 29, 6.5), (27, 29, 6.5), (40, 14, 6.5), (45, -6, 6.5), (42, -26, 7.0), (35, -39, 8.0),
+             (29, -46, 12.0), (29, -47, 18.0), (33, -45, 22.5)]
 TAIL_R0 = [7.5, 7.2, 7.0, 6.6, 6.1, 5.7, 5.4, 5.2, 5.0]
 
 def head0(qh):
@@ -361,6 +362,28 @@ def _mouth_curves():
         _MOUTH = cur
     return _MOUTH
 
+def mouth_only0(qh):
+    """nur Philtrum und Mundlinie (ohne Schnurrhaare)"""
+    d = None
+    for pts, radii in _mouth_curves()[:3]:
+        di = chain(qh, pts, radii)
+        d = di if d is None else np.minimum(d, di)
+    return d
+
+_DOTS = None
+def _whisker_dots():
+    """drei Reihen dunkler Punkte je Schnurrhaarpolster (Ansätze der Schnurrhaare), auf die Oberfläche projiziert"""
+    global _DOTS
+    if _DOTS is None:
+        _DOTS = []
+        for sx in (-1, 1):
+            xz = []
+            for row, (z0, n) in enumerate(((104.4, 3), (101.9, 4), (99.4, 3))):
+                for k in range(n):
+                    xz.append((sx * (9.4 + 3.1 * k + 1.2 * row), z0 - 0.4 * k))
+            _DOTS.append(_project(xz, inset=0.35))
+    return _DOTS
+
 def mouth0(qh):
     d = None
     for pts, radii in _mouth_curves():
@@ -569,7 +592,83 @@ def einleger_regionen(p, P):
     # Ohren ganz in Schwarz und als Vollteil an der Kappe, nur der Teil über der Kopfoberfläche (sonst ließe sich die
     # Kappe nicht aufstecken: die Ohren stehen unterschiedlich schräg)
     R['ears'] = smax(P['ears'], -head0(qh) * S, 0.4)
+    if MISCH:
+        R = misch_regionen(p, P, R)
     return R
+
+# ---------------------------------------------------------------- Mischdruck: unten AMS, oben Steckteile
+# Kopf und Körper liegen auf derselben Druckplatte. Bis MISCH_H über dem Bett (Körper) bzw. über der Halsnaht (Kopf)
+# druckt das AMS die Farben direkt in die Haut ('paint'): Kinn, Schnauze, Mund, Nase, Wangenstreifen, Pfoten,
+# Schwanzringe, Bein- und Keulenstreifen. Darüber ist alles dunkelbraun, Farbflächen sind Steckteile. Weil beide Teile
+# in denselben Schichten liegen, kosten die Körperdetails keine zusätzlichen Farbwechsel.
+MISCH = True
+MISCH_H = 22.4            # Oberkante der AMS-Zone (Druckhöhe, knapp über der Nasenspitze bei 22,1 mm)
+HAUT_T = 2.0              # Tiefe der gedruckten Farbe
+FUGE_T, FUGE_S = 0.2, 0.15   # wie C_BOT / C_SIDE in build3.py: Steckteil 0,2 mm über der Zone, Tasche ab +0,05
+
+def zonen_oben(z):
+    return np.where(z < DRUCK_SCHNITT, MISCH_H, DRUCK_SCHNITT + MISCH_H)
+
+def misch_regionen(p, P, R):
+    q, qh = P['_q'], P['_qh']
+    x, y, z = q[:, 0], q[:, 1], q[:, 2]
+    xh, yh, zh = qh[:, 0], qh[:, 1], qh[:, 2]
+    zw = np.asarray(p, np.float32)[:, 2]
+    zt = zonen_oben(zw)
+    kopf = DRUCK_SCHNITT - zw            # < 0 am Kopf
+    koerper = zw - DRUCK_SCHNITT         # < 0 am Körper
+    # -- Schnauze wie beim echten Milow: Schnurrhaarpolster hell (beige) mit Reihen dunkler Punkte, Kinn und Unterlippe
+    #    weiß, Nase beige mit dunklem Rand, dunkler Strich von der Nase zum Mund und dunkle Mundlinie
+    polster = np.maximum(P['jowls'] - 0.25 * S, kopf)
+    kinn = np.minimum(P['chin'] - 0.15 * S, ell(qh, (0, -37.5, 96.2), (7.5, 5.0, 3.0)) * S)   # Kinn + Unterlippe
+    phi = np.arctan2(np.abs(x), -(y - 4.0))
+    kehle = np.maximum(np.maximum(np.abs(x) - (3.0 + 0.30 * (z - 8.0)), (phi - 0.6) * 25.0), zh - 95.0) * S
+    weiss_kopf = np.maximum(np.minimum(kinn, kehle), kopf)
+    # weiße Socken: Zehen und ein Stück darüber, Oberkante leicht gewellt. Die Blässe bleibt ein Steckteil bis ganz
+    # unten (sonst stünde Weiß in jeder Schicht der Zone: ~80 Farbwechsel mehr)
+    socke = np.maximum(np.minimum(P['paws'], P['feet']) - 3.5 * S, (z - (12.5 + 1.0 * np.sin(x * 0.7 + y * 0.4))) * S)
+    weiss_koerper = np.maximum(np.minimum(np.minimum(P['paws'], P['feet']) - 0.2 * S, socke), koerper)
+    nasenrand = np.maximum(np.abs(P['nose'] - 0.15) - 0.35, -(P['nose'] - 0.2))
+    punkte = np.full(len(q), 1e3, np.float32)
+    for pts in _whisker_dots():
+        for c in pts:
+            punkte = np.minimum(punkte, sph(qh, c, 0.8))
+    mund = np.minimum(np.minimum(mouth_only0(qh) * S, punkte * S), nasenrand)
+    # -- schwarz: Kappe (Hinterkopf) und Wangenstreifen am Kopf; Rückendecke, Schwanzringe, Bein- und Keulenstreifen
+    wangen = np.full(len(q), 1e3, np.float32)
+    phih = np.arctan2(np.abs(xh), -(yh - HEAD_C0[1]))
+    for zi, w in ((101.0, 2.4), (108.5, 2.2)):
+        wangen = np.minimum(wangen, strich(phih, zh, zi + 4.0 * (phih - 1.0), w, 1.05, 2.3, 0.3, 0.45))
+    schwarz_kopf = np.maximum(np.minimum(R['cap'], wangen * S), kopf)
+    t = chain_param(q, TAIL_PTS0)
+    # Schwanz wie beim echten Milow: neun schmale dunkle Ringe, dunkle Spitze
+    ring = np.abs(((t * 9.0 + 0.25) % 1.0) - 0.5) * (95.0 / 9.0) - 2.1
+    ring = ring + (1 - sstep(0.08, 0.12, t)) * 5
+    ring = np.minimum(ring, (0.95 - t) * 95.0)
+    ring = np.maximum(ring, chain(q, TAIL_PTS0, [r + 3 for r in TAIL_R0]))
+    bein = np.full(len(q), 1e3, np.float32)
+    for sx in (-1, 1):                      # Vorderbeine: zwei kurze Striche außen
+        lx = sx * x - 12.0
+        legang = np.arctan2(lx, -(y + 21))
+        for zi, sd in ((20.0, 0.3), (29.0, 1.1)):
+            st = strich(legang, z, zi + 1.2 * np.sin(legang * 2 + sd), 2.0, 0.1, 2.4, 0.4, 0.3)
+            bein = np.minimum(bein, st + (1 - sstep(8, 12, sx * x)) * 5)
+        ang = np.arctan2(z - 20, -(y - 12)); rr = np.sqrt((y - 12) ** 2 + (z - 20) ** 2)   # Keulen: zwei Bögen
+        side = sstep(14, 22, sx * x)
+        for Rk, w in ((7.5, 2.6), (15.0, 3.0)):
+            bein = np.minimum(bein, strich(ang, rr, Rk, w, 0.15, 2.5, 0.3, 0.3) + (1 - side) * 5)
+    schwarz_koerper = np.maximum(np.minimum(np.minimum(R['saddle'], ring * S), bein * S), koerper)
+    nur_zone = lambda d: np.maximum(d, zw - (zt + FUGE_T - FUGE_S))
+    M = {'p_mund': nur_zone(np.maximum(mund, kopf)),
+         'p_nase': nur_zone(np.maximum(P['nose'] - 0.2, kopf)),
+         'p_weiss': nur_zone(np.minimum(weiss_kopf, weiss_koerper)),
+         'p_polster': nur_zone(polster),
+         'p_schwarz': nur_zone(np.minimum(schwarz_kopf, schwarz_koerper))}
+    # Steckteile erst über der Zone
+    for k in ('ears', 'cap', 'saddle'):
+        M[k] = np.maximum(R[k], (zt + FUGE_T) - zw)
+    M['blaze'] = R['blaze']
+    return M
 
 # Reihenfolge = Vorrang; Art: 'groove' = Rille, 'solid' = Vollteil, 'shell' = 2,4-mm-Schale; Teil = Steckteil-Name
 EINLEGER_PRIORITY = ['mouth', 'nose', 'chin', 'paws', 'blaze', 'ears', 'cap', 'saddle']
@@ -577,6 +676,10 @@ EINLEGER_COLOR = {'mouth': 'black', 'nose': 'beige', 'chin': 'white', 'paws': 'w
                   'ears': 'black', 'cap': 'black', 'saddle': 'black'}
 EINLEGER_ART = {'mouth': 'groove', 'nose': 'solid', 'chin': 'shell', 'paws': 'solid', 'blaze': 'shell',
                 'ears': 'solid', 'cap': 'shell', 'saddle': 'shell'}
+if MISCH:   # unten gedruckte Farben ('paint'), darüber nur noch Blässe, Kopfkappe (mit Ohren) und Rückendecke
+    EINLEGER_PRIORITY = ['p_mund', 'p_nase', 'p_weiss', 'p_polster', 'p_schwarz', 'blaze', 'ears', 'cap', 'saddle']
+    EINLEGER_COLOR.update({'p_mund': 'black', 'p_nase': 'beige', 'p_weiss': 'white', 'p_polster': 'beige', 'p_schwarz': 'black'})
+    EINLEGER_ART.update({k: 'paint' for k in ('p_mund', 'p_nase', 'p_weiss', 'p_polster', 'p_schwarz')})
 EINLEGER_TEIL = {'nose': 'Nase', 'chin': 'Kinn', 'paws': 'Pfote', 'blaze': 'Blaesse', 'ears': 'Kopfkappe',
                  'cap': 'Kopfkappe', 'saddle': 'Rueckendecke'}
 

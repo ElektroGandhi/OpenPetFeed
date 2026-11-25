@@ -34,12 +34,12 @@ def mindist(a, b):
         best = min(best, float(d.min()))
     return best
 
-def walls(m, z, keep=None):
+def walls(m, z, keep=None, min_hole=1.0):
     """slice at height z: (thinnest outer wall = hole to outer boundary, thinnest web between two holes);
     keep(points) -> mask: only these parts of the hole boundaries count"""
     loops = [np.asarray(p) for p in m.slice(z).to_polygons()]
     outer = [lp for lp in loops if area(lp) > 0]
-    holes = [lp for lp in loops if area(lp) < 0 and abs(area(lp)) > 1.0]   # ignore slivers at feature ends
+    holes = [lp for lp in loops if area(lp) < 0 and abs(area(lp)) > min_hole]   # ignore slivers at feature ends
     if not holes or not outer: return None, None
     if keep is not None:
         holes = [d[keep(d)] for d in (dense(h) for h in holes)]
@@ -56,7 +56,8 @@ hw, hh, r, n0, n1 = P['shaft']
 n_plate = P['plate_n']   # in front of it the frame recess: its rim carries nothing
 # only the shaft and the cavity count here (w > -13); where the cable channel leaves the cavity
 # downwards and enters the neck socket is checked in part 2
-res = [(n, *walls(head_local, n, lambda q: q[:, 1] > -13.0)) for n in np.arange(n_plate + 0.3, n1 + 21.5, 0.5) + 0.05]
+# Stiftbohrungen der Steckteile (< 30 mm² im Schnitt) zählen hier nicht: sie münden schräg in ihre Tasche
+res = [(n, *walls(head_local, n, lambda q: q[:, 1] > -13.0, 30.0)) for n in np.arange(n_plate + 0.3, n1 + 21.5, 0.5) + 0.05]
 res = [x for x in res if x[1] is not None]
 print('Kopf, Wand um Brillenschacht und Stecker-Hohlraum (je 0,5 mm tiefer):')
 print('   ', ', '.join(f'{w:.1f}' for _, w, _ in res), 'mm')

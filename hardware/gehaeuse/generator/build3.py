@@ -78,6 +78,7 @@ else:
         taken = Manifold(); cut = Manifold(); pockets = {}
         for k in C.PRIORITY:
             art = C.EINLEGER_ART[k]
+            if art == 'paint': continue          # gedruckte Farben (AMS-Zone): unten nach den Steckteilen
             reg = to_manifold(vol[k])
             if art == 'groove':
                 cut = cut + (groove ^ reg)
@@ -94,8 +95,21 @@ else:
             pockets[k] = pk
             taken = taken + pk
         # Rand über der Trennfläche bleibt Grundmaterial (Wand um die Halsbuchse), dort sitzt kein Steckteil
+        # Mischdruck: Farben der AMS-Zone als Haut (HAUT_T tief), ohne Taschen; Vorrang wie in C.PRIORITY
+        painted = Manifold(); paint_parts = {}
+        if getattr(C, 'MISCH', False):
+            haut = total - to_manifold(vol['body'] + C.HAUT_T)
+            for k in C.PRIORITY:
+                if C.EINLEGER_ART[k] != 'paint': continue
+                part = (haut ^ to_manifold(vol[k])) - painted - taken - cut
+                painted = painted + part
+                c = C.EINLEGER_COLOR[k]
+                paint_parts[c] = paint_parts.get(c, Manifold()) + part
+            print('gedruckte Farben', {c: round(m.volume()) for c, m in paint_parts.items()}, f'{time.time() - t0:.0f}s')
         rand = Manifold.cube([200.0, 200.0, RAND_H]).translate([-100.0, -100.0, Z_CUT])
-        colorparts = {C.BASE_COLOR: (total - taken - cut) + ((total ^ rand) - cut)}
+        colorparts = {C.BASE_COLOR: (total - taken - cut - painted) + ((total ^ rand) - cut - painted - taken)}
+        for c, m in paint_parts.items():
+            colorparts[c] = colorparts.get(c, Manifold()) + m
         pieces = {k: m - cut for k, m in pieces.items() if m.volume() > 1}
         print('Steckteile', {k: round(m.volume()) for k, m in pieces.items()}, f'{time.time() - t0:.0f}s')
     else:
@@ -333,8 +347,18 @@ def clean(m, minvol=2.0):
     for c in m.decompose():
         if c.volume() >= minvol: out = out + c
     return out
-head_parts = {c: clean(m) for c, m in head_parts.items()}
-body_parts = {c: clean(m) for c, m in body_parts.items()}
+def clean_farben(parts):
+    out = {}; rest = Manifold()
+    for c, m in parts.items():
+        keep = Manifold()
+        for comp in m.decompose():
+            if comp.volume() >= 2.0 or c == C.BASE_COLOR: keep = keep + comp
+            else: rest = rest + comp
+        out[c] = keep
+    if C.BASE_COLOR in out: out[C.BASE_COLOR] = out[C.BASE_COLOR] + rest
+    return {c: m for c, m in out.items() if m.volume() > 0.5}
+head_parts = clean_farben(head_parts)
+body_parts = clean_farben(body_parts)
 H_all = (total ^ above) - head_cut_w - channel - peg_socket
 B_all = (total ^ below) - channel - body_cav - usb_body_cut + (peg - channel)
 
@@ -442,11 +466,15 @@ if pieces:
                     hole = (cyl_between(P + d_ * 1.5, P - d_ * (SOCKEL_H + 0.3), SOCKEL_R + 0.15)
                             + cyl_between(P + d_ * 1.5, P - d_ * h_d, r_hole))
                     hole_tr = cyl_between(P - d_ * (SOCKEL_H + 0.4), P - d_ * h_d, r_hole)
+                    # Wandreserve: Bohrung und Senkung, um 1,6 mm aufgedickt, dürfen keinen Hohlraum berühren
+                    hole_fat = (cyl_between(P + d_ * 0.5, P - d_ * (SOCKEL_H + 0.3 + 1.6), SOCKEL_R + 0.15 + 1.6)
+                                + cyl_between(P + d_ * 0.5, P - d_ * (h_d + 1.6), r_hole + 1.6))
                 if name == 'Pfote': hole_tr = cyl_between(P + np.array([0, 0, 0.5]), P + np.array([0, 0, HOLE_D]), r_hole)
+                if name == 'Pfote': hole_fat = cyl_between(P - np.array([0, 0, 3.3]), P + np.array([0, 0, HOLE_D + 1.6]), r_hole + 1.6)
                 if (root ^ blob).volume() < (0.8 if name == 'Pfote' else 0.5) * root.volume(): grund['Fuß nicht im Teil'] += 1; continue
                 if any(np.linalg.norm(np.asarray(P) - np.asarray(q_)) < 9.0 for q_ in pins): grund['zu nah'] += 1; continue
                 if (hole_tr ^ base).volume() < 0.9 * hole_tr.volume(): grund['Bohrung nicht im Grundkörper'] += 1; continue
-                if (hole ^ side_cut[side]).volume() > 0.01: grund['Bohrung trifft Hohlraum'] += 1; continue
+                if (hole_fat ^ side_cut[side]).volume() > 0.01: grund['Bohrung zu nah am Hohlraum'] += 1; continue
                 pins.append(P); blob = blob + peg_; holes = holes + hole
             if side == 'head': head_parts[B0] = head_parts[B0] - holes
             else: body_parts[B0] = body_parts[B0] - holes
@@ -461,7 +489,11 @@ if pieces:
         parts_[B0] = max(comps, key=lambda c: c.volume())
         rest = sum(c.volume() for c in comps) - parts_[B0].volume()
         if rest > 0.5: print(f'lose Splitter entfernt: {rest:.1f} mm3')
-    H_all, B_all = head_parts[B0], body_parts[B0]
+    # ganzer Kopf / Körper = alle Farben (die gedruckte Farbhaut ist Material); Steckteile sind eigene Teile
+    H_all = Manifold.batch_boolean(list(head_parts.values()), m3.OpType.Add)
+    B_all = Manifold.batch_boolean(list(body_parts.values()), m3.OpType.Add)
+    # die Union lässt an den Farbgrenzen Splitter ohne Volumen zurück: nur das eigentliche Teil behalten
+    H_all = max(H_all.decompose(), key=lambda c: c.volume()); B_all = max(B_all.decompose(), key=lambda c: c.volume())
     for nm, st in stueck.items():
         other = H_all if st['side'] == 'head' else B_all
         print(f'Kollision {nm:13s}/Grundkörper [mm3]: {round((st["mesh"] ^ other).volume(), 3)}')

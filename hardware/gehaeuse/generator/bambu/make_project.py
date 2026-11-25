@@ -1,6 +1,7 @@
 """Lässt Bambu Studio (CLI) selbst ein natives Projekt bauen: STL-Teile -> Objekte mit Filament je Teil,
 farbige Filament-Presets, Drucker+Prozess, slicen, als Projekt-3MF exportieren."""
 import json, os, subprocess, sys, glob
+import numpy as np
 import os as _os
 # Arbeitsordner mit entpacktem Bambu-Studio-AppImage (squashfs-root/), stubs/, gl/, proj/ (siehe README.md)
 B = _os.environ.get('BAMBU_WORK', _os.path.expanduser('~/bambu-work'))
@@ -11,8 +12,13 @@ BLOCK = sys.argv[4] if len(sys.argv) > 4 else None   # Ordner mit Stützensperre
 P = f'{B}/squashfs-root/resources/profiles/BBL'
 MACH = {'X1C': 'Bambu Lab X1 Carbon 0.4 nozzle', 'P1S': 'Bambu Lab P1S 0.4 nozzle', 'A1': 'Bambu Lab A1 0.4 nozzle'}[printer]
 PROC = {'X1C': '0.20mm Standard @BBL X1C', 'P1S': '0.20mm Standard @BBL X1C', 'A1': '0.20mm Standard @BBL A1'}[printer]
-FARBE = sys.argv[5] if len(sys.argv) > 5 else None   # eine Druckplatte = eine Farbe (Steckteile)
+FARBE = sys.argv[5] if len(sys.argv) > 5 else None   # Farbe der Druckplatte (Steckteile: eine Farbe je Platte)
+SLOT = {'braun': 1, 'schwarz': 2, 'weiss': 3, 'beige': 4}   # Reihenfolge wie flatten_presets.COLORS / AMS-Slots
 files = sorted(glob.glob(f'{STL}/*.stl'))
+farbe_von = lambda f: os.path.basename(f)[:-4].rsplit('_', 1)[-1]
+# Mischplatte: Teile in mehreren Farben (Kopf und Körper mit gedruckten Farben unten) -> alle Filamente laden,
+# jedes Teil bekommt seinen AMS-Slot
+MISCH = FARBE is not None and any(farbe_von(f) != FARBE for f in files)
 onames = sorted({os.path.basename(f)[:-4].split('__')[0] for f in files},
                 key=lambda n: (n not in ('Kater_Koerper', 'Kater_Kopf'), n))
 OBJ = {n: i + 1 for i, n in enumerate(onames)}
@@ -38,7 +44,7 @@ for on in onames:
 objs = []
 for f in files:
     oname, pname = os.path.basename(f)[:-4].split('__')
-    o = {'path': f, 'count': 1, 'filaments': [1], 'assemble_index': [OBJ[oname]],
+    o = {'path': f, 'count': 1, 'filaments': [SLOT[farbe_von(f)] if MISCH else 1], 'assemble_index': [OBJ[oname]],
          'pos_x': [POS[oname][0]], 'pos_y': [POS[oname][1]], 'pos_z': [0.0]}
     objs.append(o)
 # Stützensperren als Teil des jeweiligen Objekts: keine Stützen in geschlossenen Hohlräumen
@@ -51,13 +57,21 @@ for f in sorted(glob.glob(f'{BLOCK}/*__*.stl')) if BLOCK and os.path.isdir(BLOCK
                  'pos_x': [POS[oname][0]], 'pos_y': [POS[oname][1]], 'pos_z': [0.0]})
 os.makedirs(out, exist_ok=True)
 json.dump({f'assemble_{i}': n for n, i in OBJ.items()}, open(f'{out}/names.json', 'w'), indent=1)
+if MISCH: open(f'{out}/misch', 'w').close()
 assemble = {'plates': [{'plate_name': 'Milow', 'need_arrange': False, 'objects': objs}]}
 aj = f'{B}/proj/assemble_{printer}.json'
 json.dump(assemble, open(aj, 'w'), indent=1)
-fils = ';'.join(sorted(glob.glob(f'{B}/proj/fil_{printer}_*_{FARBE}.json' if FARBE else f'{B}/proj/fil_{printer}_*.json')))
+fils = ';'.join(sorted(glob.glob(f'{B}/proj/fil_{printer}_*_{FARBE}.json' if FARBE and not MISCH else f'{B}/proj/fil_{printer}_*.json')))
+print('Mischplatte' if MISCH else 'einfarbig', fils)
+proc = f'{B}/proj/process_{printer}.json'
+if MISCH:   # Reinigungsturm des AMS fest rechts neben den Teilen (nicht auf Teilen, nicht in der Sperrzone vorn links)
+    xmax = max(POS[on][0] + float(size[on][1][0]) for on in onames); ymin = Y0
+    pj = json.load(open(proc)); pj['wipe_tower_x'] = [str(round(xmax + GAP + 6, 1))]; pj['wipe_tower_y'] = [str(ymin + 60)]
+    proc = f'{B}/proj/process_{printer}_misch.json'; json.dump(pj, open(proc, 'w'), indent=1)
+    print('Reinigungsturm bei', pj['wipe_tower_x'], pj['wipe_tower_y'])
 env = dict(os.environ, LD_LIBRARY_PATH=f'{B}/squashfs-root/bin:{B}/stubs', LC_ALL='C')
 cmd = [f'{B}/squashfs-root/bin/bambu-studio', '--datadir', f'{B}/data', '--debug', '2',
-       '--load-settings', f'{B}/proj/machine_{printer}.json;{B}/proj/process_{printer}.json',
+       '--load-settings', f'{B}/proj/machine_{printer}.json;{proc}',
        '--load-filaments', fils, '--load-assemble-list', aj,
        '--slice', '0', '--outputdir', out, '--export-3mf', f'Milow_{printer}_roh.3mf']
 r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=1800)

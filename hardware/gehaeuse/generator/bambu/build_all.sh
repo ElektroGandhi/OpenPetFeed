@@ -33,7 +33,8 @@ print('   Slicen:', r['error_string'] or 'ok', '| Farbwechsel', pl.get('filament
       '| Filament g', [round(f['total_used_g']) for f in pl['filaments']], f"| Druckzeit {pl['total_predication'] / 3600:.1f} h")
 sys.exit(1 if r['return_code'] else 0)
 PY
-        $PY "$here/objcheck.py" "$f/plate_1.gcode" "$f/Milow_${p}_$farbe.3mf" "$farbe"
+        if [ -e "$w/misch" ]; then $PY "$here/objcheck.py" "$f/plate_1.gcode" "$f/Milow_${p}_$farbe.3mf"
+        else $PY "$here/objcheck.py" "$f/plate_1.gcode" "$f/Milow_${p}_$farbe.3mf" "$farbe"; fi
         if [ -d "$plate/sperre" ]; then $PY "$here/support_check.py" "$f/plate_1.gcode" "$f/Milow_${p}_$farbe.3mf" || rc=1; fi
         cp "$f/Milow_${p}_$farbe.3mf" "$DST/"
     done

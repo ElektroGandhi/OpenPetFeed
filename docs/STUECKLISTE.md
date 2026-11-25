@@ -15,17 +15,21 @@
 
 ## Druck (Gehäuse „Milow“)
 
-Vier Druckplatten, je eine Farbe – kein Farbwechsel, kein AMS nötig (Bambu PLA):
+Drei Druckplatten (Bambu PLA). Nur die braune Platte braucht das AMS: Kopf und Körper sind in den unteren 22,4 mm
+mehrfarbig (Schnauze, Nase, Kinn, Wangenstreifen, Pfoten, Schwanz), darüber einfarbig braun mit Steckteilen.
+Schwarz und Weiß sind einfarbige Platten ohne Farbwechsel.
 
 | Platte | Filament | Teile | Druckzeit P1S/X1C¹ | Menge¹ |
 |---|---|---|---:|---:|
-| braun | Matte Dark Brown `#7D6556` | Kater-Körper, Kater-Kopf | ≈ 3,0 h | ≈ 81 g |
-| schwarz | Matte Charcoal `#000000` | Rückendecke, Kopfkappe mit Ohren, Brille, USB-Einsatz | ≈ 2,3 h | ≈ 33 g |
-| weiß | Matte Ivory White `#FFFFFF` | Blässe, Kinn, 2 Pfoten-Teile | ≈ 1,0 h | ≈ 13 g |
-| beige | Basic Beige `#F7E6DE` | Nase | ≈ 0,1 h | < 1 g |
+| braun (AMS, 4 Spulen) | Matte Dark Brown `#7D6556` + Schwarz, Weiß, Beige | Kater-Körper, Kater-Kopf | ≈ 10,8 h | ≈ 118 g braun, je ≈ 20 g schwarz / weiß, ≈ 28 g beige |
+| schwarz | Matte Charcoal `#000000` | Rückendecke, Kopfkappe mit Ohren, Brille, USB-Einsatz | ≈ 2,0 h | ≈ 28 g |
+| weiß | Matte Ivory White `#FFFFFF` | Blässe | ≈ 0,6 h | ≈ 6 g |
 
-¹ Aus dem Slicer (Bambu Studio 02.08.02.61, 0,2-mm-Schichten). Zusammen ≈ 6,4 h und ≈ 128 g (A1: 3,6 h / 2,6 h /
-1,1 h / 0,2 h, zusammen ≈ 7,5 h); die Platten lassen sich auf verschiedene Tage verteilen.
+Beige: Basic Beige `#F7E6DE` (nur Schnurrhaarpolster und Nase).
+
+¹ Aus dem Slicer (Bambu Studio 02.08.02.61, 0,2-mm-Schichten). Die braune Platte hat 252 Farbwechsel; die Mengen von
+Schwarz, Weiß und Beige dort sind überwiegend Spülung und Reinigungsturm (gedruckt werden nur je 2 bis 6 g). A1: 11,0 h /
+2,3 h / 0,6 h. Kein Druck dauert länger als 11 h; die Platten lassen sich auf verschiedene Tage verteilen.
 
 ## Werkzeug
 - Lötkolben (Stiftleiste am Board, Kabel an der Micro-USB-Platine), Seitenschneider, Abisolierzange

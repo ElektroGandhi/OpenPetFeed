@@ -51,12 +51,12 @@ Rendered with the actual firmware code.</sub></p>
 | ❤️ **Favourite bowl** | The bowl that is eaten empty fastest after a refill. Or keep it simple: one big bowl across both load cells. |
 | 🔄 **Wireless updates** | New firmware over Wi-Fi from the app or from the SD card. If it does not start cleanly, the feeder goes back to the old one by itself. |
 | 💾 **SD card** | Optionally the whole history is also kept on a microSD card – then nothing is ever lost. |
-| 🖨️ **Print your own** | Large single-colour plug-in parts in Milow's colours: four short prints without filament changes, no AMS needed. Everything snaps or plugs together, no glue. |
+| 🖨️ **Print your own** | Fine details printed with the AMS at the bottom (muzzle, nose, paws, tail), large single-colour plug-in parts above. No print takes longer than 11 h. Everything snaps or plugs together, no glue. |
 
 ## How it works
 
-<p align="center"><img src="docs/bilder/napf.svg" width="440" alt="The feeder: arch with microchip reader, lid and two bowls on load cells"></p>
-<p align="center"><i>This is the feeder: arch with microchip reader, lid, two bowls on load cells (own drawing, labels in German).</i></p>
+<p align="center"><img src="docs/bilder/napf.png" width="520" alt="The feeder: flat white tray with grey mat, inclined ring with microchip reader, clear side panels, split bowl with the lid flipped open"></p>
+<p align="center"><i>This is the feeder: the cat puts its head through the ring (microchip reader inside), the clear lid flips back and opens the split bowl; load cells underneath weigh the food. Rendered from the manufacturer's dimensions (32 × 23 × 20 cm), without branding.</i></p>
 
 ```mermaid
 flowchart LR
@@ -70,7 +70,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 ## Build one in 5 steps
 
-1. **Print** – open `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (or `X1C`, `A1`; one plate per colour: `_braun`, `_schwarz`, `_weiss`, `_beige`) in Bambu Studio and print, about 6.5 h in total without filament changes.
+1. **Print** – open `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (or `X1C`, `A1`; three plates: `_braun` with AMS about 11 h, `_schwarz` 2 h, `_weiss` 0.6 h) in Bambu Studio and print.
 2. **Flash** – connect the board via USB-C and flash a single file (see [below](#flashing-the-firmware)).
 3. **Assemble** – screw the display into the glasses, pull two wires through the cat, solder the micro-USB socket, snap everything together.
 4. **Wi-Fi** – on first start Milow shows the setup network and its own password. Connect your phone, enter your home Wi-Fi.

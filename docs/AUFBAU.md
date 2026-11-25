@@ -5,12 +5,13 @@ Zeitbedarf: ca. 6,5 h Druck (vier Platten, je höchstens 3 h), 1 h Löten und Zu
 
 ## 1. Gehäuse drucken
 1. Für jede Farbe die passende Projektdatei aus `hardware/gehaeuse/3mf/` in Bambu Studio öffnen und drucken:
-   `Milow_<Drucker>_braun.3mf`, `_schwarz`, `_weiss`, `_beige` (Drucker: X1C, P1S oder A1; fertig eingestellt und
-   gesliced, je ein Filament, kein Farbwechsel).
+   `Milow_<Drucker>_braun.3mf`, `_schwarz`, `_weiss` (Drucker: X1C, P1S oder A1; fertig eingestellt und gesliced).
+   Die braune Platte braucht das AMS mit vier Spulen (Slot 1 braun, 2 schwarz, 3 weiß, 4 beige) und dauert knapp
+   11 h; schwarz und weiß sind einfarbig.
    Andere Slicer: `Milow_Standard.3mf` (Farben als 3MF-Materialien) oder die STLs in `stl/` –
    dann Stützen nur außen setzen: Körper „nur vom Druckbett“ (normale, keine Baumstützen), Kopf ohne Stützen in
    Halsbuchse, Kabelkanal, Hohlraum hinter dem Display und Brillenschacht.
-2. Filamente und Mengen: [Stückliste](STUECKLISTE.md). Jede Platte braucht nur eine Spule.
+2. Filamente und Mengen: [Stückliste](STUECKLISTE.md).
 3. Stützen entfernen (außen an Kopf und Körper, an den Innenseiten der Steckteile). In den Hohlräumen gibt es keine.
 
 ## 2. Firmware aufspielen
@@ -29,9 +30,9 @@ Später kommt man an die USB-C-Buchse, indem man die Brille aus dem Kopf zieht (
 3. Die Micro-USB-Platine **noch nicht** anlöten – die offenen Enden müssen erst durch den Kater.
 
 ## 4. Zusammenbauen (alles rastet oder steckt)
-0. **Steckteile einsetzen** – jedes in seine Tasche, die Stifte zeigen die Richtung: in den Körper die Pfoten (von
-   unten), die Blässe (von vorn) und die Rückendecke (von hinten); in den Kopf das Kinn (von unten), die Nase (von
-   vorn) und die Kopfkappe (von hinten oben aufsetzen, die Stirnstreifen und Kopfseiten-Zacken federn kurz auf).
+0. **Steckteile einsetzen** – jedes in seine Tasche, die Stifte zeigen die Richtung: in den Körper die Blässe (von
+   vorn) und die Rückendecke (von hinten); auf den Kopf die Kopfkappe (von hinten oben aufsetzen, die Stirnstreifen
+   und Kopfseiten-Zacken federn kurz auf). Schnauze, Nase, Kinn und Pfoten sind schon farbig gedruckt.
    Fest andrücken, bis die Teile bündig sitzen; die Quetschrippen der Stifte halten sie.
 1. **Display → Brille:** Display von vorne in die Brille legen, von hinten mit 4 × M2 × 4 in die Abstandsbolzen
    schrauben. Die Stiftleiste ragt durch die Öffnung nach hinten.

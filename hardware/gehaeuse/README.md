@@ -1,29 +1,34 @@
 # Gehäuse „Milow“
 
-Milow als sitzender Cartoon-Kater nach dem echten Milow, etwa 13 cm hoch, aus **großen einfarbigen Steckteilen**:
-ein dunkelbrauner Grundkörper (Körper und Kopf), darauf eine schwarze Rückendecke, die an den Flanken in Tigerzacken
-ausläuft, eine schwarze Kopfkappe mit Ohren und drei Stirnstreifen, die weiße Blässe von der Kehle bis zum Bauch, ein
-weißes Kinn mit heller Schnauze, weiße Pfoten und eine beige Nase. Die Sonnenbrille ist das Waveshare-Display.
+Milow als sitzender Cartoon-Kater nach dem echten Milow, etwa 13 cm hoch, im **Mischdruck**:
 
-Jede Farbe ist eine eigene Druckplatte, es gibt **keinen Farbwechsel** (kein AMS nötig): jeder Druck dauert höchstens
-3 Stunden. Die Steckteile sitzen in 0,15 mm weiten Taschen und halten mit Stiften (Ø 3 mm, drei Quetschrippen) in
-Bohrungen des Grundkörpers – einstecken, nicht kleben. Alle übrigen Verbindungen rasten wie bisher.
+- **Unten mehrfarbig (AMS):** Kopf und Körper liegen auf derselben Platte. In den unteren 22,4 mm (Körper ab dem Bett,
+  Kopf ab der Halsnaht, knapp über die Nasenspitze) druckt das AMS die Details direkt in die Haut (2 mm tief): beige
+  Schnurrhaarpolster mit dunklen Punktreihen, beige Nase mit dunklem Rand, dunkler Strich zum Mund und Mundlinie, weißes
+  Kinn mit Unterlippe und Kehle, zwei dunkle Wangenstreifen, schwarzer Hinterkopf, weiße Socken an den Pfoten, dunkle
+  Bein- und Keulenstreifen, ein Schwanz mit neun schmalen Ringen und dunkler Spitze (liegt flach neben den Füßen).
+- **Oben einfarbig mit Steckteilen:** darüber ist alles dunkelbraun; die großen Farbflächen sind eigene, einfarbige
+  Teile – schwarze Rückendecke mit Tigerzacken an den Flanken, schwarze Kopfkappe mit Ohren und drei Stirnstreifen,
+  weiße Blässe von der Kehle bis zum Bauch. Sie sitzen in 0,15 mm weiten Taschen und halten mit Stiften (Ø 3 mm, drei
+  Quetschrippen) in Bohrungen des Grundkörpers – einstecken, nicht kleben.
+
+Weil beide Teile in denselben Schichten liegen, kosten die Details am Körper keine zusätzlichen Farbwechsel. Die
+braune Platte dauert knapp 11 h (252 Wechsel), Schwarz und Weiß sind einfarbig (2,0 h und 0,6 h). Die Sonnenbrille ist
+das Waveshare-Display. Alle übrigen Verbindungen rasten wie bisher.
 
 | Platte | Teil | Druckausrichtung | Stützen |
 |---|---|---|---|
-| braun | Kater_Koerper | aufrecht | normale Stützen nur vom Druckbett aus (innen bleibt alles frei) |
-| braun | Kater_Kopf | aufrecht auf der Halsfläche | Baumstützen außen; gesperrt: Halsbuchse, Kabelkanal, Hohlraum hinter dem Display, Brillenschacht |
+| braun + AMS | Kater_Koerper (braun, schwarz, weiß) | aufrecht | normale Stützen nur vom Druckbett aus (innen bleibt alles frei) |
+| braun + AMS | Kater_Kopf (braun, schwarz, weiß, beige) | aufrecht auf der Halsfläche | Baumstützen außen; gesperrt: Halsbuchse, Kabelkanal, Hohlraum hinter dem Display, Brillenschacht |
 | schwarz | Brille_Displaytraeger | Front nach unten | keine |
 | schwarz | USB_Einsatz | Deckplatte nach unten | keine |
 | schwarz | Rueckendecke (2,4 mm), Kopfkappe mit Ohren (1,6 mm, im Nacken 1,2 mm) | Außenseite oben | Baumstützen unter der Innenseite |
-| weiß | Blaesse (2,4 mm), Kinn (1,2–2,0 mm) | Außenseite oben | Baumstützen unter der Innenseite |
-| weiß | Pfote_1, Pfote_2 (je Vorderpfote + Fuß, voll) | auf der Sohle | keine |
-| beige | Nase (voll) | Außenseite oben | Baumstützen |
+| weiß | Blaesse (2,4 mm) | Außenseite oben | Baumstützen unter der Innenseite |
 
 **Einstecken:** jedes Teil hat eine Richtung (die Stifte zeigen sie an) – Rückendecke von hinten, Blässe von vorn,
-Pfoten von unten, Kinn von unten, Kopfkappe von hinten oben, Nase von vorn. Die Kopfkappe greift mit den Stirnstreifen
-und den Zacken an den Kopfseiten über die Rundung: beim Aufsetzen federn sie kurz auf (etwa 11 % der Fläche).
-Die Nase sitzt als Zapfen ohne Stift, bei Bedarf ein Tropfen Kleber.
+Kopfkappe von hinten oben. Die Kopfkappe greift mit den Stirnstreifen und den Zacken an den Kopfseiten über die
+Rundung: beim Aufsetzen federn sie kurz auf (etwa 12 % der Fläche). Rückendecke und Kopfkappe beginnen 0,2 mm über
+der AMS-Zone; darunter ist dieselbe Fläche schon schwarz gedruckt.
 
 ![Vorschau](bilder/vorschau.png)
 ![Milow von allen Seiten](bilder/streifen_vorschau.png)

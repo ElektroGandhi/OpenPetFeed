@@ -3,6 +3,23 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 1.4.0 – 2026-11-25
+**Mischdruck: unten Details per AMS, oben Steckteile.** Die filigranen Pfoten-Steckteile fallen weg.
+- Kopf und Körper sind in den unteren 22,4 mm mehrfarbig gedruckt (Körper ab dem Bett, Kopf ab der Halsnaht bis knapp
+  über die Nase), nach Fotos des echten Milow: beige Schnurrhaarpolster mit dunklen Punktreihen, beige Nase mit dunklem
+  Rand, dunkler Strich zum Mund und Mundlinie, weißes Kinn mit Unterlippe und Kehle, dunkle Wangenstreifen, weiße
+  Socken an den Pfoten, Bein- und Keulenstreifen, Schwanz mit neun schmalen Ringen und dunkler Spitze. Der Schwanz
+  liegt flacher und bleibt ganz in dieser Zone.
+- Darüber einfarbig dunkelbraun mit drei Steckteilen: Rückendecke, Kopfkappe mit Ohren (beide ab 0,2 mm über der Zone)
+  und Blässe (bis ganz unten, damit Weiß nicht in jeder Schicht steht).
+- Drei Platten: braun mit AMS (P1S/X1C 10,8 h, A1 11,0 h, 252 Farbwechsel), schwarz 2,0 h, weiß 0,6 h. Die beige
+  Platte entfällt.
+- Bambu-Pipeline: Mischplatte mit vier Filamenten, jedes Teil auf seinem AMS-Slot, Reinigungsturm fest rechts neben
+  den Teilen. Stiftbohrungen halten jetzt 1,6 mm Wand zu jedem Hohlraum (`wall_check.py`: ≥ 1,68 mm).
+- README: der Napf als 3D-Render nach Herstellermaßen und Produktfotos, ohne Marke (`docs/bilder/napf.png`, Quelle
+  `docs/bilder/quelle/napf_render.py`, Blender).
+- Firmware unverändert 1.3.0.
+
 ## 1.3.0 – 2026-11-25
 **Milow aus großen Steckteilen – ohne Farbwechsel.** Statt eines 28-Stunden-AMS-Drucks vier kurze Drucke, je eine Farbe.
 - Grundkörper (Körper und Kopf) in Matte Dark Brown. Farbflächen als eigene, einfarbige Steckteile nach Fotos des

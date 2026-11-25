@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-1.3.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-1.4.0-e8873a">
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/Cloud-keine-2fa592">
 <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
@@ -52,12 +52,12 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 | ❤️ **Lieblingsschale** | Welche Schale nach dem Befüllen am schnellsten leer ist. Oder ganz einfach: eine große Schale über beide Wiegezellen. |
 | 🔄 **Updates ohne Kabel** | Neue Firmware per WLAN aus der App oder von der SD-Karte. Startet sie nicht sauber, kehrt der Napf von selbst zur alten zurück. |
 | 💾 **SD-Karte** | Auf Wunsch landet der ganze Verlauf zusätzlich auf einer microSD-Karte – dann geht nie etwas verloren. |
-| 🖨️ **Zum Nachdrucken** | Große einfarbige Steckteile in Milows Farben: vier kurze Drucke ohne Farbwechsel, kein AMS nötig. Alles rastet oder steckt, nichts wird geklebt. |
+| 🖨️ **Zum Nachdrucken** | Unten feine Details per AMS (Schnauze, Nase, Pfoten, Schwanz), darüber große einfarbige Steckteile. Kein Druck dauert länger als 11 h. Alles rastet oder steckt, nichts wird geklebt. |
 
 ## So funktioniert's
 
-<p align="center"><img src="docs/bilder/napf.svg" width="440" alt="Der Napf: Futterautomat mit Bogen und Chip-Leser, Klappe und zwei Schalen auf Wiegezellen"></p>
-<p align="center"><i>So sieht der Napf aus: Bogen mit Chip-Leser, Klappe, zwei Schalen auf Wiegezellen (eigene Zeichnung).</i></p>
+<p align="center"><img src="docs/bilder/napf.png" width="520" alt="Der Futterautomat: flache weiße Wanne mit grauer Matte, schräg aufsteigendes Ringband mit Chip-Leser, durchsichtige Seitenscheiben, geteilte Schale mit hochgeklapptem Deckel"></p>
+<p align="center"><i>So sieht der Napf aus: Die Katze steckt den Kopf durch das Ringband (darin der Chip-Leser), der durchsichtige Deckel klappt nach hinten auf und gibt die geteilte Schale frei; darunter wiegen Wiegezellen das Futter. Gerendert nach Herstellermaßen (32 × 23 × 20 cm), ohne Marke.</i></p>
 
 ```mermaid
 flowchart LR
@@ -71,7 +71,7 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 
 ## Nachbauen in 5 Schritten
 
-1. **Drucken** – `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (oder `X1C`, `A1`; je Farbe eine Platte: `_braun`, `_schwarz`, `_weiss`, `_beige`) in Bambu Studio öffnen und drucken, zusammen ca. 6,5 h ohne Farbwechsel.
+1. **Drucken** – `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (oder `X1C`, `A1`; drei Platten: `_braun` mit AMS ca. 11 h, `_schwarz` 2 h, `_weiss` 0,6 h) in Bambu Studio öffnen und drucken.
 2. **Flashen** – Board per USB-C an den Rechner, eine Datei aufspielen (siehe [unten](#firmware-flashen)).
 3. **Zusammenstecken** – Display in die Brille schrauben, zwei Kabel durch den Kater ziehen, Micro-USB-Buchse anlöten, alles einrasten.
 4. **WLAN** – Milow zeigt beim ersten Start Netzname und sein eigenes Passwort an. Handy verbinden, Heim-WLAN eintragen.
