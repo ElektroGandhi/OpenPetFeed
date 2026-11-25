@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 360" role="img" aria-label="Der Futterautomat mit zwei Schalen, Klappe und Chip-Erkennung (eigene Zeichnung, ohne Marke)">
+  <title>Der Napf (eigene Zeichnung)</title>
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6f4f0"/><stop offset="1" stop-color="#d9d5cf"/>
+    </linearGradient>
+    <linearGradient id="arch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9aa0a6"/><stop offset="1" stop-color="#6f757b"/>
+    </linearGradient>
+    <linearGradient id="lid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9ced3" stop-opacity=".95"/><stop offset="1" stop-color="#aab1b8" stop-opacity=".95"/>
+    </linearGradient>
+  </defs>
+  <rect width="520" height="360" rx="22" fill="#fbf5ec"/>   <!-- heller Grund: lesbar auch im Dunkelmodus -->
+  <!-- Schatten -->
+  <ellipse cx="260" cy="322" rx="205" ry="20" fill="#000" opacity=".12"/>
+  <!-- Grundgehäuse (Wanne mit Wiegezellen) -->
+  <path d="M70 230 Q70 214 86 212 L434 212 Q450 214 450 230 L440 300 Q438 314 422 315 L98 315 Q82 314 80 300 Z"
+        fill="url(#body)" stroke="#5b5f63" stroke-width="3"/>
+  <!-- Bogen hinten: die Katze steckt den Kopf von vorn hinein, der Chipleser im Bogen erkennt sie -->
+  <path d="M96 214 L96 120 Q96 52 260 52 Q424 52 424 120 L424 214 L392 214 L392 128 Q392 86 260 86 Q128 86 128 128 L128 214 Z"
+        fill="url(#arch)" stroke="#4b5055" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Chip-Leser angedeutet (Wellen im Bogen) -->
+  <g fill="none" stroke="#e7ebef" stroke-width="3" stroke-linecap="round" opacity=".9">
+    <path d="M236 70 Q260 60 284 70"/><path d="M244 78 Q260 71 276 78"/>
+  </g>
+  <!-- zwei Schalen auf der Wanne: links türkis, rechts orange (wie in der App) -->
+  <ellipse cx="190" cy="214" rx="62" ry="17" fill="#2a9d8f" stroke="#1d6f66" stroke-width="3"/>
+  <path d="M128 214 Q132 252 190 254 Q248 252 252 214" fill="#2a9d8f" stroke="#1d6f66" stroke-width="3"/>
+  <ellipse cx="190" cy="212" rx="50" ry="11" fill="#8a5a33"/>
+  <g fill="#b9844f"><circle cx="174" cy="210" r="5"/><circle cx="192" cy="207" r="5"/><circle cx="208" cy="211" r="5"/></g>
+  <ellipse cx="330" cy="214" rx="62" ry="17" fill="#e8873a" stroke="#a65a1f" stroke-width="3"/>
+  <path d="M268 214 Q272 252 330 254 Q388 252 392 214" fill="#e8873a" stroke="#a65a1f" stroke-width="3"/>
+  <ellipse cx="330" cy="212" rx="50" ry="11" fill="#c0654f"/>
+  <!-- Klappe (offen, nach hinten geschwenkt) -->
+  <path d="M136 196 Q150 150 260 146 Q370 150 384 196 L366 200 Q352 168 260 166 Q168 168 154 200 Z"
+        fill="url(#lid)" stroke="#5b5f63" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Bedientaste -->
+  <circle cx="420" cy="290" r="8" fill="#c9ced3" stroke="#5b5f63" stroke-width="2"/>
+  <!-- Beschriftungen -->
+  <g font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="15" fill="#2a2018">
+    <text x="18" y="40">Bogen mit Chip-Leser</text>
+    <path d="M110 46 L150 74" stroke="#2a2018" stroke-width="1.5" fill="none"/>
+    <text x="388" y="40">Klappe</text>
+    <path d="M410 46 L360 164" stroke="#2a2018" stroke-width="1.5" fill="none"/>
+    <text x="40" y="350">links: Schale 1</text>
+    <path d="M100 336 L160 252" stroke="#2a2018" stroke-width="1.5" fill="none"/>
+    <text x="370" y="350">rechts: Schale 2</text>
+    <path d="M430 336 L360 252" stroke="#2a2018" stroke-width="1.5" fill="none"/>
+    <text x="196" y="300" font-size="13" fill="#5b5f63">Wiegezellen unter den Schalen</text>
+  </g>
+</svg>

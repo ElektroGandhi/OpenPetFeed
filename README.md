@@ -56,6 +56,9 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 
 ## So funktioniert's
 
+<p align="center"><img src="docs/bilder/napf.svg" width="440" alt="Der Napf: Futterautomat mit Bogen und Chip-Leser, Klappe und zwei Schalen auf Wiegezellen"></p>
+<p align="center"><i>So sieht der Napf aus: Bogen mit Chip-Leser, Klappe, zwei Schalen auf Wiegezellen (eigene Zeichnung).</i></p>
+
 ```mermaid
 flowchart LR
     N["🥣 Feeder Connect<br/>(der Napf)"] <-- "Funk (IEEE 802.15.4)" --> M["🐈 Milow<br/>ESP32-C6 + Display"]

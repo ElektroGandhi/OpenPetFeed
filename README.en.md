@@ -55,6 +55,9 @@ Rendered with the actual firmware code.</sub></p>
 
 ## How it works
 
+<p align="center"><img src="docs/bilder/napf.svg" width="440" alt="The feeder: arch with microchip reader, lid and two bowls on load cells"></p>
+<p align="center"><i>This is the feeder: arch with microchip reader, lid, two bowls on load cells (own drawing, labels in German).</i></p>
+
 ```mermaid
 flowchart LR
     N["🥣 Feeder Connect<br/>(the bowl)"] <-- "radio (IEEE 802.15.4)" --> M["🐈 Milow<br/>ESP32-C6 + display"]

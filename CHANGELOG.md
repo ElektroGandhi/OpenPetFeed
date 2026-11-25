@@ -17,6 +17,7 @@ Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 - App-Icon, Logo, Stimmungsgesichter und Maskottchen in den Farben des neuen Drucks.
 - Werkzeuge: `farbwechsel.py` (schätzt Farbwechsel und Druckzeit aus dem Modell), Schnitte zeigen Taschen und Stifte.
 - Firmware 1.3.0: Web-App mit den neuen Icons, sonst wie 1.2.x.
+- README: eigene Zeichnung des Napfs (`docs/bilder/napf.svg`), damit man ihn wiedererkennt.
 
 ## 1.2.3 – 2026-11-24
 Das Repo zeigt Milow in den Farben des gedruckten Gehäuses (die vier Filamente im AMS).
