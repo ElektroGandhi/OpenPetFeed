@@ -4,13 +4,16 @@ from matplotlib.path import Path
 from matplotlib.patches import PathPatch
 from manifold3d import Manifold, Mesh
 d = pickle.load(open(sys.argv[1], 'rb'))
-COL = {'fur': '#ae835b', 'black': '#151515', 'light': '#f7e6de', 'white': '#f0f0f0', 'glasses': '#3050c0', 'cradle': '#20a050'}
+COL = {'black': '#151515', 'caramel': '#ae835b', 'white': '#f0f0f0', 'brown': '#7d6556', 'beige': '#f7e6de',
+       'glasses': '#3050c0', 'cradle': '#20a050'}
 mk = lambda vf: Manifold(Mesh(vert_properties=vf[0].astype(np.float32), tri_verts=vf[1].astype(np.uint32)))
 M = []
 for grp in ('head', 'body'):
     for c, vf in d[grp].items(): M.append((c, mk(vf)))
 M.append(('glasses', mk(d['glasses']).transform(d['loc2world'])))
 M.append(('cradle', mk(d['cradle']).transform(d['cr2world'])))
+for nm, st in d.get('stuecke', {}).items():          # Steckteile in Einbaulage (Taschen, Stifte, Bohrungen)
+    M.append((st['color'], mk(st['mesh'])))
 def plot_sec(ax, rot, h, title, xl, yl):
     for c, m in M:
         mm = m.rotate(rot) if rot else m

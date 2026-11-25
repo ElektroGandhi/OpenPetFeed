@@ -3,6 +3,21 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 1.3.0 – 2026-11-25
+**Milow aus großen Steckteilen – ohne Farbwechsel.** Statt eines 28-Stunden-AMS-Drucks vier kurze Drucke, je eine Farbe.
+- Grundkörper (Körper und Kopf) in Matte Dark Brown. Farbflächen als eigene, einfarbige Steckteile nach Fotos des
+  echten Milow: schwarze Rückendecke mit Tigerzacken an den Flanken, schwarze Kopfkappe mit Ohren und drei
+  Stirnstreifen, weiße Blässe (Kehle bis Bauch), weißes Kinn mit heller Schnauze, weiße Pfoten, beige Nase.
+- Steckteile sitzen in 0,15 mm weiten Taschen und halten mit Stiften (Ø 3 mm, drei Quetschrippen) in Bohrungen;
+  Stiftsockel unter dünnen Schalen. Schalen 2,4 mm (Körper), 1,6 mm (Kopf), 1,2 mm im Nacken; Kopfteile erst 3 mm
+  über der Halsnaht – Wand um die Halsbuchse und über dem Steckerhohlraum ≥ 1,68 mm.
+- Bambu-Projekte je Drucker und Farbe (`Milow_<Drucker>_<farbe>.3mf`): P1S/X1C braun 3,0 h, schwarz 2,3 h, weiß
+  1,0 h, beige 0,1 h (A1 zusammen ≈ 7,5 h); keine Stützen in Hohlräumen. Teile mit festen Plätzen (14 mm Abstand,
+  außerhalb der Sperrzone vorn links).
+- App-Icon, Logo, Stimmungsgesichter und Maskottchen in den Farben des neuen Drucks.
+- Werkzeuge: `farbwechsel.py` (schätzt Farbwechsel und Druckzeit aus dem Modell), Schnitte zeigen Taschen und Stifte.
+- Firmware 1.3.0: Web-App mit den neuen Icons, sonst wie 1.2.x.
+
 ## 1.2.3 – 2026-11-24
 Das Repo zeigt Milow in den Farben des gedruckten Gehäuses (die vier Filamente im AMS).
 - Maskottchen `docs/bilder/milow.svg`, App-Icon, Logo und Stimmungsgesichter in der App: Karamell-Fell, schwarze

@@ -10,8 +10,8 @@ os.makedirs(outdir, exist_ok=True)
 d = pickle.load(open(src, 'rb'))
 ZC = d['z_cut']
 
-FIL = [('karamell', 'fur', '#AE835B'), ('schwarz', 'black', '#000000'), ('beige', 'light', '#F7E6DE'),
-       ('weiss', 'white', '#FFFFFF')]   # Milows Farben = die vier Bambu-PLA-Spulen im AMS
+# Filamente (Bambu PLA): Grundkörper Matte Dark Brown, Einleger Matte Charcoal / Matte Ivory White / Basic Beige
+FIL = [('braun', 'brown', '#7D6556'), ('schwarz', 'black', '#000000'), ('weiss', 'white', '#FFFFFF'), ('beige', 'beige', '#F7E6DE')]
 SLOT = {key: i + 1 for i, (_, key, _) in enumerate(FIL)}
 NAME = {key: n for (n, key, _) in FIL}
 HEX = {key: hx for (_, key, hx) in FIL}
@@ -36,6 +36,34 @@ OBJECTS = [
     ('Brille_Displaytraeger', [('Brille_schwarz', 'black', glasses_p)], (72.0, 196.0), 0.0),
     ('USB_Einsatz', [('USB_Einsatz_schwarz', 'black', cradle_p)], (186.0, 200.0), 0.0),
 ]
+
+# ---------------------------------------------------------------- Steckteile (einfarbig, je in Druckausrichtung)
+def rot_to_z(dv):
+    """Drehung, die die Einsteckrichtung d (nach außen) auf +z legt: Außenseite oben, Stifte nach unten"""
+    a = np.asarray(dv, float) / np.linalg.norm(dv); b = np.array([0.0, 0.0, 1.0])
+    v = np.cross(a, b); c = float(a @ b); sn = np.linalg.norm(v)
+    if sn < 1e-9: return np.eye(3) if c > 0 else np.diag([1.0, -1.0, -1.0])
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + K + K @ K * ((1 - c) / sn ** 2)
+STUECKE = d.get('stuecke', {})
+stueck_w = {nm: mk(st['mesh']) for nm, st in STUECKE.items()}
+for nm, st in STUECKE.items():
+    m = stueck_w[nm]
+    if not nm.startswith('Pfote'):
+        m = m.transform(np.hstack([rot_to_z(st['d']), np.zeros((3, 1))]))
+    bb = m.bounding_box()
+    m = m.translate([-(bb[0] + bb[3]) / 2, -(bb[1] + bb[4]) / 2, -bb[2]])
+    OBJECTS.append((nm, [(f'{nm}_{NAME[st["color"]]}', st['color'], m)], (0.0, 0.0), 0.0))
+# Druckplatten je Farbe (kein Farbwechsel): Objektname -> Farbe des Objekts
+PLATTE = {o: plist[0][1] for o, plist, _, _ in OBJECTS}
+# Plätze der Steckteile in der Standard-3MF: Reihen unterhalb der Grundteile (nicht überlappend)
+xc, yc, row_h = 10.0, -20.0, 0.0
+for i, (oname, plist, pos, z0) in enumerate(OBJECTS):
+    if oname not in STUECKE: continue
+    bb = plist[0][2].bounding_box(); w, h = bb[3] - bb[0], bb[4] - bb[1]
+    if xc + w > 250: xc, yc, row_h = 10.0, yc - row_h - 8.0, 0.0
+    OBJECTS[i] = (oname, plist, (xc + w / 2, yc - h / 2), z0)
+    xc += w + 8.0; row_h = max(row_h, h)
 
 def mesh_xml(v, f):
     out = io.StringIO()
@@ -71,15 +99,24 @@ for oi, (oname, plist, (px, py), _) in enumerate(OBJECTS):
         res.append(f'<object id="{next_id}" type="model" name="{pname}" pid="{MAT_ID}" pindex="{mat_index[key]}">\n{mesh_xml(v, f)}\n</object>\n')
         comp.append(next_id); next_id += 1
         write_stl(os.path.join(stl_dir, f'{oname}__{pname}.stl'), v + [px, py, 0], f)
+        if STUECKE:   # zusätzlich je Druckplatte (eine Farbe je Platte, für die Bambu-Projekte)
+            pd = os.path.join(outdir, 'platten', NAME[PLATTE[oname]], 'stl'); os.makedirs(pd, exist_ok=True)
+            write_stl(os.path.join(pd, f'{oname}__{pname}.stl'), v, f)
     if oname == 'Kater_Kopf' and 'head_blocker' in d:
         # Stützensperre (für die Bambu-Projekte, nicht für den Druck): gleiche Lage wie der Kopf
         os.makedirs(os.path.join(outdir, 'sperre'), exist_ok=True)
         v, f = arr(mk(d['head_blocker']).translate([0, 0, -ZC]))
         write_stl(os.path.join(outdir, 'sperre', 'Kater_Kopf__Stuetzsperre.stl'), v - c0 + [px, py, 0], f)
+        if STUECKE:
+            sd_ = os.path.join(outdir, 'platten', NAME[PLATTE[oname]], 'sperre'); os.makedirs(sd_, exist_ok=True)
+            write_stl(os.path.join(sd_, 'Kater_Kopf__Stuetzsperre.stl'), v - c0, f)
     if oname == 'Kater_Koerper' and 'body_cavities' in d:   # Sperre auch in den Hohlräumen des Körpers
         os.makedirs(os.path.join(outdir, 'sperre'), exist_ok=True)
         v, f = arr(mk(d['body_cavities']))
         write_stl(os.path.join(outdir, 'sperre', 'Kater_Koerper__Stuetzsperre.stl'), v - c0 + [px, py, 0], f)
+        if STUECKE:
+            sd_ = os.path.join(outdir, 'platten', NAME[PLATTE[oname]], 'sperre'); os.makedirs(sd_, exist_ok=True)
+            write_stl(os.path.join(sd_, 'Kater_Koerper__Stuetzsperre.stl'), v - c0, f)
     res.append(f'<object id="{next_id}" type="model" name="{oname}">\n<components>\n' +
                ''.join(f' <component objectid="{cid}"/>\n' for cid in comp) + '</components>\n</object>\n')
     items.append(f' <item objectid="{next_id}" transform="1 0 0 0 1 0 0 0 1 {px:.3f} {py:.3f} 0"/>\n')
@@ -109,6 +146,9 @@ def scene(explode=0.0):
     gl = glasses_p.translate([0, 0, -explode * 0.8]); dl = display_loc.translate([0, 0, -explode * 1.6])
     sc.append(('black', xf(gl, L2W).translate([0, 0, explode]))); sc.append(('glass', xf(dl, L2W).translate([0, 0, explode])))
     sc.append(('black', mk(d['cradle']).transform(d['cr2world']).translate([0, explode * 0.9, 0])))
+    for nm, st in STUECKE.items():   # Steckteile: entlang ihrer Einsteckrichtung herausgezogen
+        dz = explode if st['side'] == 'head' else 0.0
+        sc.append((st['color'], stueck_w[nm].translate((np.asarray(st['d']) * explode * 0.7 + [0, 0, dz]).tolist())))
     return [(c, arr(m)) for c, m in sc]
 
 def render(sc, az, el, res=560, ext=80.0, center=(0, -4, 66)):
@@ -151,7 +191,7 @@ scx = scene(28.0)
 fig, axs = plt.subplots(1, 2, figsize=(12, 7))
 for ax, (a, e) in zip(axs, [(30, 12), (150, 20)]):
     ax.imshow(render(scx, a, e, ext=95, center=(0, -15, 80))); ax.axis('off')
-plt.suptitle('Explosionsansicht: Körper | Kopf | Brille | Display'); plt.tight_layout()
+plt.suptitle('Explosionsansicht: Körper | Kopf | Brille | Display' + (' | Steckteile' if STUECKE else '')); plt.tight_layout()
 plt.savefig(os.path.join(outdir, 'explosion.png'), dpi=80); plt.close()
 thumb = render(sc0, 30, 15, res=512)
 tp = os.path.join(outdir, '_t.png'); plt.imsave(tp, thumb); thumb_png = open(tp, 'rb').read(); os.remove(tp)

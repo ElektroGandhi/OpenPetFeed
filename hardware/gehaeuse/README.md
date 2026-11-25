@@ -1,17 +1,29 @@
 # Gehäuse „Milow“
 
-Milow als sitzender Cartoon-Kater nach dem echten Milow, gedruckt mit vier Filamenten: karamellfarbenes Fell mit breiten
-schwarzen Streifen und fast schwarzem Rücken, weißes Kinn, weiße Kehle und V-Latz, weiße Pfoten, beiges Bauchband,
-beige Backen und Innenohren, schwarze Nase; innen ist alles schwarz (Karamell nur als 2-mm-Haut); alle Farbgrenzen fransen wie Fell aus; etwa 13 cm hoch – mit seinem schwarzen Streifen genau
-auf der Wirbelsäule (am Kopf schmal, über dem Rücken breit, zum Schwanz wieder schmal). Die Sonnenbrille ist das
-Waveshare-Display. Vier Teile, alle Verbindungen rasten (PLA), nichts wird geklebt:
+Milow als sitzender Cartoon-Kater nach dem echten Milow, etwa 13 cm hoch, aus **großen einfarbigen Steckteilen**:
+ein dunkelbrauner Grundkörper (Körper und Kopf), darauf eine schwarze Rückendecke, die an den Flanken in Tigerzacken
+ausläuft, eine schwarze Kopfkappe mit Ohren und drei Stirnstreifen, die weiße Blässe von der Kehle bis zum Bauch, ein
+weißes Kinn mit heller Schnauze, weiße Pfoten und eine beige Nase. Die Sonnenbrille ist das Waveshare-Display.
 
-| Teil | Druckausrichtung | Stützen |
-|---|---|---|
-| Kater_Koerper | aufrecht | normale Stützen nur vom Druckbett aus (innen bleibt alles frei) |
-| Kater_Kopf | aufrecht auf der Halsfläche | Baumstützen außen (Kinn/Wangen); gesperrt: Halsbuchse, Kabelkanal, Hohlraum hinter dem Display, Brillenschacht |
-| Brille_Displaytraeger | Front nach unten | keine |
-| USB_Einsatz (schwarz, Rückenfarbe) | Deckplatte nach unten | keine |
+Jede Farbe ist eine eigene Druckplatte, es gibt **keinen Farbwechsel** (kein AMS nötig): jeder Druck dauert höchstens
+3 Stunden. Die Steckteile sitzen in 0,15 mm weiten Taschen und halten mit Stiften (Ø 3 mm, drei Quetschrippen) in
+Bohrungen des Grundkörpers – einstecken, nicht kleben. Alle übrigen Verbindungen rasten wie bisher.
+
+| Platte | Teil | Druckausrichtung | Stützen |
+|---|---|---|---|
+| braun | Kater_Koerper | aufrecht | normale Stützen nur vom Druckbett aus (innen bleibt alles frei) |
+| braun | Kater_Kopf | aufrecht auf der Halsfläche | Baumstützen außen; gesperrt: Halsbuchse, Kabelkanal, Hohlraum hinter dem Display, Brillenschacht |
+| schwarz | Brille_Displaytraeger | Front nach unten | keine |
+| schwarz | USB_Einsatz | Deckplatte nach unten | keine |
+| schwarz | Rueckendecke (2,4 mm), Kopfkappe mit Ohren (1,6 mm, im Nacken 1,2 mm) | Außenseite oben | Baumstützen unter der Innenseite |
+| weiß | Blaesse (2,4 mm), Kinn (1,2–2,0 mm) | Außenseite oben | Baumstützen unter der Innenseite |
+| weiß | Pfote_1, Pfote_2 (je Vorderpfote + Fuß, voll) | auf der Sohle | keine |
+| beige | Nase (voll) | Außenseite oben | Baumstützen |
+
+**Einstecken:** jedes Teil hat eine Richtung (die Stifte zeigen sie an) – Rückendecke von hinten, Blässe von vorn,
+Pfoten von unten, Kinn von unten, Kopfkappe von hinten oben, Nase von vorn. Die Kopfkappe greift mit den Stirnstreifen
+und den Zacken an den Kopfseiten über die Rundung: beim Aufsetzen federn sie kurz auf (etwa 11 % der Fläche).
+Die Nase sitzt als Zapfen ohne Stift, bei Bedarf ein Tropfen Kleber.
 
 ![Vorschau](bilder/vorschau.png)
 ![Milow von allen Seiten](bilder/streifen_vorschau.png)
@@ -20,9 +32,9 @@ Waveshare-Display. Vier Teile, alle Verbindungen rasten (PLA), nichts wird gekle
 ## Dateien
 | Ordner | Inhalt |
 |---|---|
-| `3mf/` | Bambu-Studio-Projekte für **X1C, P1S, A1** (4 Filamente mit Farbe, Stützen samt Sperren, von Bambu Studio 02.08.02.61 erzeugt und gesliced) und `Milow_Standard.3mf` (Standard-3MF mit Farbmaterialien für andere Slicer) |
-| `stl/` | jedes Farbteil einzeln, in Druckposition (zusammen importieren = ein Objekt je Teil) |
-| `bilder/` | Ansichten, Schnitte durch die Rastverbindungen, Einsteck-Simulation, Farben aus dem echten G-Code |
+| `3mf/` | Bambu-Studio-Projekte `Milow_<Drucker>_<farbe>.3mf` für **X1C, P1S, A1**, je eine Platte pro Farbe (braun, schwarz, weiss, beige; Stützen samt Sperren, von Bambu Studio 02.08.02.61 erzeugt und gesliced) und `Milow_Standard.3mf` (alle Teile mit Farbmaterialien für andere Slicer) |
+| `stl/` | jedes Teil einzeln, in Druckausrichtung |
+| `bilder/` | Ansichten, Explosionsansicht mit den Steckteilen, Schnitte durch Rastverbindungen, Taschen und Stifte, Einsteck-Simulation |
 | `generator/` | parametrisches Modell (Python), aus dem alles erzeugt wird |
 
 ## Rastverbindungen

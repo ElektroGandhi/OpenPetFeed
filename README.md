@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-1.2.3-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-1.3.0-e8873a">
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/Cloud-keine-2fa592">
 <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
@@ -52,7 +52,7 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 | ❤️ **Lieblingsschale** | Welche Schale nach dem Befüllen am schnellsten leer ist. Oder ganz einfach: eine große Schale über beide Wiegezellen. |
 | 🔄 **Updates ohne Kabel** | Neue Firmware per WLAN aus der App oder von der SD-Karte. Startet sie nicht sauber, kehrt der Napf von selbst zur alten zurück. |
 | 💾 **SD-Karte** | Auf Wunsch landet der ganze Verlauf zusätzlich auf einer microSD-Karte – dann geht nie etwas verloren. |
-| 🖨️ **Zum Nachdrucken** | Fertige Bambu-Projekte für X1C, P1S und A1 mit 4 Filamenten in Milows Farben. Alles rastet, nichts wird geklebt. |
+| 🖨️ **Zum Nachdrucken** | Große einfarbige Steckteile in Milows Farben: vier kurze Drucke ohne Farbwechsel, kein AMS nötig. Alles rastet oder steckt, nichts wird geklebt. |
 
 ## So funktioniert's
 
@@ -68,7 +68,7 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 
 ## Nachbauen in 5 Schritten
 
-1. **Drucken** – `hardware/gehaeuse/3mf/Milow_X1C.3mf` (oder `_P1S`, `_A1`) in Bambu Studio öffnen und drucken, ca. 28 h.
+1. **Drucken** – `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (oder `X1C`, `A1`; je Farbe eine Platte: `_braun`, `_schwarz`, `_weiss`, `_beige`) in Bambu Studio öffnen und drucken, zusammen ca. 6,5 h ohne Farbwechsel.
 2. **Flashen** – Board per USB-C an den Rechner, eine Datei aufspielen (siehe [unten](#firmware-flashen)).
 3. **Zusammenstecken** – Display in die Brille schrauben, zwei Kabel durch den Kater ziehen, Micro-USB-Buchse anlöten, alles einrasten.
 4. **WLAN** – Milow zeigt beim ersten Start Netzname und sein eigenes Passwort an. Handy verbinden, Heim-WLAN eintragen.
@@ -97,23 +97,23 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
-- ✅ **Firmware 1.2.3 läuft auf dem echten Board**, installiert per WLAN mit automatischem Rückfall. Der Napf meldet
+- ✅ **Firmware 1.3.0 läuft auf dem echten Board**, installiert per WLAN mit automatischem Rückfall. Der Napf meldet
   Milows Chipnummer bei jeder Mahlzeit. Dazu viele Tests ohne Board (Display-Simulator, Web-App, MQTT, Statistik,
   Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code).
 - 🧪 SD-Karte und große Schale sind am echten Napf noch ungetestet.
-- 🖨️ **Das Gehäuse ist noch nicht gedruckt.** Passungen bitte am ersten Druck prüfen.
+- 🖨️ **Das Gehäuse ist noch nicht gedruckt.** Passungen der Steckteile und Rastungen bitte am ersten Druck prüfen.
 - ❓ Zielgewicht und Schließverzögerung werden gesendet; ob der Napf darauf reagiert, ist noch nicht geprüft.
 
 Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Firmware flashen
 
-`firmware/` enthält die fertige Firmware **1.2.3** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
+`firmware/` enthält die fertige Firmware **1.3.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
 
 **Erstinstallation** (eine Datei, setzt alle Einstellungen zurück):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.2.3-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.3.0-komplett.bin
 ```
 
 **Von 1.0.0 / 1.1.0 auf 1.2.x, einmalig per USB** (neue Speicheraufteilung mit zwei Programmbereichen; Kopplung, WLAN,

@@ -139,6 +139,7 @@ def parts0(q, qh):
     P['grooves'] = g
     return P
 
+COMIC = True           # Comic-Look: Streifen nur an Seiten und Rücken, keine Brust-„Halsketten“
 STRIPE_WMUL = 2.0      # globaler Breitenfaktor der Tigerstreifen (echter Milow: breit, fast schwarzer Rücken)
 KOPF_LO = 1.08
 RUMPF_LO = 0.85        # ab welchem Winkel (0 = Bauchmitte) die Rumpfstreifen beginnen
@@ -164,11 +165,11 @@ def body_stripes0(q):
         seed = i * 1.7 + (side > 0) * 0.9
         c = zi + 2.6 * np.sin(phi * 2.6 + seed) + 1.2 * np.sin(phi * 6.1 + 2 * seed)
         lo = RUMPF_LO + 0.12 * np.sin(seed * 3.1)         # Startwinkel variiert (natürlicher)
-        if zi >= 58:                                       # Oberkörper: Streifen greifen weiter nach vorn
+        if zi >= 58 and not COMIC:                        # Oberkörper: Streifen greifen weiter nach vorn
             lo = 0.45 + 0.1 * np.sin(seed * 2.3)
         d = np.minimum(d, tiger(phi, z, c, w, lo, np.pi + 0.35, 0.45, 0.05, seed))
     # Brust: 3 V-förmige 'Tabby-Halsketten', in der Mitte offen, Enden spitz
-    for zc, w, sd in ((68.0, 2.1, 2.9), (74.5, 2.1, 0.5), (81.0, 1.9, 1.7)):
+    for zc, w, sd in (() if COMIC else ((68.0, 2.1, 2.9), (74.5, 2.1, 0.5), (81.0, 1.9, 1.7))):
         front = sstep(-14, -22, y)                         # nur auf der Vorderseite
         st = tiger(np.abs(x), z, zc + 0.42 * np.abs(x) + 0.8 * np.sin(np.abs(x) * 0.6 + sd), w, 2.5, 19.0, 0.35, 0.35, sd)
         d = np.minimum(d, st + (1 - front) * 5)
@@ -194,6 +195,50 @@ def body_stripes0(q):
     near_tail = chain(q, TAIL_PTS0, [r + 3 for r in TAIL_R0])
     d = np.minimum(d, np.maximum(ring, near_tail))
     d = np.minimum(d, sph(q, TAIL_PTS0[-1], 6.5))
+    return d
+
+# ---------------------------------------------------------------- Comic-Streifen (Schwarz auf Karamell)
+# Wenige, kräftige, symmetrische Formen mit spitzen Enden, alle innerhalb der Schwarz-Bänder (Druckzeit):
+# Flanken-Hiebe, Bögen um die Keulen, Ringe am Schwanz, Wangenstriche, zwei Streifen am Hinterkopf.
+# Breiten = halbe Breite in Design-Einheiten.
+def strich(along, across, c, w, lo, hi, t_lo=0.3, t_hi=0.3):
+    t = (along - lo) / (hi - lo)
+    env = sstep(0.0, t_lo, t) * (1 - sstep(1 - t_hi, 1.0, t))
+    return np.abs(across - c) - w * env + (1 - env) * 0.8
+
+def comic_streifen0(q, qh):
+    x, y, z = q[:, 0], q[:, 1], q[:, 2]
+    d = np.full(len(q), 1e3, np.float32)
+    phi = np.arctan2(np.abs(x), -(y - 4.0))                  # 0 = vorne, pi = Rücken
+    # Flanken-Hiebe: vom Rücken schräg nach vorn-unten (Band 28-46 mm)
+    for ztop, w in ((59.5, 3.2), (50.5, 3.0)):
+        c = ztop - 5.5 * (np.pi - phi)
+        d = np.minimum(d, strich(phi, z, c, w, 1.0, np.pi - 0.16, 0.5, 0.1))
+    # Keulen: zwei Bögen um den Oberschenkel
+    for sx in (-1, 1):
+        ang = np.arctan2(z - 20, -(y - 12))
+        rr = np.sqrt((y - 12) ** 2 + (z - 20) ** 2)
+        side = sstep(14, 22, sx * x)
+        for R, w in ((7.5, 3.0), (15.0, 3.4)):
+            d = np.minimum(d, strich(ang, rr, R, w, 0.15, 2.5, 0.3, 0.3) + (1 - side) * 5)
+    # Schwanz: fünf breite Ringe, Ansatz und Spitze schwarz
+    t = chain_param(q, TAIL_PTS0)
+    ring = np.abs(((t * 5.0 + 0.3) % 1.0) - 0.5) * (95.0 / 5.0) - 3.6
+    ring = ring + (1 - sstep(0.12, 0.18, t)) * 5
+    near_tail = chain(q, TAIL_PTS0, [r + 3 for r in TAIL_R0])
+    d = np.minimum(d, np.maximum(ring, near_tail))
+    # Rückenstreifen (Milows Markenzeichen): kurz und gerade auf der Wirbelsäule, spitz auslaufend (Band 28-46 mm)
+    back = sstep(np.pi - 0.55, np.pi - 0.35, phi)
+    d = np.minimum(d, strich(z, x, 0.0, 3.6, 37.0, 63.0, 0.3, 0.3) + (1 - back) * 6)
+    # Kopf: Hinterkopf - zwei Streifen um den Hinterkopf (Band 28-46 mm)
+    xh, yh, zh = qh[:, 0], qh[:, 1], qh[:, 2]
+    phih = np.arctan2(np.abs(xh), -(yh - HEAD_C0[1]))
+    for zi, w in ((127.0, 2.9), (136.5, 2.7)):
+        d = np.minimum(d, strich(phih, zh, zi + 2.0 * (phih - 2.4), w, 1.7, np.pi + 0.05, 0.45, 0.02))
+    # Wangen: zwei schräge Striche hinter der Schnauze, steigen nach hinten an
+    for zi, w in ((100.5, 3.0), (109.0, 2.8)):
+        c = zi + 4.0 * (phih - 1.0)
+        d = np.minimum(d, strich(phih, zh, c, w, 0.95, 2.3, 0.25, 0.5))
     return d
 
 # Rückenstreifen (wie bei Milow): ein schwarzer Streifen genau auf der Wirbelsäule - am Kopf schmal, über dem Rücken
@@ -440,9 +485,106 @@ def fell(q, amp=0.8):
     ph = (q @ _FELL_K.T) * _FELL_F + np.arange(6, dtype=np.float32) * 1.7
     return amp * np.sin(ph).sum(1) / 2.2
 
+# ---------------------------------------------------------------- Druckzeit: Farben nur in wenigen Höhenbändern
+# Kopf und Körper liegen nebeneinander auf der Druckplatte. Druckhöhe = z (Körper) bzw. z - DRUCK_SCHNITT (Kopf, der
+# um die Schnitthöhe versetzt gedruckt wird). Jede Farbe in einer Schicht kostet einen Farbwechsel (~1,5 min).
+# Grundfarbe und Kern Karamell. Schwarz steckt in 0-20 mm ohnehin (Brille, USB-Klappe, Mund/Nase bis 22 mm) und in
+# 28-46 mm (Brillenbügel am Kopf): nur dort liegen auch die (wenigen) schwarzen Streifen. Weiß: Pfoten und Kinn
+# (unten) und der Kragen im LATZ_BAND (Innenohren in Fellfarbe). Schichten ohne Schwarz und Weiß sind rein karamell.
+# Prüfen: farbwechsel.py (Schätzung) und bambu/build_all.sh (echter Slicer).
+DRUCK_SCHNITT = 61.5
+SCHWARZ_BAENDER = [(0.0, 23.5), (28.0, 46.0)]
+LATZ_BAND = (50.0, 62.0)
+FELL_AMP = 0.0            # Comic-Look: glatte Farbgrenzen (0.8 = fellartig ausgefranst)
+
+def druckhoehe(p):
+    z = p[:, 2]
+    return np.where(z < DRUCK_SCHNITT, z, z - DRUCK_SCHNITT)
+
+def im_band(zp, bands):
+    """> 0 innerhalb eines Bandes (Abstand zum nächsten Rand in mm), < 0 außerhalb"""
+    d = np.full(len(zp), -1e3, np.float32)
+    for a, b in bands:
+        d = np.maximum(d, np.minimum(zp - a, b - zp))
+    return d
+
+# ---------------------------------------------------------------- Einleger (große einfarbige Steckteile)
+# Grundkörper und Kopf dunkelbraun; Farbflächen sind eigene Teile, die in Taschen eingeklipst werden (build3.py).
+# Aufteilung nach Fotos des echten Milow: schwarze Rückendecke mit Tigerzacken an den Flanken, schwarze Kopfkappe
+# (Hinterkopf, Scheitel, Ohren, Brillenbügel, drei Stirnstreifen), weiße Blässe (Kehle, Brust, Bauch), weißes
+# Kinn mit heller Schnauze, weiße Pfoten, Nase und Innenohren beige.
+EINLEGER = True
+
+def einleger_regionen(p, P):
+    q, qh = P['_q'], P['_qh']
+    x, y, z = q[:, 0], q[:, 1], q[:, 2]
+    phi = np.arctan2(np.abs(x), -(y - 4.0))                    # 0 = vorne, pi = Rücken
+    hinten = np.pi - phi                                       # 0 = Wirbelsäule
+    R = {}
+    # Rückendecke: breiter Kern über den Rücken (Nacken bis Schwanzansatz) ...
+    w = 0.74 + 0.12 * np.sin(z * 0.11) + 0.09 * np.sin(z * 0.53 + (x > 0) * 1.1)
+    w = w * sstep(8.0, 20.0, z)
+    kern = (hinten - w) * 22.0
+    # ... und Tigerzacken, die schräg nach vorn-unten über die Flanken laufen
+    zacken = np.full(len(q), 1e3, np.float32)
+    for i, z0 in enumerate((27.0, 37.0, 47.0, 57.0, 67.0, 76.0)):
+        sd = i * 1.3 + (x > 0) * 0.7
+        c = z0 - 7.0 * (hinten - 0.5) + 1.2 * np.sin(hinten * 4.0 + sd)
+        tip = 1.42 + 0.08 * np.sin(sd * 2.1)
+        zacken = np.minimum(zacken, strich(hinten, z, c, 3.6 - 0.15 * i, 0.4, tip, 0.05, 0.65))
+    R['saddle'] = np.maximum(np.minimum(kern, zacken), z - DRUCK_SCHNITT / S) * S   # nur am Körper (unter dem Halsschnitt)
+    # Kopfkappe: Hinterkopf und Scheitel (hinter der Stirn), Brillenbügel, drei Stirnstreifen
+    xh, yh, zh = qh[:, 0], qh[:, 1], qh[:, 2]
+    phih = np.arctan2(np.abs(xh), -(yh - HEAD_C0[1]))
+    rand = 1.15 + 0.12 * np.sin(zh * 0.31 + (xh > 0) * 0.9)          # welliger Rand der Kappe
+    kappe = np.maximum((np.pi - phih - rand) * 30.0, -(zh - 88.0))
+    # Zacken an den Kopfseiten (hinter der Brille nach vorn auslaufend)
+    for i, z0 in enumerate((104.0, 116.0, 129.0)):
+        sd = i * 1.7 + (xh > 0) * 0.6
+        c = z0 - 4.0 * (np.pi - phih - 1.0) + 1.0 * np.sin(phih * 5 + sd)
+        kappe = np.minimum(kappe, strich(np.pi - phih, zh, c, 3.0, 0.9, 1.95, 0.05, 0.6))
+    scheitel = np.maximum(-(yh + 12.0), 146.0 - zh)
+    stirn = np.full(len(q), 1e3, np.float32)
+    for xi, sw, ln in ((-9.5, 2.8, 24), (0.0, 3.2, 28), (9.5, 2.8, 24)):
+        c = xi * (1 + 0.004 * (yh + 30))
+        stirn = np.minimum(stirn, strich(yh, xh, c, sw, -31, -31 + ln, 0.15, 0.4) + (1 - sstep(143, 148, zh)) * 5)
+    R['cap'] = np.minimum(np.minimum(kappe, scheitel), stirn) * S   # Brillenbügel: die schwarze Brille ist der Rahmen
+    # weiße Blässe: V von der Kehle über die Brust bis zum Bauch zwischen den Vorderbeinen
+    vee = np.abs(x) - (3.0 + 0.30 * (z - 8.0))
+    R['blaze'] = np.maximum(np.maximum(np.maximum(vee, (phi - 0.6) * 25.0), 8.0 - z), z - DRUCK_SCHNITT / S) * S   # nur am Körper
+    # Kinn und helle Schnauze (untere Hälfte der Schnurrhaarkissen)
+    R['chin'] = np.minimum(P['chin'] - 0.8, smax(P['jowls'] - 0.8, (zh - 99.0) * S, 0.6))
+    R['paws'] = np.minimum(P['paws'] - 0.3, P['feet'] - 0.3)
+    R['nose'] = P['nose'] - 0.6
+    inner_ear = None
+    for sx in (-1, 1):
+        a, b = EARS0[sx]
+        qq = qh.copy(); yo = a[1] - 4
+        qq[:, 1] = (qq[:, 1] - yo) * 1.9 + yo
+        a2 = (a[0] + sx * 0.5, yo, a[2] + 2); b2 = (a[0] + (b[0] - a[0]) * 0.8, yo + (b[1] - a[1]) * 1.9 * 0.8, a[2] + (b[2] - a[2]) * 0.8)
+        e = cone_seg(qq, a2, b2, 9.0, 1.0) / 1.9
+        inner_ear = e if inner_ear is None else np.minimum(inner_ear, e)
+    R['inner_ear'] = smax(inner_ear, qh[:, 1] - (EARS0[1][0][1] - 2.0), 0.5) * S
+    R['mouth'] = mouth0(qh) * S                                # Mund: Rille (Gravur) im Kinnstück
+    # Ohren ganz in Schwarz und als Vollteil an der Kappe, nur der Teil über der Kopfoberfläche (sonst ließe sich die
+    # Kappe nicht aufstecken: die Ohren stehen unterschiedlich schräg)
+    R['ears'] = smax(P['ears'], -head0(qh) * S, 0.4)
+    return R
+
+# Reihenfolge = Vorrang; Art: 'groove' = Rille, 'solid' = Vollteil, 'shell' = 2,4-mm-Schale; Teil = Steckteil-Name
+EINLEGER_PRIORITY = ['mouth', 'nose', 'chin', 'paws', 'blaze', 'ears', 'cap', 'saddle']
+EINLEGER_COLOR = {'mouth': 'black', 'nose': 'beige', 'chin': 'white', 'paws': 'white', 'blaze': 'white',
+                  'ears': 'black', 'cap': 'black', 'saddle': 'black'}
+EINLEGER_ART = {'mouth': 'groove', 'nose': 'solid', 'chin': 'shell', 'paws': 'solid', 'blaze': 'shell',
+                'ears': 'solid', 'cap': 'shell', 'saddle': 'shell'}
+EINLEGER_TEIL = {'nose': 'Nase', 'chin': 'Kinn', 'paws': 'Pfote', 'blaze': 'Blaesse', 'ears': 'Kopfkappe',
+                 'cap': 'Kopfkappe', 'saddle': 'Rueckendecke'}
+
 def regions(p, P=None):
     if P is None:
         P = body_parts(p)
+    if EINLEGER:
+        return einleger_regionen(p, P)
     q, qh, P0 = P['_q'], P['_qh'], P['_P0']
     R = {}
     R['temples'] = P['temples'] - 0.3
@@ -456,42 +598,46 @@ def regions(p, P=None):
         e = cone_seg(qq, a2, b2, 9.0, 1.0) / 1.9
         inner_ear = e if inner_ear is None else np.minimum(inner_ear, e)
     R['inner_ear'] = smax(inner_ear, qh[:, 1] - (EARS0[1][0][1] - 2.0), 0.5) * S
-    # wie beim echten Milow: weiße Pfoten, weißes Kinn und ein weißer Latz (V-förmig von der Kehle in die Brust),
-    # darunter ein warmer Ockerbauch; Ocker auch an den Backen neben der Nase
+    # wie beim echten Milow: weiße Pfoten, weißes Kinn und ein weißer Kragen (V von der Kehle in die Brust),
+    # wenige kräftige schwarze Streifen auf dem Karamell-Fell
     x, y, z = q[:, 0], q[:, 1], q[:, 2]
-    f = fell(q)
+    f = fell(q, FELL_AMP)
+    zp = druckhoehe(np.asarray(p, np.float32))
     # Latz: V von der Brust die Kehle hinauf bis unters Kinn. Seitlich begrenzt durch den Winkel zur Vorderseite
     # (folgt der Rundung), oben durch die Kinnlinie in Kopf-Koordinaten (folgt der Kopfneigung), damit Kehle und
     # Kinn ohne braunen Ring ineinander übergehen.
     phi_f = np.arctan2(np.abs(x), -(y - 4.0))
-    vee = np.abs(x) - (2.5 + 0.55 * (z - 46.0))           # V: schmal unten in der Brust, breit an der Kehle
+    vee = np.abs(x) - (2.0 + 1.1 * (z - (LATZ_BAND[0] + 1.5) / S))   # V: Spitze knapp über dem Weiß-Band, breiter Kragen an der Kehle
     bib = np.maximum(np.maximum(vee, (phi_f - 0.62) * 25.0), np.maximum(46.0 - z, qh[:, 2] - 91.0))
     chin = smax(P['chin'] - 2.2, qh[:, 1] - (-36.0), 0.5)  # nur der vordere Teil: kleiner Fleck unter dem Mund
     # Pfoten rein weiß (glatte Kante), nur Kinn und Latz fransen aus
-    R['white'] = np.minimum(np.minimum(P['paws'] - 0.5, P['feet'] - 0.5), np.minimum(chin, bib * S) + f * S)
-    # helle Partien wie am echten Milow: Band an Bauch und unteren Flanken (die Streifen laufen darüber),
-    # Oberkante wellig; dazu die Backen neben der Nase (Schnurrhaarkissen)
-    phi = np.arctan2(np.abs(x), -(y - 4.0))
-    belly = (z - (27.0 + 3.0 * np.sin(phi * 3.1) + 2.0 * np.sin(x * 0.37))) + np.maximum(phi - 2.2, 0) * 12
-    R['light'] = np.minimum(P['jowls'] - 1.0, belly * S) + f * S
+    bib = np.maximum(bib * S, 0.4 - im_band(zp, [LATZ_BAND]))   # Latz nur im Weiß-Band (Kehle und Hals)
+    R['white'] = np.minimum(np.minimum(P['paws'] - 0.5, P['feet'] - 0.5), np.minimum(chin, bib) + f * S)
+    band = im_band(zp, SCHWARZ_BAENDER)
     R['mouth'] = mouth0(qh) * S
-    R['black'] = (np.minimum(np.minimum(body_stripes0(q), head_stripes0(qh)), spine0(q, qh)) + 0.5 * f) * S
+    # schwarze Streifen nur in den Schwarz-Bändern; zum Bandrand hin laufen sie spitz aus statt gerade abgeschnitten
+    # zu werden. Dazu ein kurzer Rückenstreifen (Milows Markenzeichen) im selben Band.
+    stripes = ((comic_streifen0(q, qh) if COMIC else np.minimum(body_stripes0(q), head_stripes0(qh))) + 0.5 * f) * S
+    R['stripes'] = np.maximum(stripes + 1.2 * np.maximum(0.0, 3.5 - band), 0.4 - band)
     return R
 
-PRIORITY = ['temples', 'nose', 'mouth', 'inner_ear', 'white', 'black', 'light']   # Streifen laufen über das Helle
-# Vier Filamente (die Spulen im AMS): 'fur' = Grundfell (Haut 2 mm, build3.py), 'black' = Streifen, Nase, Brille,
-# USB-Klappe und der ganze Kern, 'light' = Bauchband, Backen, Innenohren, 'white' = Kinn, Kehle, Latz, Pfoten.
-REGION_COLOR = {'temples': 'black', 'nose': 'black', 'mouth': 'black', 'inner_ear': 'light',
-                'white': 'white', 'light': 'light', 'black': 'black'}
+PRIORITY = ['temples', 'nose', 'mouth', 'inner_ear', 'white', 'stripes']
+# Drei Filamente (Spulen im AMS), Farbschlüssel = Filament: 'caramel' = Grundfell und Kern (alles, was keinem Bereich
+# gehört), 'black' = Streifen, Nase, Mund, Brillenbügel, Brille, USB-Klappe, 'white' = Kinn, Kragen, Innenohren, Pfoten.
+REGION_COLOR = {'temples': 'black', 'nose': 'black', 'mouth': 'black', 'inner_ear': 'caramel',
+                'white': 'white', 'stripes': 'black'}
 _hx = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
-# Bambu PLA Matte Caramel, Matte Charcoal, Basic Beige, Matte Ivory White (Werte = Filamente in export3.py)
-RGB = {'fur': _hx('#AE835B'), 'black': _hx('#1B1B1B'), 'light': _hx('#F7E6DE'),
-       'white': _hx('#FFFFFF'), 'glass': (0.10, 0.14, 0.22)}
+# Bambu PLA Matte Charcoal, Matte Caramel, Matte Ivory White (Werte = Filamente in export3.py)
+RGB = {'black': _hx('#1B1B1B'), 'caramel': _hx('#AE835B'), 'white': _hx('#FFFFFF'), 'glass': (0.10, 0.14, 0.22),
+       'brown': _hx('#7D6556'), 'beige': _hx('#F7E6DE')}
+BASE_COLOR = 'caramel'
+if EINLEGER:   # Grundkörper Matte Dark Brown, Einleger schwarz/weiß/beige
+    PRIORITY, REGION_COLOR, BASE_COLOR = EINLEGER_PRIORITY, EINLEGER_COLOR, 'brown'
 
 def color_label(p):
     P = body_parts(p)
     R = regions(p, P)
-    lab = np.array(['fur'] * len(p), dtype=object)
+    lab = np.array([BASE_COLOR] * len(p), dtype=object)
     done = np.zeros(len(p), bool)
     for k in PRIORITY:
         m = (R[k] < 0) & ~done

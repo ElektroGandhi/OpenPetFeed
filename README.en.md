@@ -51,7 +51,7 @@ Rendered with the actual firmware code.</sub></p>
 | ❤️ **Favourite bowl** | The bowl that is eaten empty fastest after a refill. Or keep it simple: one big bowl across both load cells. |
 | 🔄 **Wireless updates** | New firmware over Wi-Fi from the app or from the SD card. If it does not start cleanly, the feeder goes back to the old one by itself. |
 | 💾 **SD card** | Optionally the whole history is also kept on a microSD card – then nothing is ever lost. |
-| 🖨️ **Print your own** | Ready-made Bambu projects for X1C, P1S and A1 with 4 filaments in Milow's colours. Everything snaps together, no glue. |
+| 🖨️ **Print your own** | Large single-colour plug-in parts in Milow's colours: four short prints without filament changes, no AMS needed. Everything snaps or plugs together, no glue. |
 
 ## How it works
 
@@ -67,7 +67,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 ## Build one in 5 steps
 
-1. **Print** – open `hardware/gehaeuse/3mf/Milow_X1C.3mf` (or `_P1S`, `_A1`) in Bambu Studio and print, about 28 h.
+1. **Print** – open `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (or `X1C`, `A1`; one plate per colour: `_braun`, `_schwarz`, `_weiss`, `_beige`) in Bambu Studio and print, about 6.5 h in total without filament changes.
 2. **Flash** – connect the board via USB-C and flash a single file (see [below](#flashing-the-firmware)).
 3. **Assemble** – screw the display into the glasses, pull two wires through the cat, solder the micro-USB socket, snap everything together.
 4. **Wi-Fi** – on first start Milow shows the setup network and its own password. Connect your phone, enter your home Wi-Fi.
@@ -96,23 +96,23 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- ✅ **Firmware 1.2.3 runs on the real board**, installed over Wi-Fi with automatic rollback. The feeder reports
+- ✅ **Firmware 1.3.0 runs on the real board**, installed over Wi-Fi with automatic rollback. The feeder reports
   Milow's microchip with every meal. Plus many tests without a board (display simulator, web app, MQTT, statistics,
   photo storage, case wall thickness, snap fits, supports in the G-code).
 - 🧪 SD card and big bowl are untested on the real feeder.
-- 🖨️ **The case has not been printed yet.** Please check the fits on your first print.
+- 🖨️ **The case has not been printed yet.** Please check the fit of the plug-in parts and snap fits on your first print.
 - ❓ Target weight and lid close delay are sent; whether the feeder reacts has not been tested.
 
 Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.2.3** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.3.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.2.3-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.3.0-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history

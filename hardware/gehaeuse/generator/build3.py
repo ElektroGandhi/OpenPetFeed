@@ -2,7 +2,7 @@
   KOPF (mehrfarbig, aufrecht auf der Halsfläche)  |  KÖRPER (mehrfarbig)  |  BRILLE (schwarz, Front nach unten)
   BODENDECKEL (schwarz, optional)
 """
-import sys, time, pickle, numpy as np
+import sys, time, pickle, collections, numpy as np
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import catsdf as C
 from skimage.measure import marching_cubes, find_contours
@@ -10,6 +10,15 @@ import manifold3d as m3
 from manifold3d import Manifold, Mesh, CrossSection, JoinType, FillRule
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'parts3.pkl'
+T_IN, C_SIDE, C_BOT = 2.4, 0.15, 0.2      # Steckteile: Schalendicke, Luft seitlich / am Taschenboden
+T_KOPF, T_NACKEN, NACKEN_H = 1.6, 1.2, 8.0  # am Kopf dünnere Schalen (Wand über Steckerhohlraum und Halsbuchse)
+RAND_H = 3.0                               # Kopfteile erst ab 3 mm über der Trennfläche (Wand um die Halsbuchse)
+# eigene Schalendicke: Kinn oberhalb der Halsbuchse 2,0 mm (Platz für Stifte), darunter wie der übrige Kopf
+T_EIGEN = {'chin': lambda z: np.where(np.asarray(z, float) > Z_CUT + 12.0, 2.0, t_schale(z))}
+def t_schale(z):
+    """Schalendicke abhängig von der Höhe (Körper 2,4 mm; Kopf 1,6 mm, im Nacken 1,2 mm)"""
+    z = np.asarray(z, float)
+    return np.where(z < Z_CUT, T_IN, np.where(z < Z_CUT + NACKEN_H, T_NACKEN, T_KOPF))
 CACHE = sys.argv[4] if len(sys.argv) > 4 else None
 RES = float(sys.argv[2]) if len(sys.argv) > 2 else 0.4
 Z_CUT = float(sys.argv[3]) if len(sys.argv) > 3 else 64.0
@@ -20,6 +29,7 @@ if CACHE and os.path.exists(CACHE):
     _c = pickle.load(open(CACHE, 'rb'))
     mkm = lambda vf: Manifold(Mesh(vert_properties=vf[0].astype(np.float32), tri_verts=vf[1].astype(np.uint32)))
     total = mkm(_c['total']); colorparts = {k: mkm(v) for k, v in _c['colorparts'].items()}
+    pieces = {k: mkm(v) for k, v in _c.get('pieces', {}).items()}
     print('Cache geladen')
 else:
     lo = np.array([-44.0, -44.0, -1.2]); hi = np.array([44.0, 32.0, 137.0])
@@ -52,24 +62,60 @@ else:
         return m
 
     total = to_manifold(vol['body'])
-    inner = to_manifold(vol['body'] + 2.0)
-    shell = total - inner
-    SHELL_ONLY = {'inner_ear', 'white', 'light', 'black', 'mouth'}
-    assigned = Manifold(); colorparts = {}
-    for k in C.PRIORITY:
-        part = ((shell if k in SHELL_ONLY else total) ^ to_manifold(vol[k])) - assigned
-        assigned = assigned + part
-        c = C.REGION_COLOR[k]
-        colorparts[c] = colorparts.get(c, Manifold()) + part
-    # Rest: außen (Haut 2 mm) das Grundfell, innen der Kern in Schwarz - so braucht das Fell-Filament nur die Haut
-    rest = total - assigned
-    colorparts['fur'] = rest ^ shell
-    colorparts['black'] = colorparts.get('black', Manifold()) + (rest - shell)
+    pieces = {}
+    if getattr(C, 'EINLEGER', False):
+        # Steckteile: Schalen (2,4 mm) und Vollteile, jeweils in einer Tasche des dunkelbraunen Grundkörpers.
+        # Tasche = Teil + 0,15 mm seitlich + 0,2 mm am Boden. Mund = Rille. Vorrang: frühere Bereiche zuerst.
+        Tz = t_schale(zs).astype(np.float32)[None, None, :]
+        inner_in = to_manifold(vol['body'] + Tz)
+        shell_in = total - inner_in
+        shell_pk = total - to_manifold(vol['body'] + Tz + C_BOT)
+        schalen = {}
+        for k, tf in T_EIGEN.items():
+            tk = tf(zs).astype(np.float32)[None, None, :]
+            schalen[k] = (total - to_manifold(vol['body'] + tk), total - to_manifold(vol['body'] + tk + C_BOT))
+        groove = (total - to_manifold(vol['body'] + 0.8))
+        taken = Manifold(); cut = Manifold(); pockets = {}
+        for k in C.PRIORITY:
+            art = C.EINLEGER_ART[k]
+            reg = to_manifold(vol[k])
+            if art == 'groove':
+                cut = cut + (groove ^ reg)
+                continue
+            reg_x = to_manifold(vol[k] - C_SIDE)
+            s_in, s_pk = schalen.get(k, (shell_in, shell_pk))
+            src = s_in if art == 'shell' else total
+            pk = (s_pk if art == 'shell' else total) ^ reg_x
+            # Taschen anderer Teile abziehen; Bereiche desselben Teils (Kappe + Ohren) bleiben verbunden
+            andere = Manifold()
+            for k2, pk2 in pockets.items():
+                if C.EINLEGER_TEIL.get(k2) != C.EINLEGER_TEIL.get(k): andere = andere + pk2
+            pieces[k] = (src ^ reg) - andere
+            pockets[k] = pk
+            taken = taken + pk
+        # Rand über der Trennfläche bleibt Grundmaterial (Wand um die Halsbuchse), dort sitzt kein Steckteil
+        rand = Manifold.cube([200.0, 200.0, RAND_H]).translate([-100.0, -100.0, Z_CUT])
+        colorparts = {C.BASE_COLOR: (total - taken - cut) + ((total ^ rand) - cut)}
+        pieces = {k: m - cut for k, m in pieces.items() if m.volume() > 1}
+        print('Steckteile', {k: round(m.volume()) for k, m in pieces.items()}, f'{time.time() - t0:.0f}s')
+    else:
+        inner = to_manifold(vol['body'] + 2.0)
+        shell = total - inner
+        SHELL_ONLY = {'inner_ear', 'white', 'stripes', 'muzzle', 'mouth'}
+        assigned = Manifold(); colorparts = {}
+        for k in C.PRIORITY:
+            part = ((shell if k in SHELL_ONLY else total) ^ to_manifold(vol[k])) - assigned
+            assigned = assigned + part
+            c = C.REGION_COLOR[k]
+            colorparts[c] = colorparts.get(c, Manifold()) + part
+        # Rest: Grundfell und Kern
+        colorparts[C.BASE_COLOR] = colorparts.get(C.BASE_COLOR, Manifold()) + (total - assigned)
     print('Farbteile', f'{time.time() - t0:.0f}s')
 
     if CACHE:
         _d = lambda m: (np.asarray(m.to_mesh().vert_properties)[:, :3].copy(), np.asarray(m.to_mesh().tri_verts).copy())
-        pickle.dump({'total': _d(total), 'colorparts': {k: _d(v) for k, v in colorparts.items()}}, open(CACHE, 'wb'))
+        pickle.dump({'total': _d(total), 'colorparts': {k: _d(v) for k, v in colorparts.items()},
+                     'pieces': {k: _d(v) for k, v in pieces.items()}}, open(CACHE, 'wb'))
 # ---------------------------------------------------------------- Hilfen
 def rr_cs(hw, hh, r, cx=0.0, cy=0.0):
     return CrossSection.square([2 * (hw - r), 2 * (hh - r)], center=True).offset(r, JoinType.Round, circular_segments=64).translate([cx, cy])
@@ -162,7 +208,7 @@ print('head_cut', head_cut_w.status())
 T = loc2world_pt(0.0, -8.0, NB + 11.0)
 B = np.array([0.0, 2.8, 20.0])
 L = np.linalg.norm(T - B); dv = (T - B) / L
-def cyl_between(a, b, r):
+def cyl_between(a, b, r, seg=48):
     v = b - a; Lh = np.linalg.norm(v); d = v / Lh
     ax_ = np.cross([0, 0, 1], d); s = np.linalg.norm(ax_); c = d[2]
     if s < 1e-9:
@@ -170,7 +216,7 @@ def cyl_between(a, b, r):
     else:
         k = ax_ / s; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
         Rm = np.eye(3) + s * K + (1 - c) * K @ K
-    return Manifold.cylinder(Lh, r, r, 48).transform(np.hstack([Rm, a[:, None]]))
+    return Manifold.cylinder(Lh, r, r, seg).transform(np.hstack([Rm, a[:, None]]))
 CH_R = 4.0          # nur die offenen Kabelenden gehen durch; dicke Zapfenwand
 channel = cyl_between(B, T, CH_R) + Manifold.sphere(CH_R, 48).translate(T.tolist()) + Manifold.sphere(CH_R, 48).translate(B.tolist())
 tz = (Z_CUT - B[2]) / dv[2]; PEG_C = B + dv * tz
@@ -277,12 +323,12 @@ head_parts, body_parts = {}, {}
 for c, m in colorparts.items():
     h = (m ^ above) - head_cut_w - channel - peg_socket
     b = (m ^ below) - channel - body_cav - usb_body_cut
-    if c == 'black':                   # Halszapfen: steckt im Kopf, gehört zum schwarzen Kern
+    if c == C.BASE_COLOR:              # Halszapfen: steckt im Kopf, gehört zum Kern
         b = b + (peg - channel)
     if h.volume() > 1: head_parts[c] = h
     if b.volume() > 1: body_parts[c] = b
 
-def clean(m, minvol=0.5):
+def clean(m, minvol=2.0):
     out = Manifold()
     for c in m.decompose():
         if c.volume() >= minvol: out = out + c
@@ -291,6 +337,134 @@ head_parts = {c: clean(m) for c, m in head_parts.items()}
 body_parts = {c: clean(m) for c, m in body_parts.items()}
 H_all = (total ^ above) - head_cut_w - channel - peg_socket
 B_all = (total ^ below) - channel - body_cav - usb_body_cut + (peg - channel)
+
+# ================================================================ Steckteile: Seite, Einsteckrichtung, Stifte
+# Jedes Steckteil ist einfarbig und wird entlang einer Richtung d (nach außen) in seine Tasche geschoben; Stifte
+# (Ø 3 mm) parallel zu d stecken in Bohrungen (Ø 3,2 mm) im Grundkörper. Pfoten: Vollteile, von unten eingesteckt.
+PIN_R, PIN_IN, PIN_OUT, HOLE_R, HOLE_D = 1.5, 1.2, 4.3, 1.6, 5.0
+SOCKEL_R, SOCKEL_H = 2.4, 0.8
+RIPPE = 0.25                               # Quetschrippen: dreieckiges Prisma, Ecken 0,25 mm über dem Stift
+
+def stift(a, b, r):
+    """Stift von a nach b mit drei Quetschrippen (Presssitz in der Bohrung Ø 3,2 mm)"""
+    v = np.asarray(b) - np.asarray(a); L_ = np.linalg.norm(v); u = v / L_
+    a2 = np.asarray(a) + u * min(1.0, 0.3 * L_)
+    return cyl_between(np.asarray(a), np.asarray(b), r) + cyl_between(a2, np.asarray(b) - u * 0.6, r + RIPPE, seg=3)
+KOPF_TEILE = {'nose', 'chin', 'ears', 'cap'}
+B0 = C.BASE_COLOR
+
+def mesh_np(m):
+    mm = m.to_mesh()
+    return np.asarray(mm.vert_properties)[:, :3].astype(np.float64), np.asarray(mm.tri_verts)
+
+def mean_dir(m):
+    """mittlere Außennormale (flächengewichtet) und Anteil hinterschnittener Außenfläche"""
+    v, f = mesh_np(m); tri = v[f]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); a = np.linalg.norm(n, axis=1); n /= a[:, None] + 1e-12
+    outer = np.abs(C.body(tri.mean(1).astype(np.float32))) < 0.35
+    dv_ = (n[outer] * a[outer, None]).sum(0); dv_ /= np.linalg.norm(dv_)
+    under = a[outer][(n[outer] @ dv_) < -0.05].sum() / max(a[outer].sum(), 1e-9)
+    return dv_, float(under), float(a[outer].sum() / 2)
+
+def fps(pts, k, min_d):
+    if not len(pts): return []
+    out = [int(np.argmax(pts[:, 2]))]
+    dist = np.linalg.norm(pts - pts[out[0]], axis=1)
+    while len(out) < k:
+        i = int(np.argmax(dist))
+        if dist[i] < min_d: break
+        out.append(i); dist = np.minimum(dist, np.linalg.norm(pts - pts[i], axis=1))
+    return out
+
+stueck = {}
+above_teile = box(-100, 100, -100, 100, Z_CUT + RAND_H, 300)
+if pieces:
+    side_cut = {'head': head_cut_w + channel + peg_socket, 'body': channel + body_cav + usb_body_cut}
+    groups = {}
+    for k, m in pieces.items():
+        side = 'head' if k in KOPF_TEILE else 'body'
+        # Kopfteile erst RAND_H über der Trennfläche: sonst wird die Wand um die Halsbuchse zu dünn
+        m = clean((m ^ (above_teile if side == 'head' else below)) - side_cut[side])
+        if m.volume() < 1: continue
+        groups.setdefault(C.EINLEGER_TEIL[k], []).append((k, m, side))
+    for name, lst in groups.items():
+        side = lst[0][2]
+        keys = [k for k, _, _ in lst]
+        m = Manifold()
+        for _, mm_, _ in lst: m = m + mm_
+        blobs = sorted(m.decompose(), key=lambda b: tuple(np.round(b.bounding_box()[:2], 0))) if name == 'Pfote' else [m]
+        for bi, blob in enumerate(blobs):
+            nm = f'{name}_{bi + 1}' if name == 'Pfote' else name
+            if name == 'Pfote':
+                d_, under, area = np.array([0.0, 0.0, -1.0]), 0.0, 0.0
+            else:
+                d_, under, area = mean_dir(blob)
+            base = head_parts[B0] if side == 'head' else body_parts[B0]
+            # Kandidaten für Stifte
+            v, _ = mesh_np(blob)
+            if C.EINLEGER_ART[keys[-1]] == 'shell' or name == 'Kopfkappe':
+                shell_key = [k for k in keys if C.EINLEGER_ART[k] == 'shell'][0]
+                bd = C.body(v.astype(np.float32))
+                tf = T_EIGEN.get(shell_key, t_schale)
+                cand = v[np.abs(bd + tf(v[:, 2])) < 0.35]
+                if len(cand):
+                    Rr = C.regions(cand.astype(np.float32))[shell_key]
+                    cand = cand[Rr <= (-4.0 if area > 1500 else -2.0)]   # kleine Teile: näher an den Rand
+                want = int(np.clip(area / 1500 + 1, 2, 6))
+                order = fps(cand, 40, 11.0)
+                pts = [cand[i] for i in order]
+            elif name == 'Pfote':
+                # senkrechte Stifte: Stellen über der Grundfläche, an denen die Pfote oben in das Bein übergeht
+                bb = blob.bounding_box()
+                gx_, gy_ = np.meshgrid(np.arange(bb[0] + 3, bb[3] - 3, 2.0), np.arange(bb[1] + 3, bb[4] - 3, 2.0))
+                cols = []
+                for cx2, cy2 in zip(gx_.ravel(), gy_.ravel()):
+                    col = v[np.linalg.norm(v[:, :2] - [cx2, cy2], axis=1) < 2.0]
+                    if len(col) > 3: cols.append(np.array([cx2, cy2, col[:, 2].max()]))
+                cols = np.array(cols) if cols else np.zeros((0, 3))
+                order = np.argsort(-cols[:, 2]) if len(cols) else []
+                pts = [cols[i] for i in order]; want = 2
+            else:   # Nase: steckt als Zapfen in ihrer Tasche (zu klein für einen Stift; notfalls ein Tropfen Kleber)
+                pts = []; want = 0
+            pins = []; holes = Manifold(); grund = collections.Counter()
+            r_pin, r_hole = (1.0, 1.1) if name == 'Nase' else (PIN_R, HOLE_R)
+            p_out, h_d = (2.0, 2.6) if name == 'Nase' else (PIN_OUT, HOLE_D)   # Nase: kurzer Stift
+            for P in pts:
+                if len(pins) >= want: break
+                if name == 'Pfote':
+                    root = cyl_between(P - np.array([0, 0, 3.0]), P, r_pin); peg_ = stift(P - np.array([0, 0, 3.0]), P + np.array([0, 0, PIN_OUT]), r_pin)
+                    hole = cyl_between(P - np.array([0, 0, 3.3]), P + np.array([0, 0, HOLE_D]), r_hole)
+                else:
+                    # Stiftsockel: Scheibe Ø 4,8 mm, 0,8 mm hoch, auf der Innenseite der Schale - der Stift wächst aus
+                    # dem Sockel (auch dünne Schalen tragen ihn), der Sockel sitzt in einer Senkung im Grundkörper
+                    root = cyl_between(P + d_ * 0.25, P - d_ * 0.05, SOCKEL_R)
+                    peg_ = cyl_between(P + d_ * 0.25, P - d_ * SOCKEL_H, SOCKEL_R) + stift(P + d_ * 0.25, P - d_ * p_out, r_pin)
+                    hole = (cyl_between(P + d_ * 1.5, P - d_ * (SOCKEL_H + 0.3), SOCKEL_R + 0.15)
+                            + cyl_between(P + d_ * 1.5, P - d_ * h_d, r_hole))
+                    hole_tr = cyl_between(P - d_ * (SOCKEL_H + 0.4), P - d_ * h_d, r_hole)
+                if name == 'Pfote': hole_tr = cyl_between(P + np.array([0, 0, 0.5]), P + np.array([0, 0, HOLE_D]), r_hole)
+                if (root ^ blob).volume() < (0.8 if name == 'Pfote' else 0.5) * root.volume(): grund['Fuß nicht im Teil'] += 1; continue
+                if any(np.linalg.norm(np.asarray(P) - np.asarray(q_)) < 9.0 for q_ in pins): grund['zu nah'] += 1; continue
+                if (hole_tr ^ base).volume() < 0.9 * hole_tr.volume(): grund['Bohrung nicht im Grundkörper'] += 1; continue
+                if (hole ^ side_cut[side]).volume() > 0.01: grund['Bohrung trifft Hohlraum'] += 1; continue
+                pins.append(P); blob = blob + peg_; holes = holes + hole
+            if side == 'head': head_parts[B0] = head_parts[B0] - holes
+            else: body_parts[B0] = body_parts[B0] - holes
+            blob = clean(blob)
+            stueck[nm] = {'mesh': blob, 'color': C.REGION_COLOR[keys[0]], 'd': d_, 'side': side,
+                          'under': under, 'pins': [p.tolist() for p in pins]}
+            print(f'Steckteil {nm:13s} {C.REGION_COLOR[keys[0]]:6s} {side:4s} Vol {blob.volume():7.0f} mm3  d {np.round(d_, 2)}  '
+                  f'Hinterschnitt {under * 100:4.1f} %  Stifte {len(pins)}/{want}' + (f'  (Kandidaten {len(pts)}, verworfen: {dict(grund)})' if len(pins) < want else ''))
+    # Grundkörper: nur das größte zusammenhängende Stück (Reste zwischen Taschen und Trennfläche wären lose Splitter)
+    for parts_ in (head_parts, body_parts):
+        comps = parts_[B0].decompose()
+        parts_[B0] = max(comps, key=lambda c: c.volume())
+        rest = sum(c.volume() for c in comps) - parts_[B0].volume()
+        if rest > 0.5: print(f'lose Splitter entfernt: {rest:.1f} mm3')
+    H_all, B_all = head_parts[B0], body_parts[B0]
+    for nm, st in stueck.items():
+        other = H_all if st['side'] == 'head' else B_all
+        print(f'Kollision {nm:13s}/Grundkörper [mm3]: {round((st["mesh"] ^ other).volume(), 3)}')
 for nm, m in (('KOPF', H_all), ('KÖRPER', B_all), ('BRILLE', glasses), ('USB-KASSETTE', cr)):
     vols = sorted((round(c.volume(), 1) for c in m.decompose()), reverse=True)
     print(f'{nm}: Komponenten {len(vols)}  größte {vols[:4]}')
@@ -338,5 +512,7 @@ pickle.dump({'head': {c: dump(m) for c, m in head_parts.items()},
              'peg_center': PEG_C, 'channel': (B, T, CH_R),
              'shaft': (C.PLUG_HW + 0.15, C.PLUG_HH + SHAFT_W, C.PLUG_R + 0.15, 1.0, NB + 1.0),
              'socket': (PA + 0.2, PB + 0.2, PH + 0.4), 'peg_ab': (PA, PB), 'plate_n': C.PLATE_N,
-             'z_cut': Z_CUT}, open(OUT, 'wb'))
+             'z_cut': Z_CUT,
+             'stuecke': {nm: {**{k: v for k, v in st.items() if k != 'mesh'}, 'mesh': dump(st['mesh']), 'd': np.asarray(st['d']).tolist()}
+                         for nm, st in stueck.items()}}, open(OUT, 'wb'))
 print('fertig', f'{time.time() - t0:.0f}s')

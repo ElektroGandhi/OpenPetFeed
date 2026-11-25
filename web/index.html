@@ -384,15 +384,15 @@ function ring(value, target, color) {
 }
 // Own drawings (SVG), no third-party artwork
 const CATLOGO = `<svg class="catlogo" viewBox="0 0 64 64" aria-hidden="true"><!-- Milow: colours of the real cat, glasses = the display -->
-  <path d="M10 30 L12 6 L27 17 Z M54 30 L52 6 L37 17 Z" fill="#ae835b" stroke="#2a2218" stroke-width="1.6" stroke-linejoin="round"/>
-  <path d="M14 24 L15 11 L23 18 Z M50 24 L49 11 L41 18 Z" fill="#f7e6de"/>
-  <ellipse cx="32" cy="36" rx="25" ry="22" fill="#ae835b" stroke="#2a2218" stroke-width="1.6"/>
+  <path d="M10 30 L12 6 L27 17 Z M54 30 L52 6 L37 17 Z" fill="#1b1b1b" stroke="#2a2218" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M14 24 L15 11 L23 18 Z M50 24 L49 11 L41 18 Z" fill="#3a3333"/>
+  <ellipse cx="32" cy="36" rx="25" ry="22" fill="#7d6556" stroke="#2a2218" stroke-width="1.6"/>
   <path d="M32 15 v8 M26 16 l1 6 M38 16 l-1 6" stroke="#161616" stroke-width="2.4" stroke-linecap="round"/>
   <rect x="10" y="27" width="44" height="16" rx="7" fill="#0d0f14"/>
   <circle cx="22" cy="35" r="5.2" fill="#7cc94a"/><circle cx="42" cy="35" r="5.2" fill="#f3a03a"/>
   <ellipse cx="22" cy="35" rx="1.2" ry="3.8" fill="#05070a"/><ellipse cx="42" cy="35" rx="1.2" ry="3.8" fill="#05070a"/>
-  <ellipse cx="27" cy="49" rx="6.5" ry="4.6" fill="#f7e6de"/><ellipse cx="37" cy="49" rx="6.5" ry="4.6" fill="#f7e6de"/>
-  <ellipse cx="32" cy="54" rx="4" ry="2.6" fill="#ffffff"/><path d="M29.5 45.5 h5 l-2.5 3 Z" fill="#1b1b1b"/></svg>`;
+  <ellipse cx="27" cy="49" rx="6.5" ry="4.6" fill="#ffffff"/><ellipse cx="37" cy="49" rx="6.5" ry="4.6" fill="#ffffff"/>
+  <ellipse cx="32" cy="54" rx="4" ry="2.6" fill="#ffffff"/><path d="M29.5 45.5 h5 l-2.5 3 Z" fill="#f7e6de" stroke="#5a4438" stroke-width=".8" stroke-linejoin="round"/></svg>`;
 const PAW = '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><circle cx="6" cy="10.5" r="2.1"/><circle cx="10" cy="6.5" r="2.1"/><circle cx="14" cy="6.5" r="2.1"/><circle cx="18" cy="10.5" r="2.1"/></svg>';
 // mood faces (Milow in the colours of the printed case): 0 content, 1 neutral, 2 hungry
 function moodFace(m) {
@@ -403,12 +403,12 @@ function moodFace(m) {
     : `<ellipse cx="23" cy="31" rx="4.6" ry="${m === 2 ? 5.6 : 4.6}" fill="#b5ad45" stroke="${ink}" stroke-width="1.2"/><ellipse cx="41" cy="31" rx="4.6" ry="${m === 2 ? 5.6 : 4.6}" fill="#b5ad45" stroke="${ink}" stroke-width="1.2"/>
        <ellipse cx="23" cy="31" rx="1.3" ry="${m === 2 ? 4.4 : 3.4}" fill="${ink}"/><ellipse cx="41" cy="31" rx="1.3" ry="${m === 2 ? 4.4 : 3.4}" fill="${ink}"/>`;
   return `<svg viewBox="0 0 64 64" aria-hidden="true">
-    <path d="M10 24 L14 6 L26 18 Q32 16 38 18 L50 6 L54 24 Q60 36 54 46 Q46 58 32 58 Q18 58 10 46 Q4 36 10 24 Z" fill="#ae835b" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
-    <path d="M15 20 L16 11 L23 18 Z M49 20 L48 11 L41 18 Z" fill="#f7e6de"/>
+    <path d="M10 24 L14 6 L26 18 Q32 16 38 18 L50 6 L54 24 Q60 36 54 46 Q46 58 32 58 Q18 58 10 46 Q4 36 10 24 Z" fill="#7d6556" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M15 20 L16 11 L23 18 Z M49 20 L48 11 L41 18 Z" fill="#1b1b1b"/>
     <path d="M32 17 v8 M26 18 l1 6 M38 18 l-1 6 M8 33 h6 M50 33 h6" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
-    <ellipse cx="27" cy="44" rx="7" ry="5" fill="#f7e6de"/><ellipse cx="37" cy="44" rx="7" ry="5" fill="#f7e6de"/>
+    <ellipse cx="27" cy="44" rx="7" ry="5" fill="#ffffff"/><ellipse cx="37" cy="44" rx="7" ry="5" fill="#ffffff"/>
     <ellipse cx="32" cy="53" rx="5" ry="3" fill="#ffffff"/>
-    ${eyes}<path d="M29.5 39.5 h5 l-2.5 3 Z" fill="${ink}"/>
+    ${eyes}<path d="M29.5 39.5 h5 l-2.5 3 Z" fill="#f7e6de" stroke="${ink}" stroke-width="1" stroke-linejoin="round"/>
     <path d="${mouth}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
     <path d="M2 38 h10 M3 44 l9 -3 M62 38 h-10 M61 44 l-9 -3" stroke="var(--text)" stroke-width="1.4" stroke-linecap="round" opacity=".55"/></svg>`;
 }

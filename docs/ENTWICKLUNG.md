@@ -11,14 +11,14 @@
 | SD-Karte: Verlaufs-Archiv und Firmware-Datei | gebaut; App-Anzeige im Web-Test | **am Gerät ungetestet** (keine Karte eingelegt) |
 | Eine große Schale (`/api/bowls`, Napf-Config `0x0c`) | Statistik, MQTT, Display-Simulator, Web-Test | **am echten Napf ungetestet** |
 | Chipnummer in jedem Verlaufseintrag, Namen je Chip | Statistik/MQTT/Web-Test mit fremdem Chip | im Betrieb noch nicht gesehen; 7 Byte → 15-stellige Nummer aus dem Heimtierausweis noch nicht entschlüsselt |
-| Firmware 1.2.0–1.2.3 (1.1.0 + Übergabe zusammengeführt) | alle PC-Tests grün (unten); **am echten Board per WLAN installiert und selbst bestätigt** (23.11.2026): Verlauf, Kopplung, Name, Chip erhalten. Ein erster Bau mit LVGL-Speicher aus dem Heap (`CONFIG_LV_MEM_CUSTOM`) hing in der Bilddrehung – der Rückfall griff, jetzt wieder der 48-KB-Pool | freien Heap im Dauerbetrieb beobachten (Konsole `status`) |
+| Firmware 1.2.0–1.3.0 (1.1.0 + Übergabe zusammengeführt) | alle PC-Tests grün (unten); **am echten Board per WLAN installiert und selbst bestätigt** (23.11.2026): Verlauf, Kopplung, Name, Chip erhalten. Ein erster Bau mit LVGL-Speicher aus dem Heap (`CONFIG_LV_MEM_CUSTOM`) hing in der Bilddrehung – der Rückfall griff, jetzt wieder der 48-KB-Pool | freien Heap im Dauerbetrieb beobachten (Konsole `status`) |
 | Display-Oberfläche | `tools/display_sim` (echte `ui_hub.c` mit LVGL am PC): alle Seiten, keine abgeschnittenen Texte | Ablesbarkeit am echten Display, Touch |
 | Augen | `tools/eye_preview.c`: alle Zustände; Rechenzeit gemessen (≈ 1,7 Mio. Befehle je Auge am PC) | Bildrate am C6, Lage hinter der Brille (Vorzeichen in `eye_cx()`) |
 | Statistik, Lieblingsschale | `tools/test_catstats.sh`: Display = Formeln der Web-App, auch mit Zufallsverläufen aus `tools/gen_catstats_events.py` (große Schale, fremde Chips) | – |
 | Name/Foto-Speicher | `tools/test_catinfo.sh`: A/B-Plätze, Abbruch, Stromausfall an jeder Stelle, 128-KB- und 256-KB-Partition | – |
 | MQTT | `tools/test_mqtt_ha.sh`: Discovery, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients | echter Broker, Home Assistant |
 | Web-App | `tools/webtest/run.sh`: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen; `test_neu.mjs`: Speicher, Firmware-Update, große Schale, Chips | Safari/iPhone als Home-Bildschirm-App |
-| Gehäuse | Wandstärken (`wall_check.py`), Einsteck-Simulation + Dehnung, Kollisionen, Stützen nicht in Hohlräumen (`bambu/support_check.py`), Bambu Studio slict alle drei Projekte | **nicht gedruckt** – Passungen am echten Druck prüfen |
+| Gehäuse (Steckteile) | Wandstärken (`wall_check.py`), Einsteck-Simulation + Dehnung, keine Überschneidung Steckteil/Grundkörper außer den gewollten Quetschrippen, Stützen nicht in Hohlräumen (`bambu/support_check.py`), Bambu Studio slict alle 12 Projekte | **nicht gedruckt** – Sitz der Steckteile (Presssitz der Stifte, Federn der Kopfkappe) und Rastungen am echten Druck prüfen |
 
 ## Regeln für Änderungen (vom Nutzer festgelegt)
 
@@ -37,7 +37,7 @@
 
 ## Nächste Schritte
 
-1. Firmware 1.2.3 läuft auf dem Board (24.11.2026). Freien Heap im Dauerbetrieb beobachten (Konsole `status`;
+1. Firmware 1.3.0 läuft auf dem Board (25.11.2026). Freien Heap im Dauerbetrieb beobachten (Konsole `status`;
    beim Start war er im Übergabe-Stand kurz ≈ 3 KB), Augen, Statistik-Seite, Web-App und MQTT ansehen.
 2. Chipnummer im Betrieb bestätigen und die 7 Byte in die 15-stellige Nummer aus dem Heimtierausweis übersetzen.
 3. SD-Karte (FAT32) testen: Archiv an, Update per Datei auf der Karte.

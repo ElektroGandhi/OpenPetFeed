@@ -1,5 +1,5 @@
 #!/bin/sh
-# Baut die Bambu-Studio-Projekte (X1C, P1S, A1) aus den exportierten Teilen neu, slict sie und prüft sie:
+# Baut die Bambu-Studio-Projekte (X1C, P1S, A1; je Farbe eine Platte) aus den exportierten Teilen, slict und prüft sie:
 # Farben je Objekt (objcheck.py), keine Stützen in geschlossenen Hohlräumen (support_check.py).
 #   BAMBU_WORK=<Ordner mit squashfs-root/ des Bambu-Studio-AppImage>  sh bambu/build_all.sh <export-ordner> <ziel-ordner>
 #   <export-ordner>: Ausgabe von export3.py (stl/, sperre/)   <ziel-ordner>: z. B. ../3mf
@@ -14,23 +14,28 @@ PY=${PYTHON:-python3}
 BAMBU_WORK="$B" $PY "$here/flatten_presets.py" > /dev/null   # immer: Filamentfarben stehen in COLORS
 export LD_LIBRARY_PATH="$B/squashfs-root/bin:$B/stubs" LC_ALL=C
 rc=0
-for p in ${PRINTERS:-X1C P1S A1}; do
-    echo "== $p"
-    rm -rf "$B/cli_$p" "$B/fin_$p"
-    mkdir -p "$B/fin_$p"
-    BAMBU_WORK="$B" $PY "$here/make_project.py" "$OUT/stl" "$p" "$B/cli_$p" "$OUT/sperre" > "$B/mk_$p.log" 2>&1
-    $PY "$here/fix_project.py" "$B/cli_$p/Milow_${p}_roh.3mf" "$B/in_$p.3mf" > /dev/null
-    "$B/squashfs-root/bin/bambu-studio" --datadir "$B/data" --debug 2 --slice 0 --outputdir "$B/fin_$p" \
-        --export-3mf "Milow_$p.3mf" "$B/in_$p.3mf" > "$B/fin_$p.log" 2>&1 || true
-    $PY - "$B/fin_$p/result.json" <<'PY' || rc=1
+# eine Druckplatte je Farbe (export3.py: <export-ordner>/platten/<farbe>/stl), je Drucker ein Projekt
+for plate in "$OUT"/platten/*/; do
+    farbe=$(basename "$plate")
+    for p in ${PRINTERS:-X1C P1S A1}; do
+        echo "== $p $farbe"
+        w="$B/cli_${p}_$farbe"; f="$B/fin_${p}_$farbe"
+        rm -rf "$w" "$f"
+        mkdir -p "$f"
+        BAMBU_WORK="$B" $PY "$here/make_project.py" "$plate/stl" "$p" "$w" "$plate/sperre" "$farbe" > "$B/mk_${p}_$farbe.log" 2>&1
+        $PY "$here/fix_project.py" "$w/Milow_${p}_roh.3mf" "$B/in_${p}_$farbe.3mf" > /dev/null
+        "$B/squashfs-root/bin/bambu-studio" --datadir "$B/data" --debug 2 --slice 0 --outputdir "$f" \
+            --export-3mf "Milow_${p}_$farbe.3mf" "$B/in_${p}_$farbe.3mf" > "$f.log" 2>&1 || true
+        $PY - "$f/result.json" <<'PY' || rc=1
 import json, sys
 r = json.load(open(sys.argv[1])); pl = r['sliced_plates'][0]
 print('   Slicen:', r['error_string'] or 'ok', '| Farbwechsel', pl.get('filament_change_times'),
       '| Filament g', [round(f['total_used_g']) for f in pl['filaments']], f"| Druckzeit {pl['total_predication'] / 3600:.1f} h")
 sys.exit(1 if r['return_code'] else 0)
 PY
-    $PY "$here/objcheck.py" "$B/fin_$p/plate_1.gcode" "$B/fin_$p/Milow_$p.3mf"
-    $PY "$here/support_check.py" "$B/fin_$p/plate_1.gcode" "$B/fin_$p/Milow_$p.3mf" || rc=1
-    cp "$B/fin_$p/Milow_$p.3mf" "$DST/"
+        $PY "$here/objcheck.py" "$f/plate_1.gcode" "$f/Milow_${p}_$farbe.3mf" "$farbe"
+        if [ -d "$plate/sperre" ]; then $PY "$here/support_check.py" "$f/plate_1.gcode" "$f/Milow_${p}_$farbe.3mf" || rc=1; fi
+        cp "$f/Milow_${p}_$farbe.3mf" "$DST/"
+    done
 done
 exit $rc

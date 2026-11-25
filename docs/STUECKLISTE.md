@@ -15,20 +15,17 @@
 
 ## Druck (Gehäuse „Milow“)
 
-| Filament (PLA) | Farbe | Menge X1C/P1S¹ | Menge A1¹ |
-|---|---|---:|---:|
-| 1 | karamell `#AE835B` – Bambu PLA Matte Caramel (Fell, nur als Haut) | ≈ 173 g | ≈ 153 g |
-| 2 | schwarz `#000000` – Bambu PLA Matte Charcoal (Streifen, Nase, Brille, USB-Klappe, ganzer Kern) | ≈ 105 g | ≈ 95 g |
-| 3 | beige `#F7E6DE` – Bambu PLA Basic Beige (Bauchband, Backen, Innenohren) | ≈ 84 g | ≈ 74 g |
-| 4 | weiß `#FFFFFF` – Bambu PLA Matte Ivory White (Kinn, Kehle, Latz, Pfoten) | ≈ 45 g | ≈ 36 g |
+Vier Druckplatten, je eine Farbe – kein Farbwechsel, kein AMS nötig (Bambu PLA):
 
-¹ Aus dem Slicer (Bambu Studio 02.08.02.61) inklusive Spülmengen beim Farbwechsel. Die hellen Farben brauchen viel
-Spülung (Schwarz → Karamell ≈ 0,6 g je Wechsel): im Modell selbst stecken nur ≈ 20 g Karamell, der Rest ist Spülung.
-Druckzeit ca. 28 h (A1: 27 h), 787 Farbwechsel. Vor dem Druck die Restmengen prüfen, vor allem Karamell (≈ 173 g). Optional: Stütz-Trennfilament als Kontaktschicht
-unter Kinn/Wangen des Kopfes.
+| Platte | Filament | Teile | Druckzeit P1S/X1C¹ | Menge¹ |
+|---|---|---|---:|---:|
+| braun | Matte Dark Brown `#7D6556` | Kater-Körper, Kater-Kopf | ≈ 3,0 h | ≈ 81 g |
+| schwarz | Matte Charcoal `#000000` | Rückendecke, Kopfkappe mit Ohren, Brille, USB-Einsatz | ≈ 2,3 h | ≈ 33 g |
+| weiß | Matte Ivory White `#FFFFFF` | Blässe, Kinn, 2 Pfoten-Teile | ≈ 1,0 h | ≈ 13 g |
+| beige | Basic Beige `#F7E6DE` | Nase | ≈ 0,1 h | < 1 g |
 
-Gedruckte Teile: Kater-Körper, Kater-Kopf, Brille (Display-Träger, schwarz), USB-Einsatz (schwarz wie der Rücken). Alle Verbindungen
-rasten ein, es wird nichts geklebt.
+¹ Aus dem Slicer (Bambu Studio 02.08.02.61, 0,2-mm-Schichten). Zusammen ≈ 6,4 h und ≈ 128 g (A1: 3,6 h / 2,6 h /
+1,1 h / 0,2 h, zusammen ≈ 7,5 h); die Platten lassen sich auf verschiedene Tage verteilen.
 
 ## Werkzeug
 - Lötkolben (Stiftleiste am Board, Kabel an der Micro-USB-Platine), Seitenschneider, Abisolierzange

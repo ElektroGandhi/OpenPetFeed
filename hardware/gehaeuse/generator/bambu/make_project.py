@@ -11,33 +11,51 @@ BLOCK = sys.argv[4] if len(sys.argv) > 4 else None   # Ordner mit Stützensperre
 P = f'{B}/squashfs-root/resources/profiles/BBL'
 MACH = {'X1C': 'Bambu Lab X1 Carbon 0.4 nozzle', 'P1S': 'Bambu Lab P1S 0.4 nozzle', 'A1': 'Bambu Lab A1 0.4 nozzle'}[printer]
 PROC = {'X1C': '0.20mm Standard @BBL X1C', 'P1S': '0.20mm Standard @BBL X1C', 'A1': '0.20mm Standard @BBL A1'}[printer]
-SLOT = {'karamell': 1, 'schwarz': 2, 'beige': 3, 'weiss': 4}
-OBJ = {'Kater_Koerper': 1, 'Kater_Kopf': 2, 'Brille_Displaytraeger': 3, 'USB_Einsatz': 4}
-# Körper: klassische Stützen (wachsen senkrecht vom Druckbett, können nicht durch den USB-Tunnel in den Körper
-# abbiegen); Kopf: Baumstützen außen, alle Innenräume gesperrt
-SUPPORT_TYPE = {'Kater_Koerper': 'normal(auto)', 'Kater_Kopf': 'tree(auto)'}
+FARBE = sys.argv[5] if len(sys.argv) > 5 else None   # eine Druckplatte = eine Farbe (Steckteile)
+files = sorted(glob.glob(f'{STL}/*.stl'))
+onames = sorted({os.path.basename(f)[:-4].split('__')[0] for f in files},
+                key=lambda n: (n not in ('Kater_Koerper', 'Kater_Kopf'), n))
+OBJ = {n: i + 1 for i, n in enumerate(onames)}
+
+def stl_bbox(fn):
+    import struct, numpy as np
+    b = open(fn, 'rb').read(); nt = struct.unpack('<I', b[80:84])[0]
+    v = np.frombuffer(b[84:84 + nt * 50], dtype=np.dtype([('n', '<3f4'), ('v', '<9f4'), ('a', '<u2')]))['v'].reshape(-1, 3)
+    return v.min(0), v.max(0)
+# feste Plätze statt automatischer Anordnung: 14 mm Luft, damit Baumstützen nicht an Nachbarteile stoßen
+GAP, BED, X0, Y0 = 14.0, 245.0, 30.0, 35.0   # vorn links ist bei X1C/P1S gesperrt (Abschneider)
+size = {}
+for f in files:
+    on = os.path.basename(f)[:-4].split('__')[0]; lo, hi = stl_bbox(f)
+    a_, b_ = size.get(on, (lo, hi)); size[on] = (np.minimum(a_, lo), np.maximum(b_, hi)) if on in size else (lo, hi)
+import numpy as np
+POS = {}; x, y, row = X0, Y0, 0.0
+for on in onames:
+    lo, hi = size[on]; w, h = float(hi[0] - lo[0]), float(hi[1] - lo[1])
+    if x + w > BED: x, y, row = X0, y + row + GAP, 0.0
+    POS[on] = (x + w / 2 - float((lo[0] + hi[0]) / 2), y + h / 2 - float((lo[1] + hi[1]) / 2))
+    x += w + GAP; row = max(row, h)
 objs = []
-for f in sorted(glob.glob(f'{STL}/*.stl')):
+for f in files:
     oname, pname = os.path.basename(f)[:-4].split('__')
-    color = pname.split('_')[-1]
-    o = {'path': f, 'count': 1, 'filaments': [SLOT[color]], 'assemble_index': [OBJ[oname]],
-         'pos_x': [0.0], 'pos_y': [0.0], 'pos_z': [0.0]}
-    if oname in ('Kater_Kopf', 'Kater_Koerper'):
-        o['print_params'] = {'enable_support': '1', 'support_type': SUPPORT_TYPE[oname], 'support_threshold_angle': '35'}
+    o = {'path': f, 'count': 1, 'filaments': [1], 'assemble_index': [OBJ[oname]],
+         'pos_x': [POS[oname][0]], 'pos_y': [POS[oname][1]], 'pos_z': [0.0]}
     objs.append(o)
 # Stützensperren als Teil des jeweiligen Objekts: keine Stützen in geschlossenen Hohlräumen
 # (Teiltyp-Namen wie in Bambu-3MF: normal_part, modifier_part, negative_part, support_blocker, support_enforcer -
 #  ein unbekannter Name wird stillschweigend zum normalen, gedruckten Teil!)
-for f in sorted(glob.glob(f'{BLOCK}/*__*.stl')) if BLOCK else []:
+for f in sorted(glob.glob(f'{BLOCK}/*__*.stl')) if BLOCK and os.path.isdir(BLOCK) else []:
     oname = os.path.basename(f)[:-4].split('__')[0]
+    if oname not in OBJ: continue
     objs.append({'path': f, 'count': 1, 'filaments': [1], 'assemble_index': [OBJ[oname]], 'subtype': 'support_blocker',
-                 'pos_x': [0.0], 'pos_y': [0.0], 'pos_z': [0.0]})
-assemble = {'plates': [{'plate_name': 'Milow', 'need_arrange': True, 'objects': objs}]}
+                 'pos_x': [POS[oname][0]], 'pos_y': [POS[oname][1]], 'pos_z': [0.0]})
+os.makedirs(out, exist_ok=True)
+json.dump({f'assemble_{i}': n for n, i in OBJ.items()}, open(f'{out}/names.json', 'w'), indent=1)
+assemble = {'plates': [{'plate_name': 'Milow', 'need_arrange': False, 'objects': objs}]}
 aj = f'{B}/proj/assemble_{printer}.json'
 json.dump(assemble, open(aj, 'w'), indent=1)
-fils = ';'.join(sorted(glob.glob(f'{B}/proj/fil_{printer}_*.json')))
+fils = ';'.join(sorted(glob.glob(f'{B}/proj/fil_{printer}_*_{FARBE}.json' if FARBE else f'{B}/proj/fil_{printer}_*.json')))
 env = dict(os.environ, LD_LIBRARY_PATH=f'{B}/squashfs-root/bin:{B}/stubs', LC_ALL='C')
-os.makedirs(out, exist_ok=True)
 cmd = [f'{B}/squashfs-root/bin/bambu-studio', '--datadir', f'{B}/data', '--debug', '2',
        '--load-settings', f'{B}/proj/machine_{printer}.json;{B}/proj/process_{printer}.json',
        '--load-filaments', fils, '--load-assemble-list', aj,
