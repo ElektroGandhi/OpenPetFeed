@@ -14,25 +14,20 @@ Milow als sitzender Cartoon-Kater nach dem echten Milow, etwa 13 cm hoch, im **M
   Quetschrippen) in Bohrungen des Grundkörpers – einstecken, nicht kleben.
 
 Weil beide Teile in denselben Schichten liegen, kosten die Details am Körper keine zusätzlichen Farbwechsel. Die
-braune Platte dauert knapp 11 h (250 Wechsel). Die Steckteil-Platte druckt die schwarzen, weißen und beigen Teile
-nacheinander, je Teil in seiner Farbe (2,1 h, drei Wechsel); die 50 mm hohe Kopfkappe hat eine eigene Platte (1,1 h). Die Sonnenbrille ist
-ganz schwarz: Das Brillenteil trägt das Waveshare-Display und eine 1,2 mm dünne Manschette, die beim Einstecken über den
-Kasten am Kopf gleitet und am Gesicht endet. Alle übrigen Verbindungen rasten wie bisher.
+braune Platte dauert knapp 11 h (251 Wechsel), Schwarz, Weiß und Beige sind einfarbig (2,3 h, 0,6 h und 0,2 h). Die
+Sonnenbrille ist ganz schwarz: Das Brillenteil trägt das Waveshare-Display und ist zugleich das ganze Brillengehäuse bis
+an die Haut. Der Kopf hat dort keinen Kasten mehr, nur den Steckschacht mit den Rastnuten (bis 1.4.2 war der Kasten
+braun gedruckt und nur von einer Manschette verdeckt). Alle übrigen Verbindungen rasten wie bisher.
 
 | Platte | Teil | Druckausrichtung | Stützen |
 |---|---|---|---|
 | braun + AMS | Kater_Koerper (braun, schwarz, weiß) | aufrecht | normale Stützen nur vom Druckbett aus (innen bleibt alles frei) |
 | braun + AMS | Kater_Kopf (braun, schwarz, weiß, beige) | aufrecht auf der Halsfläche | Baumstützen außen; gesperrt: Halsbuchse, Kabelkanal, Hohlraum hinter dem Display, Brillenschacht |
-| Steckteile + AMS | Brille_Displaytraeger (schwarz, mit Manschette) | Front nach unten | keine |
-| Steckteile + AMS | USB_Einsatz (schwarz) | Deckplatte nach unten | keine |
-| Steckteile + AMS | Rueckendecke (schwarz, 2,4 mm), Buegel_1, Buegel_2 (schwarz, 3,2 mm) | Außenseite oben | Baumstützen unter der Innenseite |
-| Steckteile + AMS | Blaesse (weiß, 2,4 mm) | Außenseite oben | Baumstützen unter der Innenseite |
-| Steckteile + AMS | Innenohr_1, Innenohr_2 (beige, 1,6 mm) | Außenseite oben | Baumstützen unter der Innenseite |
-| schwarz | Kopfkappe mit Ohren (1,6 mm, im Nacken 1,2 mm) | Außenseite oben | Baumstützen unter der Innenseite |
-
-Die Steckteil-Platte hat die Druckreihenfolge „nach Objekt“: Jedes Teil wird ganz fertig gedruckt, bevor das nächste
-beginnt, und Bambu Studio hält dabei den Abstand für den Druckkopf ein. Das geht nur mit Teilen unter der Kopffreiheit
-(A1 25 mm, X1C/P1S 34 mm); deshalb liegt die Kopfkappe allein.
+| schwarz | Brille_Displaytraeger (mit Gehäuse) | Front nach unten | keine |
+| schwarz | USB_Einsatz | Deckplatte nach unten | keine |
+| schwarz | Rueckendecke (2,4 mm), Kopfkappe mit Ohren (1,6 mm, im Nacken 1,2 mm), Buegel_1, Buegel_2 (3,2 mm) | Außenseite oben | Baumstützen unter der Innenseite |
+| weiß | Blaesse (2,4 mm) | Außenseite oben | Baumstützen unter der Innenseite |
+| beige | Innenohr_1, Innenohr_2 (1,6 mm) | Außenseite oben | Baumstützen unter der Innenseite |
 
 **Einstecken:** jedes Teil hat eine Richtung (die Stifte zeigen sie an) – Rückendecke von hinten, Blässe von vorn,
 Kopfkappe von hinten, danach die Bügel von der Seite (je ein Stift in der Mitte) und die Innenohren von vorn in die
@@ -48,7 +43,7 @@ der AMS-Zone; darunter ist dieselbe Fläche schon schwarz gedruckt.
 ## Dateien
 | Ordner | Inhalt |
 |---|---|
-| `3mf/` | Bambu-Studio-Projekte `Milow_<Drucker>_<farbe>.3mf` für **X1C, P1S, A1**, drei Platten (braun mit AMS, steckteile mit AMS nacheinander, schwarz nur die Kopfkappe; Stützen samt Sperren, von Bambu Studio 02.08.02.61 erzeugt und gesliced) und `Milow_Standard.3mf` (alle Teile mit Farbmaterialien für andere Slicer) |
+| `3mf/` | Bambu-Studio-Projekte `Milow_P1S_<farbe>.3mf` für den **Bambu Lab P1S**, je eine Platte pro Farbe (braun mit AMS, schwarz, weiss, beige; Stützen samt Sperren, von Bambu Studio 02.08.02.61 erzeugt und gesliced) und `Milow_Standard.3mf` (alle Teile mit Farbmaterialien für andere Slicer) |
 | `stl/` | jedes Teil einzeln, in Druckausrichtung |
 | `bilder/` | Ansichten, Explosionsansicht mit den Steckteilen, Schnitte durch Rastverbindungen, Taschen und Stifte, Einsteck-Simulation |
 | `generator/` | parametrisches Modell (Python), aus dem alles erzeugt wird |
@@ -101,7 +96,7 @@ nach `bilder/`. Schnelle Farbvorschau ohne Meshing: `streifen_vorschau.py` (Stre
 export BAMBU_WORK=~/bambu-work PYTHON=../.venv/bin/python
 sh bambu/build_all.sh ../out ../3mf       # Projekte bauen, slicen, Farben und Stützen prüfen (je Drucker ~3 min)
 sh bambu/render_views.sh ../3mf ../out/bambu_ansicht.png     # Bambu-3D-Ansicht, braucht eine Wayland-Sitzung
-$PYTHON bambu/gcode_bild.py $BAMBU_WORK/fin_X1C/plate_1.gcode ../bilder/gcode_farben_bambu_studio.png
+$PYTHON bambu/gcode_bild.py $BAMBU_WORK/fin_P1S_braun/plate_1.gcode ../bilder/gcode_farben_bambu_studio.png
 ```
 `build_all.sh` setzt für den Körper normale Stützen nur vom Druckbett (Baumstützen würden durch den USB-Tunnel in
 den Körper wachsen), für den Kopf Baumstützen, legt in Kopf und Körper Stützensperren in alle Innenräume

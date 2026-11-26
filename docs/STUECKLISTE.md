@@ -15,22 +15,21 @@
 
 ## Druck (Gehäuse „Milow“)
 
-Drei Druckplatten (Bambu PLA). Die braune Platte braucht das AMS: Kopf und Körper sind in den unteren 22,4 mm
-mehrfarbig (Schnauze, Nase, Kinn, Wangenstreifen, Pfoten, Schwanz), darüber einfarbig braun mit Steckteilen.
-Die Steckteil-Platte nutzt das AMS ebenfalls, druckt aber ein Teil nach dem anderen (nur drei Farbwechsel, kein
-Spülabfall). Die Kopfkappe ist zu hoch dafür und hat eine eigene schwarze Platte.
+Vier Druckplatten (Bambu PLA, Bambu Lab P1S). Nur die braune Platte braucht das AMS: Kopf und Körper sind in den
+unteren 22,4 mm mehrfarbig (Schnauze, Nase, Kinn, Wangenstreifen, Pfoten, Schwanz), darüber einfarbig braun mit
+Steckteilen. Schwarz, Weiß und Beige sind einfarbige Platten ohne Farbwechsel.
 
-| Platte | Filament | Teile | Druckzeit P1S/X1C¹ | Menge¹ |
+| Platte | Filament | Teile | Druckzeit P1S¹ | Menge¹ |
 |---|---|---|---:|---:|
-| braun (AMS, 4 Spulen) | Matte Dark Brown `#7D6556` + Schwarz, Weiß, Beige | Kater-Körper, Kater-Kopf | ≈ 10,6 h | ≈ 115 g braun, je ≈ 20 g schwarz / weiß, ≈ 28 g beige |
-| Steckteile (AMS, nacheinander) | Schwarz, Weiß, Beige | Rückendecke, Brille mit Manschette, zwei Bügel, USB-Einsatz (schwarz); Blässe (weiß); zwei Innenohren (beige) | ≈ 2,1 h | ≈ 22 g schwarz, ≈ 6 g weiß, ≈ 1 g beige |
-| schwarz | Matte Charcoal `#000000` | Kopfkappe mit Ohren | ≈ 1,1 h | ≈ 14 g |
+| braun (AMS, 4 Spulen) | Matte Dark Brown `#7D6556` + Schwarz, Weiß, Beige | Kater-Körper, Kater-Kopf | ≈ 10,5 h | ≈ 112 g braun, je ≈ 20 g schwarz / weiß, ≈ 28 g beige |
+| schwarz | Matte Charcoal `#000000` | Brille mit Gehäuse, Kopfkappe mit Ohren, zwei Bügel, Rückendecke, USB-Einsatz | ≈ 2,3 h | ≈ 36 g |
+| weiß | Matte Ivory White `#FFFFFF` | Blässe | ≈ 0,6 h | ≈ 6 g |
+| beige | Basic Beige `#F7E6DE` | zwei Innenohren | ≈ 0,2 h | ≈ 1 g |
 
 Beige: Basic Beige `#F7E6DE` (Schnurrhaarpolster, Nase und die zwei Innenohren).
 
-¹ Aus dem Slicer (Bambu Studio 02.08.02.61, 0,2-mm-Schichten). Die braune Platte hat 250 Farbwechsel; die Mengen von
-Schwarz, Weiß und Beige dort sind überwiegend Spülung und Reinigungsturm (gedruckt werden nur je 2 bis 6 g). A1: 10,7 h /
-2,4 h / 1,3 h. Kein Druck dauert länger als 11 h; die Platten lassen sich auf verschiedene Tage verteilen.
+¹ Aus dem Slicer (Bambu Studio 02.08.02.61, 0,2-mm-Schichten). Die braune Platte hat 251 Farbwechsel; die Mengen von
+Schwarz, Weiß und Beige dort sind überwiegend Spülung und Reinigungsturm (gedruckt werden nur je 2 bis 6 g). Kein Druck dauert länger als 11 h; die Platten lassen sich auf verschiedene Tage verteilen.
 
 ## Werkzeug
 - Lötkolben (Stiftleiste am Board, Kabel an der Micro-USB-Platine), Seitenschneider, Abisolierzange

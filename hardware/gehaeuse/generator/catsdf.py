@@ -434,9 +434,8 @@ def lens2d(u, w):
     return np.minimum(d, rrect2(u, w, DISP_W / 2 + 2.3, DISP_H / 2 + 2.1, DISP_R + 2.1))
 
 PLATE_N = FRAME_T + 0.2
-# Kasten hinter der Brille (Kopfmaterial, Wand um den Steckschacht) und schwarze Manschette der Steckbrille: Die
-# Manschette gleitet beim Einstecken über den Kasten und endet am Gesicht. So ist die ganze Brille schwarz, auch dort,
-# wo das Gesicht weit hinter der Brillenfront liegt (oben und seitlich bis 22 mm).
+# Brillengehäuse (schwarz, Teil der Steckbrille): reicht von der Front bis an die Haut, auch dort, wo das Gesicht weit
+# hinter der Brillenfront liegt (oben und seitlich bis 22 mm). plate2d ist nur noch die Grundform der Kontur.
 VISOR_A, VISOR_B, VISOR_N = 28.5, 17.5, 4.0
 SK_LUFT, SK_T = 0.2, 1.2        # Luft zwischen Kasten und Manschette, Wanddicke der Manschette
 PLATE_TIEF = 25.0               # Kasten reicht bis n = 25 mm in den Kopf
@@ -449,12 +448,9 @@ def visor2d(u, w):
     return plate2d(u, w, SK_LUFT + SK_T)
 
 def head_real(ph):
-    d = head_real_noplate(ph)
-    u, w, n = to_local(ph)
-    # Platte hinter der Brille: genug Wand (>= 1,6 mm) rund um den Steckschacht. Kleiner Übergang zum Gesicht,
-    # damit die Manschette fast bis an die Haut reicht
-    plate = round_extrude(plate2d(u, w), np.maximum(PLATE_N - n, n - PLATE_TIEF), 1.0)
-    return smin(d, plate, 2.5)
+    # Seit 1.4.3 ohne Kasten vor dem Gesicht: das ganze Brillengehäuse ist schwarz und gehört zur Steckbrille
+    # (der Kasten war braun gedruckt und nur von der Manschette verdeckt). Der Kopf trägt nur noch den Steckschacht.
+    return head_real_noplate(ph)
 
 TEMPLE_A0, TEMPLE_A1 = np.radians(42.0), np.radians(118.0)
 
@@ -483,7 +479,7 @@ def glasses_sdf(ph):
     u, w, n = to_local(ph)
     frame = round_extrude(visor2d(u, w), np.maximum(-n, n - FRAME_T), 0.8)
     plug = np.maximum(rrect2(u, w, PLUG_HW, PLUG_HH, PLUG_R), np.maximum(FRAME_T - 0.5 - n, n - N_BACK))
-    ring = np.maximum(visor2d(u, w), -plate2d(u, w, SK_LUFT))
+    ring = np.maximum(visor2d(u, w), -rrect2(u, w, PLUG_HW, PLUG_HH, PLUG_R))   # volles Gehäuse um den Zapfen
     manschette = np.maximum(np.maximum(ring, np.maximum(FRAME_T - 0.5 - n, n - PLATE_TIEF)), -head_real(ph) - 0.2)
     return np.minimum(np.minimum(frame, plug), manschette)
 

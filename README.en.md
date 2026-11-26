@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.4.2-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-1.4.3-e8873a">
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/cloud-none-2fa592">
 <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
@@ -70,7 +70,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 ## Build one in 5 steps
 
-1. **Print** – open `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (or `X1C`, `A1`; three plates: `_braun` with AMS about 11 h, `_steckteile` with AMS 2.1 h, `_schwarz` 1.1 h) in Bambu Studio and print.
+1. **Print** – open `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (Bambu Lab P1S; four plates: `_braun` with AMS about 11 h, `_schwarz` 2.3 h, `_weiss` 0.6 h, `_beige` 0.2 h) in Bambu Studio and print.
 2. **Flash** – connect the board via USB-C and flash a single file (see [below](#flashing-the-firmware)).
 3. **Assemble** – screw the display into the glasses, pull two wires through the cat, solder the micro-USB socket, snap everything together.
 4. **Wi-Fi** – on first start Milow shows the setup network and its own password. Connect your phone, enter your home Wi-Fi.

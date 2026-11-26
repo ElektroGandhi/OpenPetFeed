@@ -1,5 +1,5 @@
 #!/bin/sh
-# Baut die Bambu-Studio-Projekte (X1C, P1S, A1; je Farbe eine Platte) aus den exportierten Teilen, slict und prüft sie:
+# Baut die Bambu-Studio-Projekte (P1S; je Farbe eine Platte; PRINTERS="X1C A1" für andere) aus den exportierten Teilen, slict und prüft sie:
 # Farben je Objekt (objcheck.py), keine Stützen in geschlossenen Hohlräumen (support_check.py).
 #   BAMBU_WORK=<Ordner mit squashfs-root/ des Bambu-Studio-AppImage>  sh bambu/build_all.sh <export-ordner> <ziel-ordner>
 #   <export-ordner>: Ausgabe von export3.py (stl/, sperre/)   <ziel-ordner>: z. B. ../3mf
@@ -17,7 +17,7 @@ rc=0
 # eine Druckplatte je Farbe (export3.py: <export-ordner>/platten/<farbe>/stl), je Drucker ein Projekt
 for plate in "$OUT"/platten/*/; do
     farbe=$(basename "$plate")
-    for p in ${PRINTERS:-X1C P1S A1}; do
+    for p in ${PRINTERS:-P1S}; do   # nur noch der P1S (Projektentscheidung 26.11.2026)
         echo "== $p $farbe"
         w="$B/cli_${p}_$farbe"; f="$B/fin_${p}_$farbe"
         rm -rf "$w" "$f"

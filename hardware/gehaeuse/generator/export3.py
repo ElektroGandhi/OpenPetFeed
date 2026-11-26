@@ -58,11 +58,7 @@ for nm, st in STUECKE.items():
     OBJECTS.append((nm, [(f'{nm}_{NAME[st["color"]]}', st['color'], m)], (0.0, 0.0), 0.0))
 # Druckplatten je Farbe (kein Farbwechsel): Objektname -> Farbe des Objekts
 PLATTE = {o: plist[0][1] for o, plist, _, _ in OBJECTS}
-# Drei Druckplatten: die braune AMS-Platte (Körper, Kopf); die Steckteil-Platte, auf der Bambu Studio die niedrigen
-# schwarzen, weißen und beigen Teile nacheinander druckt (Druckreihenfolge "nach Objekt", je Teil ein Farbwechsel);
-# die Kopfkappe allein in Schwarz - mit 50 mm ist sie zu hoch für den Druck nach Objekt (der Druckkopf bräuchte
-# dann rund 68 mm Abstand zu jedem Teil, das passt nicht auf das Bett)
-platte_von = lambda o: NAME[PLATTE[o]] if NAME[PLATTE[o]] == 'braun' or o == 'Kopfkappe' else 'steckteile'
+platte_von = lambda o: NAME[PLATTE[o]]   # eine Platte je Farbe (braun mit AMS, die übrigen einfarbig)
 # Plätze der Steckteile in der Standard-3MF: Reihen unterhalb der Grundteile (nicht überlappend)
 xc, yc, row_h = 10.0, -20.0, 0.0
 for i, (oname, plist, pos, z0) in enumerate(OBJECTS):

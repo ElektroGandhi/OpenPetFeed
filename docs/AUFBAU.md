@@ -1,15 +1,13 @@
 # Aufbau – vom Druck bis zur Katze im Home Assistant
 
 Teile siehe [STUECKLISTE.md](STUECKLISTE.md), Gehäuse-Details in [../hardware/gehaeuse/README.md](../hardware/gehaeuse/README.md).
-Zeitbedarf: ca. 14 h Druck (drei Platten, die längste 10,6 h), 1 h Löten und Zusammenbau, 15 min Einrichten.
+Zeitbedarf: ca. 14 h Druck (vier Platten, die längste 10,5 h), 1 h Löten und Zusammenbau, 15 min Einrichten.
 
 ## 1. Gehäuse drucken
-1. Die drei Projektdateien aus `hardware/gehaeuse/3mf/` nacheinander in Bambu Studio öffnen und drucken:
-   `Milow_<Drucker>_braun.3mf`, `_steckteile`, `_schwarz` (Drucker: X1C, P1S oder A1; fertig eingestellt und gesliced).
-   Braun und Steckteile brauchen das AMS mit vier Spulen (Slot 1 braun, 2 schwarz, 3 weiß, 4 beige). Die braune
-   Platte dauert knapp 11 h. Auf der Steckteil-Platte druckt der Drucker ein Teil nach dem anderen, jedes in seiner
-   Farbe (2,1 h, nur drei Farbwechsel). Die schwarze Platte ist nur die Kopfkappe (1,1 h): Mit 50 mm ist sie zu hoch,
-   um mit anderen Teilen nacheinander gedruckt zu werden.
+1. Die vier Projektdateien aus `hardware/gehaeuse/3mf/` in Bambu Studio öffnen und drucken (Bambu Lab P1S, fertig
+   eingestellt und gesliced): `Milow_P1S_braun.3mf`, `_schwarz`, `_weiss`, `_beige`. Die braune Platte braucht das
+   AMS mit vier Spulen (Slot 1 braun, 2 schwarz, 3 weiß, 4 beige) und dauert knapp 11 h: unten mehrfarbig, darüber
+   braun mit Taschen für die Steckteile. Schwarz (2,3 h), weiß (0,6 h) und beige (0,2 h) sind einfarbig.
    Andere Slicer: `Milow_Standard.3mf` (Farben als 3MF-Materialien) oder die STLs in `stl/` –
    dann Stützen nur außen setzen: Körper „nur vom Druckbett“ (normale, keine Baumstützen), Kopf ohne Stützen in
    Halsbuchse, Kabelkanal, Hohlraum hinter dem Display und Brillenschacht.
@@ -42,8 +40,8 @@ Später kommt man an die USB-C-Buchse, indem man die Brille aus dem Kopf zieht (
 2. **Kabel durch den Kater:** die offenen Enden von vorne durch den Brillenschacht in den Kopf schieben, durch den
    Kabelkanal nach unten aus der Halsbuchse heraus, dann von oben durch den Zapfen in den Körper. Mit einer Pinzette
    durch die Öffnung am Schwanzansatz greifen und die Enden dort herausziehen. Die Dupont-Buchsen bleiben am Display.
-3. **Brille → Kopf:** gerade eindrücken, bis beide Zungen einrasten. Die schwarze Manschette gleitet dabei über den
-   Kasten am Kopf.
+3. **Brille → Kopf:** gerade eindrücken, bis beide Zungen einrasten. Das schwarze Brillengehäuse liegt dann am
+   Gesicht an.
 4. **Kopf → Körper:** Kopf auf den Zapfen setzen (die zwei Nocken geben die Richtung vor) und einrasten.
    Kabel dabei hinten nachziehen.
 5. **Jetzt löten:** die Enden an die Micro-USB-Platine, VBUS → VBUS, GND → GND. Kabel direkt anlöten – eine

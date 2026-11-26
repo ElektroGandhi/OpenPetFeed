@@ -3,6 +3,16 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 1.4.3 – 2026-11-26
+**Das ganze Brillengehäuse ist schwarz.** Bis 1.4.2 hatte der braune Kopf vorn einen Kasten um den Steckschacht; die
+Steckbrille verdeckte ihn nur mit einer dünnen Manschette, gedruckt war er braun.
+- Der Kopf hat keinen Kasten mehr, nur den Steckschacht mit den Rastnuten (Wand weiter ≥ 1,71 mm).
+- Die Steckbrille ist das ganze Gehäuse: Front, Display-Träger und der Ring bis an die Haut, alles schwarz (12,7 cm³).
+- Nur noch Bambu Lab P1S, wieder eine Platte je Farbe (der Druck nacheinander aus 1.4.2 entfällt): braun mit AMS
+  10,5 h (251 Farbwechsel), schwarz 2,3 h, weiß 0,6 h, beige 0,2 h.
+- `Milow_Standard.3mf` (für andere Slicer) ist wieder aktuell; in 1.4.2 lag versehentlich noch die Fassung 1.4.1 bei.
+- Firmware unverändert 1.3.1.
+
 ## 1.4.2 – 2026-11-25
 **Die Brillenbügel brechen nicht mehr ab.** In 1.4.1 waren sie Teil der Kopfkappe und nur 1,6 mm dünn. Beim Aufsetzen
 griffen sie um den Kopf (Messung: bis 12 mm Weg in Kollision) und mussten auffedern, dabei brachen sie.

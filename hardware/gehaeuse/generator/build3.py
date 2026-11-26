@@ -154,7 +154,6 @@ def kontur_cs(F):
         cs = CrossSection([poly[::-1]], FillRule.NonZero)
     return cs.simplify(0.01)
 visor_cs = kontur_cs(C.visor2d(U, W))                    # Außenkontur Brillenfront und Manschette
-kasten_cs = kontur_cs(C.plate2d(U, W, C.SK_LUFT))        # Innenkante der Manschette (Kasten + Luft)
 print('Brillenkontur', visor_cs.bounds(), 'Fläche', round(visor_cs.area(), 1))
 
 # Lokales Brillen-System (X=u, Y=w, Z=n)  ->  Kopf-lokal (x=u, y=FF+n, z=DISP_Z+w)  ->  Welt
@@ -366,15 +365,20 @@ body_parts = clean_farben(body_parts)
 H_all = (total ^ above) - head_cut_w - channel - peg_socket
 B_all = (total ^ below) - channel - body_cav - usb_body_cut + (peg - channel)
 
-# ================================================================ Manschette der Brille (schwarz, gleitet über den Kasten)
+# ================================================================ Brillengehäuse (schwarz, Teil der Steckbrille)
+# Ring zwischen Steckzapfen und Brillenkontur, von der Front bis an die Haut (0,2 mm Luft). Zugeschnitten mit der
+# Kopfhülle VOR den Schachtschnitten: im Kopf bleibt die Luft zwischen Zapfen und Schacht frei.
 W2L = np.linalg.inv(np.vstack([LOC2WORLD, [0, 0, 0, 1]]))[:3]
-kopf_lokal = H_all.transform(W2L)
-manschette = ext(visor_cs - kasten_cs, FT - 0.3, C.PLATE_TIEF)
-manschette = manschette - kopf_lokal - kopf_lokal.translate([0, 0, -0.2])
-for du, dw in ((0.15, 0), (-0.15, 0), (0, 0.15), (0, -0.15)):
-    manschette = manschette - kopf_lokal.translate([du, dw, -0.2])
+kopf_huelle = (total ^ above).transform(W2L)
+manschette = ext(visor_cs - rr_cs(C.PLUG_HW, C.PLUG_HH, C.PLUG_R), FT - 0.3, C.PLATE_TIEF)
+manschette = manschette - kopf_huelle - kopf_huelle.translate([0, 0, -0.2])
+for du, dw in ((0.2, 0), (-0.2, 0), (0, 0.2), (0, -0.2)):
+    manschette = manschette - kopf_huelle.translate([du, dw, -0.2])
+for sw in (-1, 1):   # Freiraum über den Schnapp-Zungen: sie federn beim Einstecken nach außen
+    w0, w1 = sorted((sw * C.PLUG_HH, sw * (C.PLUG_HH + 1.5)))
+    manschette = manschette - box(-TW - SLOT - 0.5, TW + SLOT + 0.5, w0, w1, N_ROOT, NB + 1)
 glasses = max((glasses + manschette).decompose(), key=lambda c: c.volume())
-print('Brille mit Manschette', round(glasses.volume()), glasses.status(), 'Komponenten', len(glasses.decompose()))
+print('Brille mit Gehäuse', round(glasses.volume()), glasses.status(), 'Komponenten', len(glasses.decompose()))
 
 # ================================================================ Steckteile: Seite, Einsteckrichtung, Stifte
 # Jedes Steckteil ist einfarbig und wird entlang einer Richtung d (nach außen) in seine Tasche geschoben; Stifte
