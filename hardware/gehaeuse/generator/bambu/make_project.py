@@ -19,6 +19,9 @@ farbe_von = lambda f: os.path.basename(f)[:-4].rsplit('_', 1)[-1]
 # Mischplatte: Teile in mehreren Farben (Kopf und Körper mit gedruckten Farben unten) -> alle Filamente laden,
 # jedes Teil bekommt seinen AMS-Slot
 MISCH = FARBE is not None and any(farbe_von(f) != FARBE for f in files)
+# Steckteil-Platte: schwarze, weiße, beige Teile nacheinander (Druckreihenfolge "nach Objekt"): je Teil ein
+# Farbwechsel, kein Reinigungsturm. Die Anordnung übernimmt Bambu Studio (hält den Abstand für den Druckkopf ein)
+SEQ = FARBE == 'steckteile'
 onames = sorted({os.path.basename(f)[:-4].split('__')[0] for f in files},
                 key=lambda n: (n not in ('Kater_Koerper', 'Kater_Kopf'), n))
 OBJ = {n: i + 1 for i, n in enumerate(onames)}
@@ -61,13 +64,17 @@ for f in sorted(glob.glob(f'{BLOCK}/*__*.stl')) if BLOCK and os.path.isdir(BLOCK
 os.makedirs(out, exist_ok=True)
 json.dump({f'assemble_{i}': n for n, i in OBJ.items()}, open(f'{out}/names.json', 'w'), indent=1)
 if MISCH: open(f'{out}/misch', 'w').close()
-assemble = {'plates': [{'plate_name': 'Milow', 'need_arrange': False, 'objects': objs}]}
+assemble = {'plates': [{'plate_name': 'Milow', 'need_arrange': SEQ, 'objects': objs}]}
 aj = f'{B}/proj/assemble_{printer}.json'
 json.dump(assemble, open(aj, 'w'), indent=1)
 fils = ';'.join(sorted(glob.glob(f'{B}/proj/fil_{printer}_*_{FARBE}.json' if FARBE and not MISCH else f'{B}/proj/fil_{printer}_*.json')))
 print('Mischplatte' if MISCH else 'einfarbig', fils)
 proc = f'{B}/proj/process_{printer}.json'
-if MISCH:   # Reinigungsturm des AMS fest rechts neben den Teilen (nicht auf Teilen, nicht in der Sperrzone vorn links)
+if SEQ:
+    pj = json.load(open(proc)); pj['print_sequence'] = 'by object'; pj['enable_prime_tower'] = '0'
+    proc = f'{B}/proj/process_{printer}_seq.json'; json.dump(pj, open(proc, 'w'), indent=1)
+    print('Druckreihenfolge nach Objekt')
+elif MISCH:   # Reinigungsturm des AMS fest rechts neben den Teilen (nicht auf Teilen, nicht in der Sperrzone vorn links)
     xmax = max(POS[on][0] + float(size[on][1][0]) for on in onames if on in ('Kater_Koerper', 'Kater_Kopf')); ymin = Y0
     pj = json.load(open(proc)); pj['wipe_tower_x'] = [str(round(xmax + GAP + 6, 1))]; pj['wipe_tower_y'] = [str(ymin + 60)]
     proc = f'{B}/proj/process_{printer}_misch.json'; json.dump(pj, open(proc, 'w'), indent=1)

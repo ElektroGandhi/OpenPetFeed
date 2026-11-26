@@ -2,6 +2,6 @@ cmake_minimum_required(VERSION 3.16)
 # Firmware version (shown on the display's hub page, in the web app and in /api/state).
 # Every build also has its own build id (start of the ELF SHA-256, /api/storage "build"): the web app
 # uses it to tell that an update arrived, even for a rebuild of the same version.
-set(PROJECT_VER "1.3.0")
+set(PROJECT_VER "1.3.1")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(opencatfeed)

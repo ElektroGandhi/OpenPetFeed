@@ -37,7 +37,7 @@
 
 ## Nächste Schritte
 
-1. Firmware 1.3.0 läuft auf dem Board (25.11.2026). Freien Heap im Dauerbetrieb beobachten (Konsole `status`;
+1. Firmware 1.3.1 läuft auf dem Board (25.11.2026, per WLAN). Freien Heap im Dauerbetrieb beobachten (Konsole `status`;
    beim Start war er im Übergabe-Stand kurz ≈ 3 KB), Augen, Statistik-Seite, Web-App und MQTT ansehen.
 2. Chipnummer im Betrieb bestätigen und die 7 Byte in die 15-stellige Nummer aus dem Heimtierausweis übersetzen.
 3. SD-Karte (FAT32) testen: Archiv an, Update per Datei auf der Karte.

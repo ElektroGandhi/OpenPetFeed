@@ -3,6 +3,24 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 1.4.2 – 2026-11-25
+**Die Brillenbügel brechen nicht mehr ab.** In 1.4.1 waren sie Teil der Kopfkappe und nur 1,6 mm dünn. Beim Aufsetzen
+griffen sie um den Kopf (Messung: bis 12 mm Weg in Kollision) und mussten auffedern, dabei brachen sie.
+- Die Bügel sind zwei eigene schwarze Steckteile, 3,2 mm dick, von der Seite eingesteckt (je ein Stift in der Mitte).
+  Sie lassen sich frei aufsetzen, nichts federt.
+- Die Kopfkappe wird von hinten aufgesetzt statt von hinten oben: frei nach etwa 6 mm Weg statt nach über 10 mm,
+  Hinterschnitt 11,5 % statt 16,7 % (drei Stifte). Sie liegt beim Drucken weiter auf ihrem Rand.
+- **Drei Platten statt vier.** Die Steckteil-Platte druckt Rückendecke, Brille, Bügel, USB-Einsatz, Blässe und
+  Innenohren mit dem AMS nacheinander, jedes Teil fertig in seiner Farbe (Druckreihenfolge „nach Objekt“, drei
+  Farbwechsel, kein Spülabfall): P1S/X1C 2,1 h, A1 2,4 h. Die 50 mm hohe Kopfkappe ist dafür zu hoch und hat eine
+  eigene schwarze Platte (1,1 h, A1 1,3 h). Braun mit AMS unverändert 10,6 h (A1 10,7 h).
+- Firmware 1.3.1:
+  - Die Augen öffnen sich nur noch nach einer Befüllung von Hand („Hand zu“). Bisher galt jeder Anstieg über 2 g als
+    Befüllung, auch während die Katze fraß (Messrauschen, Kinn am Napf). Dann war ein fast leerer Napf der neue
+    Bezug, und die Augen standen weit offen.
+  - Die Pupille bleibt beim Schließen sichtbar, bis zum schmalsten Schlitz; in sehr schmalen Augen wird sie ein
+    runder Punkt. Bisher verschwand sie unter 28 % Öffnung.
+
 ## 1.4.1 – 2026-11-25
 **Die Sonnenbrille ist wieder ganz schwarz.** In 1.3.0 und 1.4.0 sah Milow aus, als trüge er eine braune Brille mit
 braunen Bügeln: Der Kasten um den Steckschacht und die Bügelbänder gehörten zum braunen Kopf.

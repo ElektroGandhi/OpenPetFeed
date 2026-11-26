@@ -8,13 +8,14 @@ Milow als sitzender Cartoon-Kater nach dem echten Milow, etwa 13 cm hoch, im **M
   Kinn mit Unterlippe und Kehle, zwei dunkle Wangenstreifen, schwarzer Hinterkopf, weiße Socken an den Pfoten, dunkle
   Bein- und Keulenstreifen, ein Schwanz mit neun schmalen Ringen und dunkler Spitze (liegt flach neben den Füßen).
 - **Oben einfarbig mit Steckteilen:** darüber ist alles dunkelbraun; die großen Farbflächen sind eigene, einfarbige
-  Teile – schwarze Rückendecke mit Tigerzacken an den Flanken, schwarze Kopfkappe mit Ohren, drei Stirnstreifen und
-  den Enden der Brillenbügel, beige Innenohren (stecken in den Ohren der Kopfkappe), weiße Blässe von der Kehle bis
+  Teile – schwarze Rückendecke mit Tigerzacken an den Flanken, schwarze Kopfkappe mit Ohren und drei Stirnstreifen,
+  zwei schwarze Brillenbügel (3,2 mm, je ein eigenes Teil), beige Innenohren (stecken in den Ohren der Kopfkappe), weiße Blässe von der Kehle bis
   zum Bauch. Sie sitzen in 0,15 mm weiten Taschen und halten mit Stiften (Ø 3 mm, drei
   Quetschrippen) in Bohrungen des Grundkörpers – einstecken, nicht kleben.
 
 Weil beide Teile in denselben Schichten liegen, kosten die Details am Körper keine zusätzlichen Farbwechsel. Die
-braune Platte dauert knapp 11 h (250 Wechsel), Schwarz, Weiß und Beige sind einfarbig (2,2 h, 0,6 h und 0,2 h). Die Sonnenbrille ist
+braune Platte dauert knapp 11 h (250 Wechsel). Die Steckteil-Platte druckt die schwarzen, weißen und beigen Teile
+nacheinander, je Teil in seiner Farbe (2,1 h, drei Wechsel); die 50 mm hohe Kopfkappe hat eine eigene Platte (1,1 h). Die Sonnenbrille ist
 ganz schwarz: Das Brillenteil trägt das Waveshare-Display und eine 1,2 mm dünne Manschette, die beim Einstecken über den
 Kasten am Kopf gleitet und am Gesicht endet. Alle übrigen Verbindungen rasten wie bisher.
 
@@ -22,15 +23,22 @@ Kasten am Kopf gleitet und am Gesicht endet. Alle übrigen Verbindungen rasten w
 |---|---|---|---|
 | braun + AMS | Kater_Koerper (braun, schwarz, weiß) | aufrecht | normale Stützen nur vom Druckbett aus (innen bleibt alles frei) |
 | braun + AMS | Kater_Kopf (braun, schwarz, weiß, beige) | aufrecht auf der Halsfläche | Baumstützen außen; gesperrt: Halsbuchse, Kabelkanal, Hohlraum hinter dem Display, Brillenschacht |
-| schwarz | Brille_Displaytraeger (mit Manschette) | Front nach unten | keine |
-| schwarz | USB_Einsatz | Deckplatte nach unten | keine |
-| schwarz | Rueckendecke (2,4 mm), Kopfkappe mit Ohren und Bügelenden (1,6 mm, im Nacken 1,2 mm) | Außenseite oben | Baumstützen unter der Innenseite |
-| weiß | Blaesse (2,4 mm) | Außenseite oben | Baumstützen unter der Innenseite |
-| beige | Innenohr_1, Innenohr_2 (1,6 mm) | Außenseite oben | Baumstützen unter der Innenseite |
+| Steckteile + AMS | Brille_Displaytraeger (schwarz, mit Manschette) | Front nach unten | keine |
+| Steckteile + AMS | USB_Einsatz (schwarz) | Deckplatte nach unten | keine |
+| Steckteile + AMS | Rueckendecke (schwarz, 2,4 mm), Buegel_1, Buegel_2 (schwarz, 3,2 mm) | Außenseite oben | Baumstützen unter der Innenseite |
+| Steckteile + AMS | Blaesse (weiß, 2,4 mm) | Außenseite oben | Baumstützen unter der Innenseite |
+| Steckteile + AMS | Innenohr_1, Innenohr_2 (beige, 1,6 mm) | Außenseite oben | Baumstützen unter der Innenseite |
+| schwarz | Kopfkappe mit Ohren (1,6 mm, im Nacken 1,2 mm) | Außenseite oben | Baumstützen unter der Innenseite |
+
+Die Steckteil-Platte hat die Druckreihenfolge „nach Objekt“: Jedes Teil wird ganz fertig gedruckt, bevor das nächste
+beginnt, und Bambu Studio hält dabei den Abstand für den Druckkopf ein. Das geht nur mit Teilen unter der Kopffreiheit
+(A1 25 mm, X1C/P1S 34 mm); deshalb liegt die Kopfkappe allein.
 
 **Einstecken:** jedes Teil hat eine Richtung (die Stifte zeigen sie an) – Rückendecke von hinten, Blässe von vorn,
-Kopfkappe von hinten oben, danach die Innenohren von vorn in die Ohren (je ein Stift Ø 1,8 mm). Die Kopfkappe greift mit den Stirnstreifen und den Zacken an den Kopfseiten über die
-Rundung: beim Aufsetzen federn sie kurz auf (etwa 17 % der Fläche, mit den Bügelenden). Rückendecke und Kopfkappe beginnen 0,2 mm über
+Kopfkappe von hinten, danach die Bügel von der Seite (je ein Stift in der Mitte) und die Innenohren von vorn in die
+Ohren (je ein Stift Ø 1,8 mm). Die Kopfkappe greift mit den Stirnstreifen und den Zacken an den Kopfseiten über die
+Rundung: beim Aufsetzen federn sie kurz auf (etwa 12 % der Fläche, nach etwa 6 mm Weg frei). Die Bügel federn nicht:
+Bis 1.4.1 waren sie Teil der Kopfkappe, griffen beim Aufsetzen um den Kopf und brachen ab. Rückendecke und Kopfkappe beginnen 0,2 mm über
 der AMS-Zone; darunter ist dieselbe Fläche schon schwarz gedruckt.
 
 ![Vorschau](bilder/vorschau.png)
@@ -40,7 +48,7 @@ der AMS-Zone; darunter ist dieselbe Fläche schon schwarz gedruckt.
 ## Dateien
 | Ordner | Inhalt |
 |---|---|
-| `3mf/` | Bambu-Studio-Projekte `Milow_<Drucker>_<farbe>.3mf` für **X1C, P1S, A1**, je eine Platte pro Farbe (braun, schwarz, weiss, beige; Stützen samt Sperren, von Bambu Studio 02.08.02.61 erzeugt und gesliced) und `Milow_Standard.3mf` (alle Teile mit Farbmaterialien für andere Slicer) |
+| `3mf/` | Bambu-Studio-Projekte `Milow_<Drucker>_<farbe>.3mf` für **X1C, P1S, A1**, drei Platten (braun mit AMS, steckteile mit AMS nacheinander, schwarz nur die Kopfkappe; Stützen samt Sperren, von Bambu Studio 02.08.02.61 erzeugt und gesliced) und `Milow_Standard.3mf` (alle Teile mit Farbmaterialien für andere Slicer) |
 | `stl/` | jedes Teil einzeln, in Druckausrichtung |
 | `bilder/` | Ansichten, Explosionsansicht mit den Steckteilen, Schnitte durch Rastverbindungen, Taschen und Stifte, Einsteck-Simulation |
 | `generator/` | parametrisches Modell (Python), aus dem alles erzeugt wird |

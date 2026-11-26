@@ -709,7 +709,7 @@ if MISCH:   # unten gedruckte Farben ('paint'), darüber Blässe, Kopfkappe (mit
     EINLEGER_COLOR.update({'p_mund': 'black', 'p_nase': 'beige', 'p_weiss': 'white', 'p_polster': 'beige', 'p_schwarz': 'black'})
     EINLEGER_ART.update({k: 'paint' for k in ('p_mund', 'p_nase', 'p_weiss', 'p_polster', 'p_schwarz')})
 EINLEGER_TEIL = {'nose': 'Nase', 'chin': 'Kinn', 'paws': 'Pfote', 'blaze': 'Blaesse', 'ears': 'Kopfkappe',
-                 'inner_ear': 'Innenohr', 'cap': 'Kopfkappe', 'buegel': 'Kopfkappe', 'saddle': 'Rueckendecke'}
+                 'inner_ear': 'Innenohr', 'cap': 'Kopfkappe', 'buegel': 'Buegel', 'saddle': 'Rueckendecke'}
 
 def regions(p, P=None):
     if P is None:

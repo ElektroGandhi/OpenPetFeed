@@ -46,16 +46,23 @@ def rot_to_z(dv):
     K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
     return np.eye(3) + K + K @ K * ((1 - c) / sn ** 2)
 STUECKE = d.get('stuecke', {})
+if STUECKE:   # Plattenordner neu anlegen: alte Aufteilungen (z. B. eine Platte je Farbe) dürfen nicht liegen bleiben
+    import shutil; shutil.rmtree(os.path.join(outdir, 'platten'), ignore_errors=True)
 stueck_w = {nm: mk(st['mesh']) for nm, st in STUECKE.items()}
 for nm, st in STUECKE.items():
     m = stueck_w[nm]
     if not nm.startswith('Pfote'):
-        m = m.transform(np.hstack([rot_to_z(st['d']), np.zeros((3, 1))]))
+        m = m.transform(np.hstack([rot_to_z(st.get('druck', st['d'])), np.zeros((3, 1))]))   # Drucklage
     bb = m.bounding_box()
     m = m.translate([-(bb[0] + bb[3]) / 2, -(bb[1] + bb[4]) / 2, -bb[2]])
     OBJECTS.append((nm, [(f'{nm}_{NAME[st["color"]]}', st['color'], m)], (0.0, 0.0), 0.0))
 # Druckplatten je Farbe (kein Farbwechsel): Objektname -> Farbe des Objekts
 PLATTE = {o: plist[0][1] for o, plist, _, _ in OBJECTS}
+# Drei Druckplatten: die braune AMS-Platte (Körper, Kopf); die Steckteil-Platte, auf der Bambu Studio die niedrigen
+# schwarzen, weißen und beigen Teile nacheinander druckt (Druckreihenfolge "nach Objekt", je Teil ein Farbwechsel);
+# die Kopfkappe allein in Schwarz - mit 50 mm ist sie zu hoch für den Druck nach Objekt (der Druckkopf bräuchte
+# dann rund 68 mm Abstand zu jedem Teil, das passt nicht auf das Bett)
+platte_von = lambda o: NAME[PLATTE[o]] if NAME[PLATTE[o]] == 'braun' or o == 'Kopfkappe' else 'steckteile'
 # Plätze der Steckteile in der Standard-3MF: Reihen unterhalb der Grundteile (nicht überlappend)
 xc, yc, row_h = 10.0, -20.0, 0.0
 for i, (oname, plist, pos, z0) in enumerate(OBJECTS):
@@ -100,7 +107,7 @@ for oi, (oname, plist, (px, py), _) in enumerate(OBJECTS):
         comp.append(next_id); next_id += 1
         write_stl(os.path.join(stl_dir, f'{oname}__{pname}.stl'), v + [px, py, 0], f)
         if STUECKE:   # zusätzlich je Druckplatte (eine Farbe je Platte, für die Bambu-Projekte)
-            pd = os.path.join(outdir, 'platten', NAME[PLATTE[oname]], 'stl'); os.makedirs(pd, exist_ok=True)
+            pd = os.path.join(outdir, 'platten', platte_von(oname), 'stl'); os.makedirs(pd, exist_ok=True)
             write_stl(os.path.join(pd, f'{oname}__{pname}.stl'), v, f)
     if oname == 'Kater_Kopf' and 'head_blocker' in d:
         # Stützensperre (für die Bambu-Projekte, nicht für den Druck): gleiche Lage wie der Kopf
@@ -108,14 +115,14 @@ for oi, (oname, plist, (px, py), _) in enumerate(OBJECTS):
         v, f = arr(mk(d['head_blocker']).translate([0, 0, -ZC]))
         write_stl(os.path.join(outdir, 'sperre', 'Kater_Kopf__Stuetzsperre.stl'), v - c0 + [px, py, 0], f)
         if STUECKE:
-            sd_ = os.path.join(outdir, 'platten', NAME[PLATTE[oname]], 'sperre'); os.makedirs(sd_, exist_ok=True)
+            sd_ = os.path.join(outdir, 'platten', platte_von(oname), 'sperre'); os.makedirs(sd_, exist_ok=True)
             write_stl(os.path.join(sd_, 'Kater_Kopf__Stuetzsperre.stl'), v - c0, f)
     if oname == 'Kater_Koerper' and 'body_cavities' in d:   # Sperre auch in den Hohlräumen des Körpers
         os.makedirs(os.path.join(outdir, 'sperre'), exist_ok=True)
         v, f = arr(mk(d['body_cavities']))
         write_stl(os.path.join(outdir, 'sperre', 'Kater_Koerper__Stuetzsperre.stl'), v - c0 + [px, py, 0], f)
         if STUECKE:
-            sd_ = os.path.join(outdir, 'platten', NAME[PLATTE[oname]], 'sperre'); os.makedirs(sd_, exist_ok=True)
+            sd_ = os.path.join(outdir, 'platten', platte_von(oname), 'sperre'); os.makedirs(sd_, exist_ok=True)
             write_stl(os.path.join(sd_, 'Kater_Koerper__Stuetzsperre.stl'), v - c0, f)
     res.append(f'<object id="{next_id}" type="model" name="{oname}">\n<components>\n' +
                ''.join(f' <component objectid="{cid}"/>\n' for cid in comp) + '</components>\n</object>\n')

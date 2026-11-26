@@ -380,8 +380,11 @@ static void handle_messages(hubdev_t *d, const uint8_t *plain, size_t len)
                                                .l_from = l0, .l_to = l1, .r_from = r0, .r_to = r1};
                     memcpy(ce.chip, v, sizeof ce.chip);   // the cat's microchip (first 7 data bytes)
                     catlog_append(&ce);
-                    // a clear rise while the lid was open = the bowl was refilled
-                    if (big) {
+                    // a clear rise while a person had the lid open = the bowl was refilled.
+                    // Only "Hand zu": during a cat visit the reading can rise by a few grams
+                    // (chin on the bowl, noise), which made a near-empty bowl look full.
+                    if (a != 5) {
+                    } else if (big) {
                         if ((l1 + r1) - (l0 + r0) > FILL_MIN_G) d->info.fill_l = l1 + r1;   // raw sum of both cells
                     } else {
                         if (l1 - l0 > FILL_MIN_G) d->info.fill_l = l1;
@@ -487,6 +490,7 @@ void hub_init(hub_event_cb_t cb)
         if (ns <= 0) break;
         for (int k = 0; k < ns; k++) {
             const catlog_entry_t *c = &scan[k];
+            if (c->action != 5) continue;   // only refills by hand (see the live path)
             if (c->big_bowl) {   // big bowl: refill of the sum, stored as fill_l
                 if (!got_l && (c->l_to + c->r_to) - (c->l_from + c->r_from) > FILL_MIN_G) { s_dev[0].info.fill_l = c->l_to + c->r_to; got_l = true; }
                 got_r = true;

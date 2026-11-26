@@ -14,7 +14,9 @@ T_IN, C_SIDE, C_BOT = 2.4, 0.15, 0.2      # Steckteile: Schalendicke, Luft seitl
 T_KOPF, T_NACKEN, NACKEN_H = 1.6, 1.2, 8.0  # am Kopf dünnere Schalen (Wand über Steckerhohlraum und Halsbuchse)
 RAND_H = 3.0                               # Kopfteile erst ab 3 mm über der Trennfläche (Wand um die Halsbuchse)
 # eigene Schalendicke: Kinn oberhalb der Halsbuchse 2,0 mm (Platz für Stifte), darunter wie der übrige Kopf
-T_EIGEN = {'chin': lambda z: np.where(np.asarray(z, float) > Z_CUT + 12.0, 2.0, t_schale(z))}
+T_BUEGEL = 3.2   # Bügelbänder: 2 mm erhaben + 1,2 mm im Kopf. Mit 1,6 mm (wie der Kopf) brachen sie beim Aufsetzen ab
+T_EIGEN = {'chin': lambda z: np.where(np.asarray(z, float) > Z_CUT + 12.0, 2.0, t_schale(z)),
+           'buegel': lambda z: np.full(np.shape(z), T_BUEGEL)}
 def t_schale(z):
     """Schalendicke abhängig von der Höhe (Körper 2,4 mm; Kopf 1,6 mm, im Nacken 1,2 mm)"""
     z = np.asarray(z, float)
@@ -393,12 +395,16 @@ def mesh_np(m):
     mm = m.to_mesh()
     return np.asarray(mm.vert_properties)[:, :3].astype(np.float64), np.asarray(mm.tri_verts)
 
-def mean_dir(m):
-    """mittlere Außennormale (flächengewichtet) und Anteil hinterschnittener Außenfläche"""
+# Aufsetzrichtung der Kopfkappe fest (Kopf-Koordinaten): nach Messung 1.4.2 frei nach 6 mm Weg statt nach > 10 mm
+# (mittlere Normale [0.15, 0.79, 0.59] ließ den linken Rand um den Kopf greifen)
+KAPPE_D = np.array([0.0, 0.79, 0.2]) / np.linalg.norm([0.0, 0.79, 0.2])
+
+def mean_dir(m, dv_=None):
+    """mittlere Außennormale (flächengewichtet, oder fest vorgegeben) und Anteil hinterschnittener Außenfläche"""
     v, f = mesh_np(m); tri = v[f]
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); a = np.linalg.norm(n, axis=1); n /= a[:, None] + 1e-12
     outer = np.abs(C.body(tri.mean(1).astype(np.float32))) < 0.35
-    dv_ = (n[outer] * a[outer, None]).sum(0); dv_ /= np.linalg.norm(dv_)
+    if dv_ is None: dv_ = (n[outer] * a[outer, None]).sum(0); dv_ /= np.linalg.norm(dv_)
     under = a[outer][(n[outer] @ dv_) < -0.05].sum() / max(a[outer].sum(), 1e-9)
     return dv_, float(under), float(a[outer].sum() / 2)
 
@@ -437,7 +443,7 @@ if pieces:
             if name == 'Pfote':
                 d_, under, area = np.array([0.0, 0.0, -1.0]), 0.0, 0.0
             else:
-                d_, under, area = mean_dir(blob)
+                d_, under, area = mean_dir(blob, KAPPE_D if name == 'Kopfkappe' else None)
             base = head_parts[B0] if side == 'head' else body_parts[B0]
             if name == 'Innenohr': base = stueck['Kopfkappe']['mesh'] + head_parts[B0]   # Ohr oder Ohransatz
             # Kandidaten für Stifte
@@ -447,12 +453,14 @@ if pieces:
                 bd = C.body(v.astype(np.float32))
                 tf = T_EIGEN.get(shell_key, t_schale)
                 cand = v[np.abs(bd + tf(v[:, 2])) < 0.35]
+                if name == 'Buegel': cand = v[bd < -(T_BUEGEL - 0.8)]   # Innenfläche liegt auf dem Rand des Bügelbereichs
                 if len(cand):
                     Rr = C.regions(cand.astype(np.float32))[shell_key]
-                    cand = cand[Rr <= (-4.0 if area > 1500 else -1.2 if name == 'Innenohr' else -2.0)]   # kleine Teile: näher an den Rand
+                    cand = cand[Rr <= (-4.0 if area > 1500 else -1.2 if name == 'Innenohr' else 1.0 if name == 'Buegel' else -2.0)]   # kleine Teile: näher an den Rand
                 want = int(np.clip(area / 1500 + 1, 2, 6))
                 if name == 'Innenohr': want = 1   # ein Stift; gegen Verdrehen hält die unrunde Tasche
-                order = fps(cand, 60, 5.0 if name == 'Buegel' else 3.0 if name == 'Innenohr' else 11.0)   # Bügel: schmales Band, dichter suchen
+                if name == 'Buegel': want = 1     # schmales Band: ein Stift in der Mitte, die gebogene Tasche führt die Enden
+                order = fps(cand, 60, 2.0 if name == 'Buegel' else 3.0 if name == 'Innenohr' else 11.0)   # Bügel: schmales Band, dichter suchen
                 pts = [cand[i] for i in order]
             elif name == 'Pfote':
                 # senkrechte Stifte: Stellen über der Grundfläche, an denen die Pfote oben in das Bein übergeht
@@ -502,7 +510,9 @@ if pieces:
             if side == 'head': head_parts[B0] = head_parts[B0] - holes
             else: body_parts[B0] = body_parts[B0] - holes
             blob = clean(blob)
-            stueck[nm] = {'mesh': blob, 'color': C.REGION_COLOR[keys[0]], 'd': d_, 'side': side,
+            # Drucklage: entlang der mittleren Normalen (liegt auf dem Rand), auch wenn die Aufsetzrichtung fest vorgegeben ist
+            druck = mean_dir(blob)[0] if name == 'Kopfkappe' else d_
+            stueck[nm] = {'mesh': blob, 'color': C.REGION_COLOR[keys[0]], 'd': d_, 'druck': druck, 'side': side,
                           'under': under, 'pins': [p.tolist() for p in pins]}
             print(f'Steckteil {nm:13s} {C.REGION_COLOR[keys[0]]:6s} {side:4s} Vol {blob.volume():7.0f} mm3  d {np.round(d_, 2)}  '
                   f'Hinterschnitt {under * 100:4.1f} %  Stifte {len(pins)}/{want}' + (f'  (Kandidaten {len(pts)}, verworfen: {dict(grund)})' if len(pins) < want else ''))

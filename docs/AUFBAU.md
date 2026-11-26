@@ -1,13 +1,15 @@
 # Aufbau – vom Druck bis zur Katze im Home Assistant
 
 Teile siehe [STUECKLISTE.md](STUECKLISTE.md), Gehäuse-Details in [../hardware/gehaeuse/README.md](../hardware/gehaeuse/README.md).
-Zeitbedarf: ca. 6,5 h Druck (vier Platten, je höchstens 3 h), 1 h Löten und Zusammenbau, 15 min Einrichten.
+Zeitbedarf: ca. 14 h Druck (drei Platten, die längste 10,6 h), 1 h Löten und Zusammenbau, 15 min Einrichten.
 
 ## 1. Gehäuse drucken
-1. Für jede Farbe die passende Projektdatei aus `hardware/gehaeuse/3mf/` in Bambu Studio öffnen und drucken:
-   `Milow_<Drucker>_braun.3mf`, `_schwarz`, `_weiss`, `_beige` (Drucker: X1C, P1S oder A1; fertig eingestellt und gesliced).
-   Die braune Platte braucht das AMS mit vier Spulen (Slot 1 braun, 2 schwarz, 3 weiß, 4 beige) und dauert knapp
-   11 h; schwarz, weiß und beige (nur die zwei Innenohren, 0,2 h) sind einfarbig.
+1. Die drei Projektdateien aus `hardware/gehaeuse/3mf/` nacheinander in Bambu Studio öffnen und drucken:
+   `Milow_<Drucker>_braun.3mf`, `_steckteile`, `_schwarz` (Drucker: X1C, P1S oder A1; fertig eingestellt und gesliced).
+   Braun und Steckteile brauchen das AMS mit vier Spulen (Slot 1 braun, 2 schwarz, 3 weiß, 4 beige). Die braune
+   Platte dauert knapp 11 h. Auf der Steckteil-Platte druckt der Drucker ein Teil nach dem anderen, jedes in seiner
+   Farbe (2,1 h, nur drei Farbwechsel). Die schwarze Platte ist nur die Kopfkappe (1,1 h): Mit 50 mm ist sie zu hoch,
+   um mit anderen Teilen nacheinander gedruckt zu werden.
    Andere Slicer: `Milow_Standard.3mf` (Farben als 3MF-Materialien) oder die STLs in `stl/` –
    dann Stützen nur außen setzen: Körper „nur vom Druckbett“ (normale, keine Baumstützen), Kopf ohne Stützen in
    Halsbuchse, Kabelkanal, Hohlraum hinter dem Display und Brillenschacht.
@@ -31,8 +33,9 @@ Später kommt man an die USB-C-Buchse, indem man die Brille aus dem Kopf zieht (
 
 ## 4. Zusammenbauen (alles rastet oder steckt)
 0. **Steckteile einsetzen** – jedes in seine Tasche, die Stifte zeigen die Richtung: in den Körper die Blässe (von
-   vorn) und die Rückendecke (von hinten); auf den Kopf die Kopfkappe (von hinten oben aufsetzen, die Stirnstreifen
-   und Kopfseiten-Zacken federn kurz auf), danach die beiden beigen Innenohren von vorn in die Ohren. Schnauze, Nase, Kinn und Pfoten sind schon farbig gedruckt.
+   vorn) und die Rückendecke (von hinten); auf den Kopf die Kopfkappe (von hinten aufsetzen, die Stirnstreifen
+   und Kopfseiten-Zacken federn kurz auf), danach die beiden Bügel von der Seite und die beiden beigen Innenohren
+   von vorn in die Ohren. Schnauze, Nase, Kinn und Pfoten sind schon farbig gedruckt.
    Fest andrücken, bis die Teile bündig sitzen; die Quetschrippen der Stifte halten sie.
 1. **Display → Brille:** Display von vorne in die Brille legen, von hinten mit 4 × M2 × 4 in die Abstandsbolzen
    schrauben. Die Stiftleiste ragt durch die Öffnung nach hinten.

@@ -113,12 +113,14 @@ void eye_draw(uint16_t *buf, const eyed_pal_t *pal, const eyed_state_t *st, bool
         R2 = R * R;
         cc = R - o16;
     }
-    // a half-closed eye shows a shorter pupil that does not cut the slit in two; it narrows away
-    // when the eye is almost shut
+    // a half-closed eye shows a shorter pupil that does not cut the slit in two. The pupil stays
+    // visible down to the narrowest slit (a near-empty bowl keeps a begging look) and only
+    // fades in the last few percent before the lid line takes over.
     if (ph > o * 3 / 4 + 4) ph = o * 3 / 4 + 4;
-    const int pfade = clampi((open - 72) * 256 / 60, 0, 256);     // gone below 28 %, full from 52 %
-    const int hfade = clampi((open - 80) * 256 / 60, 0, 256);     // highlights likewise
-    const int pw16 = pw * pfade / 16;   // pupil half width in 1/16 px
+    const int pfade = clampi((open - 12) * 256 / 16, 0, 256);     // gone below 5 %, full from 11 %
+    const int hfade = clampi((open - 40) * 256 / 40, 0, 256);     // highlights: full from 31 %
+    // never wider than tall: in a narrow slit the pupil stays a round dot, not a lying oval
+    const int pw16 = (pw < ph ? pw : ph) * pfade / 16;   // pupil half width in 1/16 px
     const int lid_k = (256 << 8) / (LIDW * 16);
     // overlays
     const int cl_a = happy >= 256 ? 0 : clampi((44 - open) * 256 / 44, 0, 256) * (256 - happy) / 256;
