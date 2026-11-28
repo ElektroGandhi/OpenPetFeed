@@ -1,0 +1,98 @@
+# Lernnotizen (Stand 1.4.3, 28.11.2026)
+
+Diese Datei ist für die nächste Sitzung am Projekt. Sie hält fest, was in den Sitzungen bis 1.4.3 gelernt wurde.
+Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
+
+## Stand: 1.4.3 gilt AS IS
+
+- 1.4.3 ist der Teststand. Es wird damit gedruckt und getestet. Änderungen erst in einer neuen Sitzung.
+- Gehäuse 1.4.3 und Firmware 1.3.1. Die Firmware läuft auf dem Board.
+- Gedruckt ist das Gehäuse in 1.4.3 noch nicht. Vorher (1.4.1) brachen die Bügel ab. Daraus wurden in 1.4.2 eigene
+  Steckteile.
+
+### Was beim ersten Druck zu prüfen ist
+
+1. Brille in den Kopf: Rasten beide Zungen ein? Liegt das schwarze Gehäuse am Gesicht an?
+2. Bügel (je 1 Stift): Halten sie? Brechen sie beim Einstecken?
+3. Kopfkappe: Lässt sie sich von hinten aufsetzen, ohne zu brechen?
+4. Stifte aller Steckteile: Presssitz zu fest oder zu lose?
+5. Kopf auf Körper, USB-Einsatz in Körper: rasten sie ein?
+6. Stiftleiste des Boards durch den Durchbruch der Brille (30,4 mm breit, Leiste ca. 28 mm): Stößt sie an?
+7. Augen: Öffnen sie sich erst nach einer Befüllung von Hand (Klappe „Hand auf“, dann „Hand zu“)?
+
+### Verdrahtung (Board von hinten, USB-C oben)
+
+| Micro-USB-Platine | Board-Pin | Lage |
+|---|---|---|
+| VBUS | VBUS | linke Reihe, 1. Pin |
+| GND | GND | linke Reihe, 2. Pin |
+| D+ | GPIO13 (USB_DP) | rechte Reihe, 7. Pin |
+| D− | GPIO12 (USB_DN) | rechte Reihe, 8. Pin |
+| ID | frei | |
+
+- Rechte Reihe von oben: VBAT, GND, GND, 3V3, SCL, SDA, 13, 12, 9, 8, 7. **VBAT nie mit 5 V verbinden.**
+- Linke Reihe von oben: VBUS, GND, TXD, RXD, RST, 1, 2, 3, 4, 5, 6.
+- Die unteren Pins (5, 6 links, 7, 8 rechts) dürfen weg, wenn die Leiste anstößt.
+- GPIO12/13 und VBUS hängen parallel an der USB-C-Buchse. Nie USB-C und Micro-USB gleichzeitig anstecken.
+- Daten über 20 cm Dupont-Litze: D+ und D− verdrillen. Ob Flashen darüber klappt, ist **ungetestet**.
+- Quelle: Waveshare-Zeichnung „ESP32-C6-Touch-LCD-1.47“, docs.waveshare.com.
+
+## Vorgaben des Nutzers
+
+- Die Sonnenbrille ist ganz schwarz. Das war das Konzept von Tag 1. Eine braune Brille ist ein Konzeptbruch.
+- Nur noch Bambu Lab P1S. Eine Druckplatte je Farbe: braun (mit AMS), schwarz, weiß, beige.
+- Die braune Platte druckt unten mehrfarbig per AMS, darüber braun mit Taschen für die Steckteile.
+- „Druck nach Objekt“ (mehrere Farben nacheinander auf einer Platte) funktioniert nicht. Nicht wieder vorschlagen.
+- Jeder Druck dauert höchstens 12 h. Die Kinder schlafen sonst nicht.
+- Optik nach Fotos des echten Katers Milow.
+- Der Napf in den Bildern ist ein Blender-Render (`docs/bilder/quelle/napf_render.py`). Den GPU-Block (OptiX)
+  dort immer behalten.
+- Keine Sure-Petcare-Marke, -Logos oder -Grafiken.
+- Keine Zugangsdaten in Code, Dateien, Doku oder Chat.
+- Flash-Backups eines Boards enthalten WLAN-Zugangsdaten. Sie kommen nie ins Git.
+- Vor dem Flashen fragen. OTA nur nach erfolgreichem `idf.py build`.
+- Entscheidungen als Auswahlfragen stellen. Der Nutzer sieht schlecht.
+
+## Gehäuse: Lehren
+
+- Teile, die beim Aufsetzen um den Kopf greifen, müssen federn. **Dicker macht es schlimmer.** Die Bügel brachen
+  in 1.4.1 ab; in 1.4.2 wurden sie eigene Steckteile.
+- Abziehweg messen: das Teil entlang seiner Einsteckrichtung `d` um 0,5 … 12 mm verschieben und mit dem Kopf
+  schneiden. Jede Überschneidung außer den Quetschrippen ist ein Hinterschnitt.
+- Alle Stifte eines Steckteils müssen in Einsteckrichtung zeigen. Stifte an gebogenen Enden gehen nicht.
+- Die Kopfkappe hat eine feste Einsteckrichtung (`build3.KAPPE_D`). Die Drucklage ist davon getrennt
+  (Schlüssel `'druck'`). Sonst schneidet der Slicer falsch.
+- Nach jeder Änderung an `catsdf.py` oder an der Zuordnung der Steckteile: `out/cache.pkl` beiseitelegen. Sonst
+  baut der Generator den alten Kopf.
+- Bambu: Bei einteiligen Objekten den Farbslot auf Objekt-Ebene setzen.
+- Der Filamentverbrauch wird von der Spülung bestimmt. Schwarz nach hell kostet etwa 0,6 g je Wechsel.
+
+## Werkzeuge: Lehren
+
+- **Speicher deckeln.** Der volle Lauf (Modell, Export, Bambu) belegte ungebremst 18 GB und wurde vom System
+  beendet. Der Editor stürzte mit. Begrenzen: `( ulimit -v 12582912; <lauf> )`. Im Flatpak gibt es kein
+  `systemd-run`.
+- `git … main` ist mehrdeutig, weil es den Ordner `main/` gibt. Schreiben: `refs/heads/main --`.
+- Firmware: `CONFIG_LV_MEM_CUSTOM` (LVGL-Speicher aus dem Heap) hängt das Board in der Bilddrehung auf.
+  Den 48-KB-Pool lassen.
+- Gitea liefert in API-Antworten Links mit `localhost:3000` (ROOT_URL). Links von Hand korrigieren.
+- `tools/gitea.py` legt Pull-Requests und Releases an. Den Zugang liest es aus `~/.git-credentials` und gibt
+  ihn nie aus.
+
+## Veröffentlichen
+
+1. Auf dem lokalen `main` committen.
+2. Einen sauberen Commit mit demselben Baum auf den Zweig `veroeffentlichung` setzen:
+   `git commit-tree HEAD^{tree} -p veroeffentlichung -m "…"`, dann `git update-ref`.
+3. Diesen Commit als `release/x.y.z` pushen. Direkt auf `main` wird nicht gepusht.
+4. `python3 tools/gitea.py pr …` legt den Pull-Request an. Er wird als Fast-Forward gemergt.
+5. Tag setzen, `python3 tools/gitea.py release …` lädt die Dateien hoch.
+
+Die Arbeits-Historie wird nicht veröffentlicht. Sie enthält eine private Mailadresse.
+
+## Was auf Gitea fehlt (bewusst)
+
+- Das Flash-Backup der Werks-Firmware des Boards (enthält WLAN-Zugangsdaten). Es wurde am 28.11.2026 gelöscht.
+  Die Waveshare-Firmware gibt es beim Hersteller.
+- Boot-Mitschnitte aus `captures/` (enthielten WLAN-Daten). Gelöscht.
+- Bau-Zwischenstände (`build/`, `out/`, Caches). Sie lassen sich aus dem Repo neu erzeugen.

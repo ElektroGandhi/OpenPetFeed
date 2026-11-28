@@ -18,7 +18,7 @@
 | Name/Foto-Speicher | `tools/test_catinfo.sh`: A/B-Plätze, Abbruch, Stromausfall an jeder Stelle, 128-KB- und 256-KB-Partition | – |
 | MQTT | `tools/test_mqtt_ha.sh`: Discovery, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients | echter Broker, Home Assistant |
 | Web-App | `tools/webtest/run.sh`: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen; `test_neu.mjs`: Speicher, Firmware-Update, große Schale, Chips | Safari/iPhone als Home-Bildschirm-App |
-| Gehäuse (Steckteile) | Wandstärken (`wall_check.py`), Einsteck-Simulation + Dehnung, keine Überschneidung Steckteil/Grundkörper außer den gewollten Quetschrippen, Stützen nicht in Hohlräumen (`bambu/support_check.py`), Bambu Studio slict alle 12 Projekte | **nicht gedruckt** – Sitz der Steckteile (Presssitz der Stifte, Federn der Kopfkappe) und Rastungen am echten Druck prüfen |
+| Gehäuse (Steckteile) | Wandstärken (`wall_check.py`), Einsteck-Simulation + Dehnung, keine Überschneidung Steckteil/Grundkörper außer den gewollten Quetschrippen, Stützen nicht in Hohlräumen (`bambu/support_check.py`), Bambu Studio slict alle 4 P1S-Projekte | **nicht gedruckt** – Sitz der Steckteile (Presssitz der Stifte, Federn der Kopfkappe) und Rastungen am echten Druck prüfen |
 
 ## Regeln für Änderungen (vom Nutzer festgelegt)
 
@@ -27,7 +27,7 @@
 - Nie negative Grammzahlen anzeigen
 - Die **Web-App ist der Haupteinstellpunkt**, das Display nur für schnelle Aktionen
 - Updates bevorzugt: WLAN, dann USB, dann SD-Karte
-- Augen: Öffnung = Füllstand / Zielgewicht, ohne Ziel / letzte Befüllung (Anstieg > 2 g zwischen Klappe auf und zu)
+- Augen: Öffnung = Füllstand / Zielgewicht, ohne Ziel / letzte Befüllung (Anstieg > 2 g, nur bei Klappe „Hand zu“)
 - Das Display ist selbst die Sonnenbrille: kein gezeichneter Rahmen, kein Ausgrauen
 - Nassfutter-Napf leer → Auge übernimmt Farbe und Öffnung des anderen Auges
 - Farben überall gleich: **links türkis/grün, rechts orange/bernstein**
@@ -47,5 +47,7 @@
 7. Lage der Augen hinter der Brille prüfen (`EYE_CASE_SHIFT`, Vorzeichen in `eye_cx()`).
 8. Protokoll: Schlüssel-Bytes 34/38 der FW 406 unsicher, ab Byte 42 unbekannt (lange Nachrichten nur teilweise
    lesbar); Napf-Nachrichten 10/11/16 deuten (`PROTOKOLL.md`, Abschnitt „Abfragen am echten Napf“).
+
+Lernnotizen und Testliste für den ersten Druck: [LEARNINGS.md](LEARNINGS.md).
 
 Schnittstellen und Flash-Belegung: [API.md](API.md). Funkprotokoll: [PROTOKOLL.md](PROTOKOLL.md).
