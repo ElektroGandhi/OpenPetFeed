@@ -162,6 +162,7 @@ idf.py -p /dev/ttyACM0 flash monitor
 
 | Command | Checks |
 |---|---|
+| **`tools/run_tests.sh [schnell]`** | **all tests below at once** (`schnell` skips the display simulator and web app); plus `tools/check_docs.py`: dead links, versions, checksums, credentials |
 | `tools/display_sim/run.sh [dir]` | real display UI (LVGL) on the PC: pictures of all pages, no clipped text |
 | `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | eye renderer: animation and all states |
 | `tools/test_catstats.sh` | statistics on the display = formulas of the web app, also with random histories |
@@ -171,7 +172,8 @@ idf.py -p /dev/ttyACM0 flash monitor
 | `python3 tools/test_surepet.py` | radio protocol: decoder/encoder |
 | `hardware/gehaeuse/generator/` | `wall_check.py`, `insertion_test.py`, `bambu/support_check.py`: walls, snap fits, supports |
 
-Needs: gcc, zlib, Python 3 with `jinja2`; for the web tests Node.js with `playwright-core` and Chromium.
+Needs: gcc, zlib, Python 3 with `jinja2`; for the display simulator run `idf.py build` first (fetches LVGL); for the web tests Node.js,
+`npm install` in `tools/webtest/` and Chromium (`npx playwright install chromium-headless-shell`).
 </details>
 
 <details>
@@ -207,6 +209,6 @@ Code (`main/`, `web/`, `tools/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE)
 models, pictures and docs: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt) ·
 `components/`: third-party code with its own licenses ([NOTICE](components/NOTICE.md))
 
-Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Changes: [CHANGELOG.md](CHANGELOG.md) · Security: [SECURITY.md](SECURITY.md) · Notes (German): [docs/LEARNINGS.md](docs/LEARNINGS.md)
 
 <p align="center"><sub>Made with 🐾 for Milow – and for every cat that doesn't want to share its bowl.</sub></p>

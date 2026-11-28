@@ -163,6 +163,7 @@ idf.py -p /dev/ttyACM0 flash monitor
 
 | Befehl | Prüft |
 |---|---|
+| **`tools/run_tests.sh [schnell]`** | **alle Tests unten auf einmal** (`schnell` ohne Display-Simulator und Web-App); dazu `tools/check_docs.py`: tote Links, Versionen, Prüfsummen, Zugangsdaten |
 | `tools/display_sim/run.sh [ordner]` | echte Display-Oberfläche (LVGL) am PC: Bilder aller Seiten, keine abgeschnittenen Texte |
 | `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | Augen-Renderer: Animation und alle Zustände |
 | `tools/test_catstats.sh` | Statistik am Display = Formeln der Web-App, auch mit Zufallsverläufen |
@@ -172,7 +173,8 @@ idf.py -p /dev/ttyACM0 flash monitor
 | `python3 tools/test_surepet.py` | Funkprotokoll: Decoder/Encoder |
 | `hardware/gehaeuse/generator/` | `wall_check.py`, `insertion_test.py`, `bambu/support_check.py`: Wände, Rastungen, Stützen |
 
-Benötigt: gcc, zlib, Python 3 mit `jinja2`, für die Web-Tests Node.js mit `playwright-core` und Chromium.
+Benötigt: gcc, zlib, Python 3 mit `jinja2`; für Display-Simulator `idf.py build` (lädt LVGL); für die Web-Tests Node.js,
+`npm install` in `tools/webtest/` und Chromium (`npx playwright install chromium-headless-shell`).
 </details>
 
 <details>
@@ -209,6 +211,6 @@ Code (`main/`, `web/`, `tools/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE)
 Modelle, Bilder und Doku: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt) ·
 `components/`: Fremdcode mit eigenen Lizenzen ([NOTICE](components/NOTICE.md))
 
-Mitmachen: [CONTRIBUTING.md](CONTRIBUTING.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md)
+Mitmachen: [CONTRIBUTING.md](CONTRIBUTING.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md) · Sicherheit: [SECURITY.md](SECURITY.md) · Lernnotizen: [docs/LEARNINGS.md](docs/LEARNINGS.md)
 
 <p align="center"><sub>Gemacht mit 🐾 für Milow – und für alle Katzen, die ihren Napf mit niemandem teilen wollen.</sub></p>

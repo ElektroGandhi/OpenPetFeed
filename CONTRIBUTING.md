@@ -11,13 +11,15 @@ Passwörter oder MQTT-Zugangsdaten unkenntlich machen.
 
 ## Änderungen
 1. Bauen: `idf.py build` muss ohne Warnungen aus `main/` durchlaufen.
-2. Tests, die ohne Board laufen (siehe README, Abschnitt „Tests“):
-   `tools/test_catstats.sh`, `tools/test_catinfo.sh`, `tools/test_mqtt_ha.sh`, `python3 tools/test_surepet.py`,
-   `tools/display_sim/run.sh` (Display-Seiten, keine abgeschnittenen Texte), `tools/webtest/run.sh` (Web-App).
+2. Tests, die ohne Board laufen: **`tools/run_tests.sh`** (alle auf einmal; Einzelheiten im README, Abschnitt
+   „Tests ohne Board“). Ohne LVGL und Chromium: `tools/run_tests.sh schnell`. Dasselbe läuft als CI bei jedem Pull-Request.
 3. Gehäuse: nur über den Generator (`hardware/gehaeuse/generator/`), nie die STL/3MF von Hand ändern; danach
    `wall_check.py`, `insertion_test.py` und `bambu/build_all.sh` laufen lassen.
 4. Die Regeln für Bedienung und Aussehen stehen in [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md) – bitte beachten
    (große Schrift, nie negative Gramm, Farben links türkis/rechts orange …).
 5. Keine Zugangsdaten, keine Marken/Logos/Grafiken von Sure Petcare.
+
+Sicherheitsfragen: [SECURITY.md](SECURITY.md). Umgangston: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Hintergrund, Vorgaben und Lehren aus der Entwicklung: [docs/LEARNINGS.md](docs/LEARNINGS.md).
 
 Code steht unter MIT, Modelle/Bilder/Doku unter CC BY-SA 4.0 – mit einem Beitrag stimmst du dem zu.

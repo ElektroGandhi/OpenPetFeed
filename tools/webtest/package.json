@@ -1,0 +1,7 @@
+{
+  "name": "opencatfeed-webtest",
+  "private": true,
+  "description": "Web-App-Tests gegen den Board-Mock (siehe README.md)",
+  "license": "MIT",
+  "devDependencies": { "playwright-core": "1.49.1" }
+}

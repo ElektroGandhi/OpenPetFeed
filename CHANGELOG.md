@@ -3,6 +3,15 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## Unveröffentlicht (nach 1.4.3)
+Nur Werkzeuge und Doku, Firmware und Gehäuse bleiben 1.4.3 / 1.3.1.
+- `tools/run_tests.sh` führt alle Tests ohne Board in einem Lauf aus; `tools/check_docs.py` prüft Links, Versionen,
+  Prüfsummen und sucht Zugangsdaten.
+- Fehler behoben: `tools/display_sim/run.sh` brach bei Pfaden mit Leerzeichen ab.
+- `tools/webtest/package.json` legt `playwright-core` fest (`npm install` genügt).
+- Neu: `SECURITY.md`, `CODE_OF_CONDUCT.md`, Vorlagen für Issues und Pull-Requests, CI-Workflow (Gitea Actions),
+  `.editorconfig`, `docs/LEARNINGS.md` (Vorgaben, Lehren, Testliste für den ersten Druck, Verdrahtung).
+
 ## 1.4.3 – 2026-11-26
 **Das ganze Brillengehäuse ist schwarz.** Bis 1.4.2 hatte der braune Kopf vorn einen Kasten um den Steckschacht; die
 Steckbrille verdeckte ihn nur mit einer dünnen Manschette, gedruckt war er braun.
