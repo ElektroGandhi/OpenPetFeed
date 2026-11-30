@@ -18,7 +18,7 @@
 | Name/Foto-Speicher | `tools/test_catinfo.sh`: A/B-Plätze, Abbruch, Stromausfall an jeder Stelle, 128-KB- und 256-KB-Partition | – |
 | MQTT | `tools/test_mqtt_ha.sh`: Discovery, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients | echter Broker, Home Assistant |
 | Web-App | `tools/webtest/run.sh`: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen; `test_neu.mjs`: Speicher, Firmware-Update, große Schale, Chips | Safari/iPhone als Home-Bildschirm-App |
-| Gehäuse (Steckteile) | Wandstärken (`wall_check.py`), Einsteck-Simulation + Dehnung, keine Überschneidung Steckteil/Grundkörper außer den gewollten Quetschrippen, Stützen nicht in Hohlräumen (`bambu/support_check.py`), Bambu Studio slict alle 4 P1S-Projekte | **nicht gedruckt** – Sitz der Steckteile (Presssitz der Stifte, Federn der Kopfkappe) und Rastungen am echten Druck prüfen |
+| Gehäuse (Steckteile) | Wandstärken (`wall_check.py`), Einsteck-Simulation + Dehnung, keine Überschneidung Steckteil/Grundkörper außer den gewollten Quetschrippen, Stützen nicht in Hohlräumen (`bambu/support_check.py`), Bambu Studio slict alle 4 P1S-Projekte | **gedruckt und zusammengebaut (30.11.2026, Fotos im README)** – Passungen im Einzelnen noch nicht ausgewertet |
 
 ## Regeln für Änderungen (vom Nutzer festgelegt)
 

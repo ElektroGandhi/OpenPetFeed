@@ -18,6 +18,17 @@ Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub
 
 ![Milow mit Display-Sonnenbrille und die App auf dem Handy](docs/bilder/titelbild.png)
 
+## So sieht er in echt aus
+
+Gedruckt, zusammengesteckt, aufgestellt: Milow auf dem Nachttisch. Das Display ist die Sonnenbrille, die Augen laufen
+auf dem Board.
+
+<p align="center">
+<img src="docs/bilder/foto_portrait.jpg" width="31%" alt="Milow von vorn, Augen auf dem Display">
+<img src="docs/bilder/foto_tag.jpg" width="31%" alt="Milow im Profil, schwarzes Brillengehäuse">
+<img src="docs/bilder/foto_nacht.jpg" width="31%" alt="Milow im Dunkeln, die Augen leuchten">
+</p>
+
 ## Die Geschichte
 
 Das ist **Milow**. Milow ist ein Tigerkater mit einem schwarzen Streifen genau auf der Wirbelsäule – und mit Arthrose.
@@ -104,7 +115,7 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
   Milows Chipnummer bei jeder Mahlzeit. Dazu viele Tests ohne Board (Display-Simulator, Web-App, MQTT, Statistik,
   Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code).
 - 🧪 SD-Karte und große Schale sind am echten Napf noch ungetestet.
-- 🖨️ **Das Gehäuse ist noch nicht gedruckt.** Passungen der Steckteile und Rastungen bitte am ersten Druck prüfen.
+- 🖨️ **Das Gehäuse (1.4.3) ist gedruckt und zusammengebaut:** Milow steht, die Augen laufen (Fotos oben). Einzelne Passungen und die Stromversorgung über die Micro-USB-Buchse sind noch nicht im Detail ausgewertet.
 - ❓ Zielgewicht und Schließverzögerung werden gesendet; ob der Napf darauf reagiert, ist noch nicht geprüft.
 
 Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).

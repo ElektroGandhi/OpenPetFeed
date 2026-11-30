@@ -4,6 +4,7 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
 ## Unveröffentlicht (nach 1.4.3)
+- **Projektabschluss:** 1.4.3 ist gedruckt und läuft (Fotos im README). Weiterarbeit nur in einer neuen Sitzung.
 Nur Werkzeuge und Doku, Firmware und Gehäuse bleiben 1.4.3 / 1.3.1.
 - `tools/run_tests.sh` führt alle Tests ohne Board in einem Lauf aus; `tools/check_docs.py` prüft Links, Versionen,
   Prüfsummen und sucht Zugangsdaten.

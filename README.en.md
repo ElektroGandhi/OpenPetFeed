@@ -18,6 +18,16 @@ The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with 
 
 ![Milow with display sunglasses and the app on a phone](docs/bilder/titelbild.png)
 
+## In real life
+
+Printed, snapped together, set up: Milow on the bedside table. The display is the sunglasses; the eyes run on the board.
+
+<p align="center">
+<img src="docs/bilder/foto_portrait.jpg" width="31%" alt="Milow from the front, eyes on the display">
+<img src="docs/bilder/foto_tag.jpg" width="31%" alt="Milow in profile, black glasses housing">
+<img src="docs/bilder/foto_nacht.jpg" width="31%" alt="Milow in the dark, glowing eyes">
+</p>
+
 ## The story
 
 This is **Milow**. Milow is a tabby tomcat with a black stripe right along his spine – and he has arthritis. To make
@@ -103,7 +113,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
   Milow's microchip with every meal. Plus many tests without a board (display simulator, web app, MQTT, statistics,
   photo storage, case wall thickness, snap fits, supports in the G-code).
 - 🧪 SD card and big bowl are untested on the real feeder.
-- 🖨️ **The case has not been printed yet.** Please check the fit of the plug-in parts and snap fits on your first print.
+- 🖨️ **The case (1.4.3) is printed and assembled:** Milow stands, the eyes run (photos above). Individual fits and powering the board via the Micro-USB socket have not been evaluated in detail yet.
 - ❓ Target weight and lid close delay are sent; whether the feeder reacts has not been tested.
 
 Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).

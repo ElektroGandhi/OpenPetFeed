@@ -7,8 +7,8 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 
 - 1.4.3 ist der Teststand. Es wird damit gedruckt und getestet. Änderungen erst in einer neuen Sitzung.
 - Gehäuse 1.4.3 und Firmware 1.3.1. Die Firmware läuft auf dem Board.
-- Gedruckt ist das Gehäuse in 1.4.3 noch nicht. Vorher (1.4.1) brachen die Bügel ab. Daraus wurden in 1.4.2 eigene
-  Steckteile.
+- 1.4.3 wurde gedruckt, zusammengebaut und läuft (30.11.2026, Fotos im README). Vorher (1.4.1) brachen die Bügel ab;
+  daraus wurden in 1.4.2 eigene Steckteile. Die Testliste unten ist damit nur teilweise ausgewertet.
 
 ### Was beim ersten Druck zu prüfen ist
 
@@ -34,6 +34,8 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 - Linke Reihe von oben: VBUS, GND, TXD, RXD, RST, 1, 2, 3, 4, 5, 6.
 - Die unteren Pins (5, 6 links, 7, 8 rechts) dürfen weg, wenn die Leiste anstößt.
 - GPIO12/13 und VBUS hängen parallel an der USB-C-Buchse. Nie USB-C und Micro-USB gleichzeitig anstecken.
+- Strom nur über VBUS/GND an der Micro-USB-Buchse: laut Nutzer lief das zunächst **nicht**; die Ursache wurde in der
+  Sitzung nicht geklärt (Messen: 5 V an Platine, 5 V am Board-VBUS, 3V3). Erst nachmessen, dann ändern.
 - Daten über 20 cm Dupont-Litze: D+ und D− verdrillen. Ob Flashen darüber klappt, ist **ungetestet**.
 - Quelle: Waveshare-Zeichnung „ESP32-C6-Touch-LCD-1.47“, docs.waveshare.com.
 
