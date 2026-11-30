@@ -7,14 +7,18 @@ Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub
 
 <p align="center">
 <img alt="Version" src="https://img.shields.io/badge/Version-1.4.3-e8873a">
+<img alt="Status" src="https://img.shields.io/badge/Status-gedruckt%20%26%20l%C3%A4uft-2fa592">
+<a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/Cloud-keine-2fa592">
 <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
-<img alt="3D-Druck" src="https://img.shields.io/badge/3D--Druck-5%20Farben-7a4a23">
+<img alt="3D-Druck" src="https://img.shields.io/badge/3D--Druck-4%20Farben%2C%20Bambu%20P1S-7a4a23">
 <img alt="Lizenz" src="https://img.shields.io/badge/Lizenz-MIT%20%2B%20CC%20BY--SA-blue">
 </p>
 
-<p align="center"><a href="README.en.md">🇬🇧 English version</a></p>
+<p align="center">
+<a href="#so-sieht-er-in-echt-aus">Fotos</a> · <a href="#was-milow-kann">Funktionen</a> · <a href="#nachbauen-in-5-schritten">Nachbauen</a> · <a href="#firmware-flashen">Flashen</a> · <a href="#für-bastler">Für Bastler</a> · <a href="https://github.com/ElektroGandhi/OpenPetFeed/releases/latest">Download</a> · <a href="README.en.md">🇬🇧 English</a>
+</p>
 
 ![Milow mit Display-Sonnenbrille und die App auf dem Handy](docs/bilder/titelbild.png)
 
@@ -221,6 +225,8 @@ den Blick in den Napf.
 Code (`main/`, `web/`, `tools/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE) ·
 Modelle, Bilder und Doku: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt) ·
 `components/`: Fremdcode mit eigenen Lizenzen ([NOTICE](components/NOTICE.md))
+
+<p align="center"><sub>Ideas by BLOTTO, vibed by OPUS</sub></p>
 
 Mitmachen: [CONTRIBUTING.md](CONTRIBUTING.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md) · Sicherheit: [SECURITY.md](SECURITY.md) · Lernnotizen: [docs/LEARNINGS.md](docs/LEARNINGS.md)
 

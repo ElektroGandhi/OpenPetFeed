@@ -5,6 +5,11 @@ Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
 ## Unveröffentlicht (nach 1.4.3)
 - **Projektabschluss:** 1.4.3 ist gedruckt und läuft (Fotos im README). Weiterarbeit nur in einer neuen Sitzung.
+- README: Navigation, Status- und CI-Abzeichen, Fotos quadratisch auf den Kater zugeschnitten; Abzeichen „5 Farben“
+  korrigiert (es sind 4: braun, schwarz, weiß, beige).
+- CI läuft jetzt auf dem Runner der Instanz (`self-hosted`, ohne gcc): Funkprotokoll und Doku; die C-, Display- und
+  Web-Tests bleiben lokal (`tools/run_tests.sh`). Vorher wartete jeder Lauf ewig auf einen `ubuntu-latest`-Runner.
+- `tools/check_docs.py` prüft auch `<img>`-Pfade.
 Nur Werkzeuge und Doku, Firmware und Gehäuse bleiben 1.4.3 / 1.3.1.
 - `tools/run_tests.sh` führt alle Tests ohne Board in einem Lauf aus; `tools/check_docs.py` prüft Links, Versionen,
   Prüfsummen und sucht Zugangsdaten.

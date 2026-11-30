@@ -1,15 +1,20 @@
 name: Tests
+
+# Läuft auf dem Runner der Gitea-Instanz (Label self-hosted: Alpine mit python3, node, git, ohne gcc und ESP-IDF).
+# Deshalb hier nur, was ohne Compiler geht: Funkprotokoll und Doku-Prüfung (Links, Versionen, Prüfsummen,
+# Zugangsdaten). Die C-Tests, der Display-Simulator und die Web-App-Tests laufen lokal: tools/run_tests.sh
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
-  host-tests:
-    runs-on: ubuntu-latest
+  tests:
+    name: Funkprotokoll und Doku
+    runs-on: self-hosted
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Werkzeuge
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc python3 zlib1g-dev
-      - name: Tests ohne Board (C, Python, Doku)
-        run: sh tools/run_tests.sh schnell
+      - name: Tests (CI-Umfang)
+        run: sh tools/run_tests.sh ci

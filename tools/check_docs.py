@@ -10,9 +10,9 @@ files = [f for f in files if f and not f.startswith('managed_components/')]
 md = [f for f in files if f.endswith('.md')]
 err = []
 
-# 1. relative Links in Markdown zeigen auf vorhandene Dateien
+# 1. relative Links und <img>-Bilder in Markdown zeigen auf vorhandene Dateien
 for f in md:
-    for m in re.finditer(r'\]\(([^)#\s]+)(#[^)]*)?\)', open(f, encoding='utf-8').read()):
+    for m in re.finditer(r'(?:\]\(|<img [^>]*src=")([^)"#\s]+)', open(f, encoding='utf-8').read()):
         t = m.group(1)
         if t.startswith(('http', 'mailto')):
             continue

@@ -7,14 +7,18 @@ The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with 
 
 <p align="center">
 <img alt="Version" src="https://img.shields.io/badge/version-1.4.3-e8873a">
+<img alt="Status" src="https://img.shields.io/badge/status-printed%20%26%20running-2fa592">
+<a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/cloud-none-2fa592">
 <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
-<img alt="3D printing" src="https://img.shields.io/badge/3D%20print-5%20colours-7a4a23">
+<img alt="3D printing" src="https://img.shields.io/badge/3D%20print-4%20colours%2C%20Bambu%20P1S-7a4a23">
 <img alt="License" src="https://img.shields.io/badge/license-MIT%20%2B%20CC%20BY--SA-blue">
 </p>
 
-<p align="center"><a href="README.md">🇩🇪 Deutsche Version</a></p>
+<p align="center">
+<a href="#in-real-life">Photos</a> · <a href="#what-milow-does">Features</a> · <a href="#build-one-in-5-steps">Build</a> · <a href="#flashing-the-firmware">Flash</a> · <a href="#for-tinkerers">Tinkerers</a> · <a href="https://github.com/ElektroGandhi/OpenPetFeed/releases/latest">Download</a> · <a href="README.md">🇩🇪 Deutsch</a>
+</p>
 
 ![Milow with display sunglasses and the app on a phone](docs/bilder/titelbild.png)
 
@@ -218,6 +222,8 @@ interoperability. Use at your own risk – Milow does not replace looking into t
 Code (`main/`, `web/`, `tools/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE) ·
 models, pictures and docs: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt) ·
 `components/`: third-party code with its own licenses ([NOTICE](components/NOTICE.md))
+
+<p align="center"><sub>Ideas by BLOTTO, vibed by OPUS</sub></p>
 
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Changes: [CHANGELOG.md](CHANGELOG.md) · Security: [SECURITY.md](SECURITY.md) · Notes (German): [docs/LEARNINGS.md](docs/LEARNINGS.md)
 
