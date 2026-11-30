@@ -10,6 +10,8 @@ Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 - CI läuft jetzt auf dem Runner der Instanz (`self-hosted`, ohne gcc): Funkprotokoll und Doku; die C-, Display- und
   Web-Tests bleiben lokal (`tools/run_tests.sh`). Vorher wartete jeder Lauf ewig auf einen `ubuntu-latest`-Runner.
 - `tools/check_docs.py` prüft auch `<img>`-Pfade.
+- Öffentlicher Spiegel auf GitHub (`ElektroGandhi/OpenPetFeed`); die Historie ist dafür von persönlichen Daten befreit.
+  GitHub-CI fährt alle Tests außer dem Display-Simulator. `tools/gitea.py` liest Server und Repo aus der Umgebung.
 Nur Werkzeuge und Doku, Firmware und Gehäuse bleiben 1.4.3 / 1.3.1.
 - `tools/run_tests.sh` führt alle Tests ohne Board in einem Lauf aus; `tools/check_docs.py` prüft Links, Versionen,
   Prüfsummen und sucht Zugangsdaten.

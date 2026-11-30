@@ -20,7 +20,11 @@ run "Statistik (Display = Web-App)" sh tools/test_catstats.sh
 run "Name/Foto-Speicher"             sh tools/test_catinfo.sh
 run "MQTT / Home Assistant"          sh tools/test_mqtt_ha.sh
 if [ "$1" != schnell ]; then
-    run "Display-Simulator"          sh tools/display_sim/run.sh
+    if [ -d managed_components/lvgl__lvgl/src ]; then
+        run "Display-Simulator"          sh tools/display_sim/run.sh
+    else
+        echo "Display-Simulator                 übersprungen (LVGL fehlt: erst idf.py build)"
+    fi
     run "Web-App (Chromium)"         sh tools/webtest/run.sh
 fi
 echo "---"; echo "$n Tests, $fail fehlgeschlagen"

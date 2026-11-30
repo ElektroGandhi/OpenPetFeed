@@ -78,7 +78,8 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 - Firmware: `CONFIG_LV_MEM_CUSTOM` (LVGL-Speicher aus dem Heap) hängt das Board in der Bilddrehung auf.
   Den 48-KB-Pool lassen.
 - Gitea liefert in API-Antworten Links mit `localhost:3000` (ROOT_URL). Links von Hand korrigieren.
-- `tools/gitea.py` legt Pull-Requests und Releases an. Den Zugang liest es aus `~/.git-credentials` und gibt
+- `tools/gitea.py` legt Pull-Requests und Releases an. Server und Repo kommen aus `GITEA_URL` und `GITEA_REPO`
+  (nichts davon steht im Repo). Den Zugang liest es aus `~/.git-credentials` und gibt
   ihn nie aus.
 
 ## Veröffentlichen
@@ -91,6 +92,13 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 5. Tag setzen, `python3 tools/gitea.py release …` lädt die Dateien hoch.
 
 Die Arbeits-Historie wird nicht veröffentlicht. Sie enthält eine private Mailadresse.
+
+## Spiegel auf GitHub
+
+- Öffentlich: `github.com/ElektroGandhi/OpenPetFeed`, gleiche Historie und gleiche Releases wie im privaten Gitea.
+- Vor dem Spiegeln wurde die ganze Historie von persönlichen Daten befreit (Name, private Domain). Neue Dateien
+  vorher mit `tools/check_docs.py` prüfen; ein Name in einem alten Commit lässt sich nur durch Umschreiben entfernen.
+- GitHub-CI (`.github/workflows/ci.yml`) fährt alle Tests außer dem Display-Simulator; Gitea-CI nur Funk und Doku.
 
 ## Was auf Gitea fehlt (bewusst)
 
