@@ -92,10 +92,25 @@ static bool read_body(httpd_req_t *req, char *buf, size_t n)
     return true;
 }
 
+// cJSON parses recursively: a body nested a few hundred levels deep would overflow the httpd stack (6 KB).
+// Our bodies are at most 3 levels deep; anything deeper than 8 is refused before parsing.
+static bool too_deep(const char *s)
+{
+    int d = 0;
+    bool str = false;
+    for (; *s; s++) {
+        if (str) { if (*s == '\\' && s[1]) s++; else if (*s == '"') str = false; continue; }
+        if (*s == '"') str = true;
+        else if (*s == '{' || *s == '[') { if (++d > 8) return true; }
+        else if (*s == '}' || *s == ']') d--;
+    }
+    return false;
+}
+
 static cJSON *read_json(httpd_req_t *req)
 {
     char buf[256];
-    return read_body(req, buf, sizeof buf) ? cJSON_Parse(buf) : NULL;
+    return read_body(req, buf, sizeof buf) && !too_deep(buf) ? cJSON_Parse(buf) : NULL;
 }
 
 static char s_io[1024];   // shared transfer buffer: httpd runs one request at a time, RAM is tight
@@ -109,7 +124,7 @@ cJSON *web_read_json(httpd_req_t *req, size_t max)
     if (req->content_len >= max) return NULL;
     char *buf = malloc(max);
     if (!buf) return NULL;
-    cJSON *j = read_body(req, buf, max) ? cJSON_Parse(buf) : NULL;
+    cJSON *j = read_body(req, buf, max) && !too_deep(buf) ? cJSON_Parse(buf) : NULL;
     free(buf);
     return j;
 }

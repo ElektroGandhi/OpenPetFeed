@@ -263,12 +263,14 @@ class H(http.server.BaseHTTPRequestHandler):
             else:
                 k, n = j.get('kcal'), j.get('name')
                 if not isinstance(k, (int, float)) or not 0 < k <= 900 or not isinstance(n, str) or not n or len(n.encode()) >= 40: return bad(b'Sorte ungueltig')
-                comp = {c: j.get(c) for c in COMP}
+                old = next((s for s in SORTS if s['id'] == j['id']), None) if 'id' in j else next((s for s in SORTS if s['name'] == n), None)
+                # like the board (pets.c): on a change a field left out keeps its value, null = unknown
+                comp = {c: j.get(c, old.get(c) if old else None) for c in COMP}
                 if any(v is not None and not (isinstance(v, (int, float)) and 0 <= v <= 100) for v in comp.values()): return bad(b'Sorte ungueltig')
                 if all(v is not None for v in comp.values()) and sum(comp.values()) > 100.5: return bad(b'Sorte ungueltig')
-                add = j.get('add') or []
+                add = j.get('add', old.get('add', []) if old else []) or []
                 if len(add) > 4 or any(not a.get('n') or len(a['n'].encode()) > 15 or a.get('u') not in ('mg/kg', 'IE/kg', 'µg/kg', 'g/kg', '%') or not a.get('v', -1) >= 0 for a in add): return bad(b'Sorte ungueltig')
-                old = next((s for s in SORTS if s['id'] == j['id']), None) if 'id' in j else next((s for s in SORTS if s['name'] == n), None)
+                if 'id' in j and not old: return bad(b'Sorte unbekannt')
                 if not old:
                     if len(SORTS) >= 16: return bad(b'Liste voll')
                     old = {'id': next(i for i in range(1, 256) if all(s['id'] != i for s in SORTS))}; SORTS.append(old)
