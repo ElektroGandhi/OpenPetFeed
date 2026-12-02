@@ -1156,6 +1156,8 @@ const FACTORS = {
    One animal at a time: profile, then "Gesundheit" with weight, nutrition (calorie switch), litter box (values from
    Home Assistant), medication (own switch) and the diary (SD card only). docs/KONZEPT_TIER_GESUNDHEIT.md */
 let curPet = store.get('pet', 0);
+// local calendar day "YYYY-MM-DD" (the board counts local days too; toISOString would give the UTC day)
+const isoDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const tierPet = () => petById(curPet) || pets[0];
 let health = {};                       // animal -> {extras, meds, litter, diary, v}
 const UNITS = ['g', 'mg', 'µg', 'ml', 'Stück', 'Tropfen', 'IE'];
@@ -1179,12 +1181,12 @@ async function loadHealth(force) {
   h.v = state.v;
 }
 function demoHealth(p, h) {
-  const now = Date.now() / 1000, day = d => new Date((now - d * 86400) * 1000).toISOString().slice(0, 10);
+  const now = Date.now() / 1000, day = d => isoDay(new Date((now - d * 86400) * 1000));
   const base = speciesOf(p) === 'dog' ? 18000 : 4800;
   h.demo = true;
   h.extras = speciesOf(p) === 'dog' ? [] : [{ name: 'Gelenkpulver', amount: 1, unit: 'g', note: 'Grünlippmuschel' }];
   h.meds = { med_on: true, next: Math.floor(now / 3600 + 3) * 3600, due: false,
-    meds: speciesOf(p) === 'dog' ? [] : [{ name: 'Schmerzmittel', dose: '0,5 ml', times: ['08:00'], every_days: 1, active: true, start: now - 20 * 86400, end: 0 }] };
+    meds: speciesOf(p) === 'dog' ? [] : [{ name: 'Schmerzmittel', dose: '0,5 ml', times: ['08:00'], every_days: 1, active: true, start: day(20), end: null }] };
   h.litter = Array.from({ length: 21 }, (_, i) => ({ day: day(i), weight_g: base - i * 6 + (i % 3) * 20, visits: 3 + (i % 3), urine: 2 + (i % 2), feces: 1, secs: 240, src: 1 }));
   h.diary = { ready: true, more: false, entries: [
     { id: 3, t: now - 3600 * 5, pet: p.pet, kind: 'med', cat: 'Schmerzmittel', text: '', dose: '0,5 ml', photo: false },
@@ -1241,7 +1243,7 @@ const kgStr = gr => (gr / 1000).toLocaleString('de-DE', { minimumFractionDigits:
 const dayStr = d => { const [y, m, dd] = d.split('-'); return `${+dd}.${+m}.`; };
 function viewWeight(p) {
   const days = hOf(p).litter.filter(d => d.weight_g > 0), sp = speciesOf(p);
-  const last = days[0], old = days.find(d => d.day <= new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10));
+  const last = days[0], old = days.find(d => d.day <= isoDay(new Date(Date.now() - 28 * 86400000)));
   const trend = last && old ? last.weight_g - old.weight_g : null;
   return `<h2>Gewicht</h2>
   <section class="card">
@@ -1342,7 +1344,7 @@ function viewNutrition(p) {
   ${devs.map(d => viewFood(d.dev)).join('')}`;
 }
 function viewLitter(p) {
-  const days = hOf(p).litter, td = new Date().toISOString().slice(0, 10), today = days.find(d => d.day === td);
+  const days = hOf(p).litter, td = isoDay(), today = days.find(d => d.day === td);
   if (!days.length) return `<h2>Katzenklo</h2>
   <section class="card"><div class="muted">Noch keine Werte. Home Assistant kann jeden Klo-Besuch schicken (Gewicht, Dauer, Urin oder Kot) –
     per MQTT an <b>…/tier${p.pet + 1}/klo/set</b>. Dann steht hier, wie oft ${esc(p.name)} geht und wie sich das Gewicht entwickelt.</div></section>`;
@@ -1399,8 +1401,8 @@ function extrasSheet() {
     <button class="btn ghost" data-act="close">Abbrechen</button>`);
 }
 function medsSheet() {
-  const p = tierPet(), ms = ((hOf(p).meds || {}).meds || []).slice(), today = new Date().toISOString().slice(0, 10);
-  while (ms.length < 6) ms.push({ name: '', dose: '', times: ['08:00'], every_days: 1, active: true, start: 0, end: 0 });
+  const p = tierPet(), ms = ((hOf(p).meds || {}).meds || []).slice(), today = isoDay();
+  while (ms.length < 6) ms.push({ name: '', dose: '', times: ['08:00'], every_days: 1, active: true, start: null, end: null });
   sheet(`<h3>Medikamente · ${esc(p.name)}</h3>
     <div class="muted" style="margin-bottom:10px">Bis zu 6 Pläne mit je bis zu 4 Uhrzeiten. Leerer Name = kein Plan.</div>
     ${ms.map((m, i) => `<fieldset style="border:1px solid var(--line);border-radius:16px;padding:10px;margin:0 0 12px">
@@ -1409,7 +1411,7 @@ function medsSheet() {
         <input class="field" data-md="dose" data-i="${i}" maxlength="15" value="${esc(m.dose)}" placeholder="Dosis" aria-label="Plan ${i + 1}: Dosis"></div>
       <div class="mixrow" style="grid-template-columns:repeat(4,1fr)">${[0, 1, 2, 3].map(k => `<input class="field" type="time" data-md="time${k}" data-i="${i}" value="${m.times[k] || ''}" aria-label="Plan ${i + 1}: Uhrzeit ${k + 1}">`).join('')}</div>
       <div class="mixrow" style="grid-template-columns:1fr 1fr"><select class="field" data-md="every" data-i="${i}" aria-label="Plan ${i + 1}: wie oft">${[[1, 'täglich'], [2, 'alle 2 Tage'], [3, 'alle 3 Tage'], [7, 'wöchentlich']].map(([v, l]) => `<option value="${v}" ${m.every_days === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <input class="field" type="date" data-md="end" data-i="${i}" value="${m.end ? new Date(m.end * 1000).toISOString().slice(0, 10) : ''}" min="${today}" aria-label="Plan ${i + 1}: bis (leer = ohne Ende)"></div>
+        <input class="field" type="date" data-md="end" data-i="${i}" value="${m.end || ''}" min="${today}" aria-label="Plan ${i + 1}: bis (leer = ohne Ende)"></div>
       <div class="kv" style="border:0"><span>aktiv</span><button class="switch" role="switch" aria-checked="${!!m.active}" data-mdact="${i}" aria-label="Plan ${i + 1} aktiv"></button></div>
     </fieldset>`).join('')}
     <button class="btn" data-act="meds-save">Speichern</button>
@@ -2166,9 +2168,9 @@ document.addEventListener('click', ev => {
         if (!name) continue;
         const times = [0, 1, 2, 3].map(k => v('time' + k)).filter(Boolean).sort();
         if (!times.length) { toast(`„${name}“: mindestens eine Uhrzeit`); return; }
-        const old = medDraft[i], end = v('end') ? Math.floor(new Date(v('end') + 'T23:59').getTime() / 1000) : 0;
+        const old = medDraft[i];   // dates as "YYYY-MM-DD" (board: whole local days, the end day included)
         rows.push({ name, dose: cleanText(v('dose')), times, every_days: +v('every') || 1, active: !!old.active,
-          start: old.start || Math.floor(today0()), end });
+          start: old.start || isoDay(), end: v('end') || null });
       }
       healthPost('/api/meds?pet=' + p.pet, { meds: rows }, '✓ Pläne gespeichert').then(r => { if (r) { if (demo) hOf(p).meds.meds = rows; closeSheet(); loadHealth(true).then(render); } });
       break;

@@ -12,7 +12,7 @@ run() {
 run "Funkprotokoll (Sure-Petcare-Napf)" python3 tools/test_surepet.py
 run "Doku (Links, Zahlen, Geheimnisse)" python3 tools/check_docs.py
 if [ "$1" = ci ]; then
-    echo "nur lokal (brauchen gcc, ESP-IDF, LVGL, Chromium): Statistik, Kalorien, Name/Foto/Chip-Speicher, Tiere, Speicherwächter, MQTT, Display-Simulator, Web-App"
+    echo "nur lokal (brauchen gcc, ESP-IDF, LVGL, Chromium): Statistik, Kalorien, Name/Foto/Chip-Speicher, Tiere, Gesundheit, Speicherwächter, MQTT, Display-Simulator, Web-App"
     echo "---"; echo "$n Tests, $fail fehlgeschlagen"
     [ "$fail" -eq 0 ]; exit
 fi
@@ -20,6 +20,7 @@ run "Statistik (Display = Web-App)" sh tools/test_catstats.sh
 run "Kalorien (Board = Web-App)"     sh tools/test_kcal.sh
 run "Name/Foto/Chip-Speicher"        sh tools/test_catinfo.sh
 run "Tiere, Futterverlauf, kcal/Tier" sh tools/test_pets.sh
+run "Gesundheit (Klo, Medikamente)" sh tools/test_health.sh
 run "Speicherwächter"               sh tools/test_memwatch.sh
 run "MQTT / Home Assistant"          sh tools/test_mqtt_ha.sh
 if [ "$1" != schnell ]; then

@@ -21,6 +21,7 @@
 //   GET  /wifi, POST /wifi  Wi-Fi setup page (also served at / to everyone who comes in over the setup network)
 //   GET  /mqtt, POST /mqtt  Home Assistant / MQTT broker (password never shown again)
 // Full description: docs/API.md. There is no login: OpenCatFeed belongs into the own (home) Wi-Fi only.
+#include "health.h"
 #include "web_util.h"
 #include "store2.h"
 #include "nvs.h"
@@ -284,7 +285,8 @@ static esp_err_t h_state(httpd_req_t *req)
     }
     cJSON_AddBoolToObject(j, "kcal_on", kon);
     // changes with every change of names, photos, profiles, food, own sorts or chips: the app reloads /api/cat and /api/food only then
-    cJSON_AddNumberToObject(j, "v", catinfo_version() + pets_version() + catinfo_chips_version());
+    cJSON_AddNumberToObject(j, "v", catinfo_version() + pets_version() + catinfo_chips_version() + health_extras_version() +
+                                       health_med_version() + health_litter_version());
     cJSON_AddBoolToObject(j, "paired", have);
     cJSON_AddBoolToObject(j, "online", have && d.online);
     cJSON_AddBoolToObject(j, "decoded", have && d.decoded);
@@ -714,6 +716,7 @@ static esp_err_t h_pet_delete(httpd_req_t *req)
     if (ok) {
         catinfo_chips_drop_pet(p->valueint);
         pets_clear(p->valueint);
+        health_clear(p->valueint);   // extras, plans, litter days (since 1.7.0)
         catinfo_photo_clear(p->valueint);
         ok = catinfo_set_name(p->valueint, "");
     }

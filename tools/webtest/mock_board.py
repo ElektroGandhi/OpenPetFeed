@@ -40,8 +40,8 @@ def med_state(pet):   # health_med_next (simplified like the board: daily plans,
                 hh, mm = map(int, tm.split(':'))
                 t = datetime.datetime.combine(d, datetime.time(hh, mm)).timestamp()
                 if t > now and (not nxt or t < nxt): nxt = int(t)
-                if now - 12 * 3600 <= t <= now and t > h['given']: due = True
-    return {'pet': pet, 'v': board['v'], 'med_on': SETTINGS['med_on'], 'next': nxt, 'due': due, 'meds': h['meds']}
+                if now - 12 * 3600 <= t <= now and h['given'] < t - 3600: due = True   # HEALTH_MED_EARLY: 1 h before counts
+    return {'pet': pet, 'v': board['v'], 'med_on': SETTINGS['med_on'], 'next': nxt, 'due': due, 'meds': [{**m, 'end': m.get('end') or None} for m in h['meds']]}
 DEVS = {0: dict(STATE0)}                    # paired feeders
 EVENTS = [{'t': now - 3600 * h, 'dev': 0, 'action': 1, 'secs': 40 + h, 'l_from': 40, 'l_to': 36, 'r_from': 30, 'r_to': 29} for h in range(1, 6)]
 if os.environ.get('OCF_MOCK_CHIPS'):
@@ -238,7 +238,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/api/pet/delete':
             pet = json.loads(body or b'{}').get('pet')
             ok = isinstance(pet, int) and 0 <= pet < 4
-            if ok: CHIPS[:] = [c for c in CHIPS if c['pet'] != pet]; PETS.pop(pet, None); board['v'] += 1; board['log'].append('pet_delete')
+            if ok: CHIPS[:] = [c for c in CHIPS if c['pet'] != pet]; PETS.pop(pet, None); HEALTH.pop(pet, None); board['v'] += 1; board['log'].append('pet_delete')
             return self.send(200, {'ok': ok})
         if p == '/api/food':
             j = json.loads(body or b'{}'); dev = j.get('dev', self.dev()); b = j.get('bowl')
@@ -286,7 +286,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 hl(pet)['extras'] = l; board['v'] += 1; board['log'].append('extras')
                 return self.send(200, {'pet': pet, 'v': board['v'], 'extras': l})
             l = j.get('meds')
-            if not isinstance(l, list) or len(l) > 6 or any(not m.get('name') or not 1 <= len(m.get('times', [])) <= 4 for m in l): return bad(b'Plaene ungueltig')
+            date = lambda v: v is None or v == '' or (isinstance(v, str) and len(v) == 10 and v[4] == '-' and v[7] == '-')
+            if not isinstance(l, list) or len(l) > 6 or any(not m.get('name') or not 1 <= len(m.get('times', [])) <= 4 or not date(m.get('start')) or not date(m.get('end')) for m in l): return bad(b'Plaene ungueltig')
             hl(pet)['meds'] = l; board['v'] += 1; board['log'].append('meds')
             return self.send(200, med_state(pet))
         if p in ('/api/litter', '/api/weight'):
