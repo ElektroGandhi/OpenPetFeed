@@ -31,7 +31,7 @@ Stand 03.12.2026. Entscheidungen des Nutzers (02./03.12.2026), alles kommt als *
 - `nvs2` enthält: Sorten mit Packungsangaben (`sorts2`), Zusätze je Tier, Medikamentenpläne je Tier, Klo-Tageswerte
   je Tier (180 Tage), Einstellungen `app_on`/`med_on`.
 - Alte Schlüssel bleiben stehen, damit ein Rückfall auf 1.6.0 nichts verliert (`sorts`, `f<N>`, `set4`).
-- SD-Karte: `ocf/tagebuch.jsonl` (Einträge, Löschungen als Vermerk), `ocf/fotos/<id>.jpg`, `ocf/klo.jsonl`
+- SD-Karte: `opencatfeed/tagebuch.jsonl` (Einträge, Löschungen als Vermerk), `opencatfeed/fotos/<id>.jpg`, `opencatfeed/klo.jsonl`
   (jeder Klo-Besuch).
 
 ## Schnittstellen (neu)

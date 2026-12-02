@@ -317,6 +317,8 @@ const char *storage_card_take(int timeout_ms)
 {
     if (!s_lock || xSemaphoreTake(s_lock, pdMS_TO_TICKS(timeout_ms)) != pdTRUE) return NULL;
     if (!s_mounted) { xSemaphoreGive(s_lock); return NULL; }
+    // a card pulled while the archive is off would stay "mounted": ask the card itself (one SPI command)
+    if (sdmmc_get_status(s_card) != ESP_OK) { unmount("SD-Karte entfernt?"); xSemaphoreGive(s_lock); return NULL; }
     mkdir(DIR_PATH, 0775);   // exists already when the archive or an update used the card
     return DIR_PATH;
 }
