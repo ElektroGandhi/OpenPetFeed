@@ -41,6 +41,7 @@ static catstats_t g_stats;
 static settings_t g_set = {.brightness = 80, .kcal_on = true};
 static bool g_pet2;                // animal 2 (Ayla) exists
 static bool g_ayla_at1;            // Ayla also eats at feeder 1
+static bool g_four;                // four animals (worst case for the page "Heute")
 
 bool hub_get_dev(int idx, hub_dev_info_t *out) {
     if (idx == 0 && g_have) { *out = g_dev; return true; }
@@ -78,19 +79,21 @@ void net_forget_and_restart(void) {}
 void settings_get(settings_t *out) { *out = g_set; }
 bool settings_night_now(void) { return false; }
 void board_set_backlight(uint8_t p) { (void)p; }
-void catinfo_get_name(int pet, char *out, size_t n) { snprintf(out, n, "%s", pet == 0 ? g_name : pet == 1 ? g_name2 : ""); }
+void catinfo_get_name(int pet, char *out, size_t n) { snprintf(out, n, "%s", pet == 0 ? g_name : pet == 1 ? g_name2 : pet == 2 ? "Prinzessin Schnurrhäschen" : pet == 3 ? "Bo" : ""); }
 bool catinfo_set_name(int pet, const char *name) { if (pet == 0) snprintf(g_name, sizeof g_name, "%s", name); return true; }
 bool catinfo_photo_clear(int pet) { if (pet == 0) g_thumb = NULL; return true; }
 uint32_t catinfo_version(void) { return g_cat_ver; }
 const uint8_t *catinfo_thumb(int pet) { return pet == 0 ? g_thumb : NULL; }
 bool catinfo_pet_exists(int pet) { return pet == 0 ? g_name[0] != 0 : pet == 1 && g_pet2; }
 void catlog_stats(int dev, catstats_t *out) { if (dev == 0) *out = g_stats; else memset(out, 0, sizeof *out); }
-uint32_t pets_goal(int pet) { return pet == 0 ? g_goal : pet == 1 ? 979 : 0; }
+uint32_t pets_goal(int pet) { return pet == 0 ? g_goal : pet == 1 ? 979 : pet == 2 ? 230 : 0; }
 void pets_food_clear(int dev) { (void)dev; }
 // today: Milow (animal 1) at feeder 1, Ayla (animal 2) at feeder 2 and sometimes at feeder 1
 void pets_summary(pets_summary_t *o) {
     memset(o, 0, sizeof *o);
-    o->pets = (g_name[0] ? 1 : 0) | (g_pet2 ? 2 : 0);
+    o->pets = (g_name[0] ? 1 : 0) | (g_pet2 ? 2 : 0) | (g_four ? 12 : 0);
+    o->pet[2] = (pets_day_t){.kcal10 = 2410, .g10 = 512, .meals = 3, .known = true, .last_dev = 0};
+    o->pet[3] = (pets_day_t){.kcal10 = 0, .g10 = 0, .meals = 0, .known = true, .last_dev = -1};
     o->pet[0] = (pets_day_t){.kcal10 = g_kcal10, .g10 = 486, .meals = 4, .known = g_kcal_known, .last_t = 1795000000, .last_dev = 0};
     o->pet[1] = (pets_day_t){.kcal10 = 6120, .g10 = 1750, .meals = 2, .known = true, .last_t = 1795003600, .last_dev = 1};
     o->dev[0].pets = 1 | (g_ayla_at1 ? 2 : 0);
@@ -214,9 +217,10 @@ static void check_labels(lv_obj_t *o, const char *scene, int page)
         lv_obj_t *par = lv_obj_get_parent(c);
         lv_obj_get_coords(par, &pa);
         lv_point_t need;
-        lv_txt_get_size(&need, txt, f, ls, lsp, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        const lv_text_flag_t fl = lv_label_get_recolor(c) ? LV_TEXT_FLAG_RECOLOR : LV_TEXT_FLAG_NONE;   // "#rrggbb text#" commands take no room
+        lv_txt_get_size(&need, txt, f, ls, lsp, LV_COORD_MAX, fl);
         lv_point_t wrapped;
-        lv_txt_get_size(&wrapped, txt, f, ls, lsp, lv_area_get_width(&a), LV_TEXT_FLAG_NONE);
+        lv_txt_get_size(&wrapped, txt, f, ls, lsp, lv_area_get_width(&a), fl);
         bool lines_added = wrapped.y > need.y;                      // had to wrap
         bool too_high = wrapped.y > lv_area_get_height(&a) + 1;     // text taller than the label box
         bool out_par = a.x1 < pa.x1 - 1 || a.x2 > pa.x2 + 1 || a.y1 < pa.y1 - 1 || a.y2 > pa.y2 + 1;
@@ -470,6 +474,9 @@ int main(int argc, char **argv)
     scene("26_heute_zwei_tiere", 4, false);
     g_kcal10 = 2900;                                        // Milow ate more than recommended: red bar
     scene("26b_heute_ueber_ziel", 4, false);
+    g_four = true;                                          // four animals, one with a long name: everything fits
+    scene("26c_heute_vier_tiere", 4, false);
+    g_four = false;
     g_kcal10 = 1834;
     g_ayla_at1 = true;                                      // Ayla also eats at feeder 1
     s_cat_ver = UINT32_MAX;
@@ -488,5 +495,9 @@ int main(int argc, char **argv)
 
     printf("%d Bilder in %s, %d Textproblem(e), LVGL-Speicher Spitze %zu B (64-Bit-PC, auf dem C6 weniger)\n",
            s_shots, s_out, s_problems, s_mem_max);
-    return s_problems ? 1 : 0;
+    // The board has a fixed 48 KB LVGL pool. Firmware 1.4.0 peaked at 52 693 B here and runs; the first 1.5.0 build
+    // peaked at 58 119 B and froze the board at start-up (02.12.2026). Budget: at most 54 000 B on this 64-bit PC.
+    const size_t budget = 54000;
+    if (s_mem_max > budget) printf("  ! LVGL-Speicher ueber dem Budget (%zu > %zu B): auf dem Board droht ein Haenger beim Start\n", s_mem_max, budget);
+    return s_problems || s_mem_max > budget ? 1 : 0;
 }

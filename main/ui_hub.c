@@ -636,30 +636,20 @@ static void build_page_stats(lv_obj_t *p)
 }
 
 // ---------------------------------------------------------------- today: all animals (since 1.5.0)
-// One row per animal: name, a bar (kcal of the goal with calorie tracking, else share of the grams) and the value.
+// One label, one line per animal ("Milow   183 kcal  76%"; red above 110 % of the goal, by LVGL's in-line
+// recolouring). A single object on purpose: the LVGL pool is 48 KB, and the first 1.5.0 build with cards and bars
+// here ran it out at start-up (white display, see main/lvgl_cfg/lv_assert_reset.h).
 static void ascii_name(const char *in, char *out, size_t n);
-static lv_obj_t *s_today_title, *s_today_name[PETS_MAX], *s_today_bar[PETS_MAX], *s_today_val[PETS_MAX];
+static lv_obj_t *s_today_lbl;
 static uint32_t s_today_hash = UINT32_MAX;
 
 static void build_page_today(lv_obj_t *p)
 {
-    s_today_title = label(p, &lv_font_montserrat_14, C_MUTED, "Heute");
-    lv_obj_set_pos(s_today_title, 12, 0);
-    for (int i = 0; i < PETS_MAX; i++) {
-        lv_obj_t *c = card(p, 6, 20 + i * 28, W - 12, 26);
-        lv_obj_clear_flag(c, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_pad_all(c, 2, 0);
-        s_today_name[i] = label(c, &lv_font_montserrat_14, C_TEXT, "");
-        lv_obj_set_pos(s_today_name[i], 6, 2);
-        lv_obj_set_width(s_today_name[i], 86);
-        lv_label_set_long_mode(s_today_name[i], LV_LABEL_LONG_DOT);
-        s_today_bar[i] = bar(c, C_ACCENT);
-        lv_obj_set_size(s_today_bar[i], 96, 10);
-        lv_obj_set_pos(s_today_bar[i], 96, 6);
-        s_today_val[i] = label(c, &lv_font_montserrat_14, C_TEXT, "");
-        lv_obj_set_pos(s_today_val[i], 200, 2);
-        lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
-    }
+    s_today_lbl = label(p, &lv_font_montserrat_20, C_TEXT, "");
+    lv_obj_set_pos(s_today_lbl, 12, 0);
+    lv_obj_set_width(s_today_lbl, W - 24);
+    lv_label_set_recolor(s_today_lbl, true);
+    lv_obj_set_style_text_line_space(s_today_lbl, 1, 0);   // title + 4 animals fit into the page
 }
 
 static void refresh_today(void)
@@ -669,48 +659,40 @@ static void refresh_today(void)
     pets_summary(&sum);
     settings_t set;
     settings_get(&set);
-    uint32_t goal[PETS_MAX] = {0};
-    int32_t gmax = 1;
-    uint32_t h = set.kcal_on ? 7u : 3u;
+    uint32_t h = set.kcal_on ? 7u : 3u, goal[PETS_MAX] = {0};
     for (int i = 0; i < PETS_MAX; i++) {
         if (!(sum.pets >> i & 1)) continue;
         if (set.kcal_on) goal[i] = pets_goal(i);
-        if (sum.pet[i].g10 > gmax) gmax = sum.pet[i].g10;
         h = h * 31u + (uint32_t)sum.pet[i].kcal10 * 7u + (uint32_t)sum.pet[i].g10 + goal[i] * 3u + sum.pet[i].meals + (uint32_t)i * 977u;
     }
     h += catinfo_version() * 13u;
     if (h == s_today_hash) return;
     s_today_hash = h;
-    int row = 0;
-    for (int i = 0; i < PETS_MAX; i++) {
+    static char t[6 * 64];   // not on the stack
+    size_t o = (size_t)snprintf(t, sizeof t, "#7b8a9a %s#", set.kcal_on ? "Heute: kcal vom Ziel" : "Heute gefuttert");
+    int rows = 0;
+    for (int i = 0; i < PETS_MAX && o < sizeof t; i++) {
         if (!(sum.pets >> i & 1)) continue;
         const pets_day_t *pd = &sum.pet[i];
-        char raw[CATINFO_NAME_MAX], name[CATINFO_NAME_MAX], v[32];
+        char raw[CATINFO_NAME_MAX], name[24];
         catinfo_get_name(i, raw, sizeof raw);
         ascii_name(raw, name, sizeof name);
-        lv_label_set_text(s_today_name[row], name[0] ? name : "Tier");
-        int pct;
-        uint32_t col = C_ACCENT;
+        for (char *c = name; *c; c++) if (*c == '#') *c = ' ';   // '#' would start a colour command
+        if (!name[0]) snprintf(name, sizeof name, "Tier %d", i + 1);
+        if (strlen(name) > 11) strcpy(name + 10, ".");   // one line per animal, also with four of them
         if (set.kcal_on && goal[i] && pd->known) {
-            pct = (int)(pd->kcal10 / 10 * 100 / (int32_t)goal[i]);
-            snprintf(v, sizeof v, "%ld kcal %d%%", (long)((pd->kcal10 + 5) / 10), pct);
-            if (pct > 110) col = C_BAD;   // more than recommended
+            const int pct = (int)(pd->kcal10 / 10 * 100 / (int32_t)goal[i]);
+            o += (size_t)snprintf(t + o, sizeof t - o, pct > 110 ? "\n#ff6b6b %s  %ld kcal  %d%%#" : "\n%s  %ld kcal  %d%%",
+                                  name, (long)((pd->kcal10 + 5) / 10), pct);
         } else if (set.kcal_on && !pd->known && pd->meals) {
-            pct = (int)(pd->g10 * 100 / gmax);
-            snprintf(v, sizeof v, "Futter fehlt");
+            o += (size_t)snprintf(t + o, sizeof t - o, "\n%s  Futter fehlt", name);
         } else {
-            pct = (int)(pd->g10 * 100 / gmax);
-            snprintf(v, sizeof v, "%ld g  %ux", (long)((pd->g10 + 5) / 10), (unsigned)pd->meals);
+            o += (size_t)snprintf(t + o, sizeof t - o, "\n%s  %ld g  %ux", name, (long)((pd->g10 + 5) / 10), (unsigned)pd->meals);
         }
-        lv_bar_set_value(s_today_bar[row], pct > 100 ? 100 : pct, LV_ANIM_OFF);
-        lv_obj_set_style_bg_color(s_today_bar[row], lv_color_hex(col), LV_PART_INDICATOR);
-        lv_label_set_text(s_today_val[row], v);
-        lv_obj_clear_flag(lv_obj_get_parent(s_today_name[row]), LV_OBJ_FLAG_HIDDEN);
-        row++;
+        rows++;
     }
-    for (int r = row; r < PETS_MAX; r++) lv_obj_add_flag(lv_obj_get_parent(s_today_name[r]), LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(s_today_title, row ? (set.kcal_on ? "Heute: Kalorien vom Tagesziel" : "Heute: gefuttert und Mahlzeiten")
-                                         : "Noch kein Tier eingetragen (App)");
+    if (!rows) snprintf(t, sizeof t, "#7b8a9a Noch kein Tier#\n#7b8a9a eingetragen (App)#");
+    lv_label_set_text(s_today_lbl, t);
 }
 
 // UTF-8 name -> ASCII for the built-in fonts (ä -> ae, ß -> ss, other non-ASCII dropped)

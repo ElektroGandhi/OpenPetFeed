@@ -95,6 +95,14 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
   `systemd-run`.
 - `git … main` ist mehrdeutig, weil es den Ordner `main/` gibt. Schreiben: `refs/heads/main --`.
 - Firmware: `CONFIG_LV_MEM_CUSTOM` (LVGL-Speicher aus dem Heap) hängt das Board in der Bilddrehung auf.
+- Firmware: Der feste LVGL-Pool (48 KB) war beim ersten 1.5.0-Bau voll: eine neue Display-Seite mit Karten und
+  Balken (+5 KB im Simulator) ließ das Board beim Start mit weißem Display stehen. LVGLs Standard bei einem
+  Speicherfehler ist `while(1);` – kein Neustart, also auch **kein automatischer Rückfall**; erst Strom aus/an
+  brachte 1.4.0 zurück. Seitdem: `main/lvgl_cfg/lv_assert_reset.h` macht daraus einen Absturz mit Neustart (der
+  Rückfall greift von selbst), der Display-Simulator hat ein Speicherbudget (54 000 B am PC, 1.4.0 lag bei 52 693 B),
+  und neue Seiten bekommen so wenige LVGL-Objekte wie möglich (eine Textzeile mit Farbbefehlen statt Karten).
+- Firmware: Alte NVS-Schlüssel beim Update **nicht löschen**, solange die neue Version nicht bestätigt ist: der
+  gescheiterte 1.5.0-Start fiel auf 1.4.0 zurück, und Milows Gewicht und Futter waren nur deshalb noch da.
   Den 48-KB-Pool lassen.
 - Gitea liefert in API-Antworten Links mit `localhost:3000` (ROOT_URL). Links von Hand korrigieren.
 - `tools/gitea.py` legt Pull-Requests und Releases an. Server und Repo kommen aus `GITEA_URL` und `GITEA_REPO`

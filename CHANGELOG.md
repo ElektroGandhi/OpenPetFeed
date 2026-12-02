@@ -17,8 +17,11 @@ Partitionstabelle bleibt gleich). Milow, ihr Chip, Profil, Futter und Verlauf we
   App, Display und Home Assistant (die Entitäten verschwinden).
 - Home Assistant: das Tagesziel gehört jetzt zum Tier (Entität „Kalorienziel erreicht“ am Napf entfällt),
   `meal` meldet `pet` und `pet_name`. `/api/storage` meldet den freien Arbeitsspeicher.
+- Sicherheit beim Update: läuft der LVGL-Speicher über, startet das Board neu, statt stehen zu bleiben (der
+  automatische Rückfall greift); die Daten von 1.4.x bleiben für einen Rückfall erhalten. Display-Simulator mit
+  Speicherbudget.
 - Tests: neu `tools/test_pets.sh` (Übernahme 1.4, Futterverlauf, kcal je Tier nach Chip), Chip-Zuordnung in
-  `tools/test_catinfo.sh`, Tiere und Schalter in `tools/test_mqtt_ha.sh`, Display-Szenen 22c und 26–29.
+  `tools/test_catinfo.sh`, Tiere und Schalter in `tools/test_mqtt_ha.sh`, Display-Szenen 22c und 26–29 (auch vier Tiere).
 
 ## 2.0.1 – 2026-12-02
 Firmware 1.4.1: nur die eingebettete Web-App ist neu, sonst wie 1.4.0 (per WLAN installierbar).
