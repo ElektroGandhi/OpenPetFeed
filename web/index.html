@@ -1831,7 +1831,7 @@ function awaySaying() {
     `${Name} sieht dich gerade nicht – also siehst du auch nichts. Erst heimkommen, dann Macht ausüben.`,
     `Fernüberwachung abgelehnt. Wer nicht da ist, darf auch nicht mitreden. Schöne Grüße, ${name}.`,
     `${Name} frisst auch ohne deine Kontrolle. Vermutlich sogar entspannter.`,
-    `Der Napf redet nur mit Leuten, die auch mal persönlich vorbeischauen und ${dog ? 'Gassi gehen' : 'das Klo machen'}.`,
+    `Der Napf redet nur mit Leuten, die auch mal persönlich bei ${name} vorbeischauen und ${dog ? 'Gassi gehen' : 'das Klo machen'}.`,
     `Kein Heim-WLAN, keine Macht. ${Name} genießt die Freiheit – ${sie} erzählt dir später alles. Vielleicht.`];
   return lines[Math.floor(Date.now() / 60000) % lines.length];
 }
