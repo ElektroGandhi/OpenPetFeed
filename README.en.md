@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.5.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-2.0.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-printed%20%26%20running-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -57,8 +57,11 @@ Rendered with the actual firmware code.</sub></p>
 |---|---|
 | 👀 **Eyes instead of numbers** | Each eye is as open as its bowl is full – left green, right amber. Empty means: eyelid closed. While Milow eats, the pupils get big and fidgety; afterwards a content "^ ^". |
 | 📱 **Home-screen app** | Today, history, insights and feeder settings, with your cat's name and photo – every phone shows the same cat. Light and dark, small screens too. |
+| 🐶 **Cat, dog or both** | Up to 4 feeders on one hub, one animal each. The app looks like a cat app, a dog app or – with both at home – neutral. Pick the feeder at the top. |
+| 🔥 **Calories** | Food per bowl from a checked database (103 dog and cat foods) or typed in from the pack. Every meal is turned into kcal and compared with the daily goal from the body weight. |
+| 🔒 **Display lock** | Children's hands and paws change nothing: the menu opens only after holding 5 s, a countdown shows it. Swiping over the eyes switches the feeder and shows the name. |
 | 🔌 **No cloud** | No account, no original hub, no internet needed. Everything stays in your own Wi-Fi. |
-| 🏠 **Home Assistant** | Optional via MQTT discovery: weights, last meal, meal duration, lid, cat at the bowl, tare, target weight. |
+| 🏠 **Home Assistant** | Optional via MQTT discovery: weights, last meal, meal duration, lid, animal at the bowl, calories, tare, target weight – one device per feeder. |
 | ⚖️ **Tare & target weight** | On the display or in the app, with a confirmation step – so nobody changes something by accident. |
 | 🌙 **Night mode** | Display off at night, a tap wakes it. Adjustable brightness. |
 | 🐾 **Who was it?** | The feeder reports the microchip. Give Milow's chip a name – visits of other cats are then left out. |
@@ -104,6 +107,10 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 <img src="docs/app/light-home.png" width="23%" alt="App: today"> <img src="docs/app/light-timeline.png" width="23%" alt="App: history">
 <img src="docs/app/light-insights.png" width="23%" alt="App: insights"> <img src="docs/app/dark-feeder.png" width="23%" alt="App: feeder, dark">
 </p>
+<p align="center">
+<img src="docs/app/hund-home.png" width="23%" alt="App in the dog look"> <img src="docs/app/mix-home.png" width="23%" alt="App with a cat and a dog: neutral look, feeder selection at the top">
+<img src="docs/app/light-futter.png" width="23%" alt="App: choosing the food"> <img src="docs/display/21_sperre_countdown.png" width="23%" alt="Display: hold 5 s to use it">
+</p>
 <p align="center"><sub>The app (German UI) with 30 days of sample data. All display pictures come from the simulator running the real UI code.</sub></p>
 
 <p align="center"><img src="hardware/gehaeuse/bilder/explosion.png" width="80%" alt="Case: exploded view"></p>
@@ -113,6 +120,8 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
+- 🧪 **2.0.0 (firmware 1.4.0) is not on the board yet:** several feeders, dogs, calories and the display lock are tested
+  on the PC (simulator, board mock, Home Assistant templates, 128 calorie cases board = app). A second feeder has not been paired yet.
 - ✅ **Firmware 1.3.1 runs on the real board**, installed over Wi-Fi with automatic rollback. The feeder reports
   Milow's microchip with every meal. Plus many tests without a board (display simulator, web app, MQTT, statistics,
   photo storage, case wall thickness, snap fits, supports in the G-code).
@@ -124,12 +133,12 @@ Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.3.1** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.4.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.3.1-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.4.0-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history
@@ -180,6 +189,8 @@ idf.py -p /dev/ttyACM0 flash monitor
 | `tools/display_sim/run.sh [dir]` | real display UI (LVGL) on the PC: pictures of all pages, no clipped text |
 | `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | eye renderer: animation and all states |
 | `tools/test_catstats.sh` | statistics on the display = formulas of the web app, also with random histories |
+| `tools/test_kcal.sh` | calories: board (`main/kcal.c`) = web app, 128 cases, daily goal, energy formula |
+| `python3 tools/futter/futter_bauen.py` | food database `web/futter.json` rebuilt from Open Pet Food Facts (checked, energy recomputed) |
 | `tools/test_catinfo.sh` | name/photo storage: A/B slots, aborted upload, power loss |
 | `tools/test_mqtt_ha.sh` | MQTT: discovery JSON, HA templates (Jinja2), commands, client restart |
 | `tools/webtest/run.sh` | web app against a board mock: upload, second phone, offline, 320 px, contrast, touch targets, storage, update, big bowl, chips |

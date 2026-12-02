@@ -60,6 +60,23 @@ for f in files:
     if f.endswith(('.png', '.svg', '.gif')) and re.search(r'(?i)sure.?pet|surepet', f):
         err.append(f'Bild mit Markennamen: {f}')
 
+# 5. Futterdatenbank: Quelle und Lizenz genannt, jeder Eintrag plausibel (wie tools/futter/futter_bauen.py)
+import json
+try:
+    db = json.load(open('web/futter.json', encoding='utf-8'))
+    if 'ODbL' not in db.get('lizenz', '') or 'Open Pet Food Facts' not in db.get('quelle', ''):
+        err.append('web/futter.json: Quelle/Lizenz (Open Pet Food Facts, ODbL) fehlt')
+    rng = {'trocken': (280, 480), 'nass': (50, 160), 'snack': (150, 480)}
+    for f in db.get('futter', []):
+        lo, hi = rng.get(f.get('t'), (0, -1))
+        if f.get('a') not in ('katze', 'hund') or not lo <= f.get('k', 0) <= hi or not f.get('n'):
+            err.append(f'web/futter.json: unplausibler Eintrag {f}')
+    arten = {(f['a'], f['t']) for f in db.get('futter', []) if f.get('s') == 'richtwert'}
+    if not {('katze', 'trocken'), ('katze', 'nass'), ('hund', 'trocken'), ('hund', 'nass')} <= arten:
+        err.append('web/futter.json: Richtwerte für Katze/Hund trocken/nass fehlen')
+except (OSError, ValueError) as e:
+    err.append(f'web/futter.json nicht lesbar: {e}')
+
 for e in err:
     print('FEHLER', e)
 print(f'{len(md)} Markdown-Dateien, {len(text)} Textdateien geprüft, {len(err)} Fehler')

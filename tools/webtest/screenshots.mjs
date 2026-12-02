@@ -27,5 +27,31 @@ for (const scheme of ['light', 'dark']) {
   await pg.screenshot({ path: `${outdir}/${scheme}-profil.png` });
   await ctx.close();
 }
+// since 1.4.0: a dog household, cat + dog (neutral look with feeder selection), the food search. Served over
+// http (a page opened as a file may not load futter.json); without a board the app shows its demo households.
+const http = await import('http');
+const srv = http.createServer((q, r) => {
+  const f = path.join(root, 'web', decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
+  if (!f.startsWith(path.join(root, 'web')) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': f.endsWith('.json') ? 'application/json' : 'text/html; charset=utf-8' }); r.end(fs.readFileSync(f));
+}).listen(0, '127.0.0.1');
+await new Promise(res => srv.once('listening', res));
+const web = `http://127.0.0.1:${srv.address().port}/index.html?demo`;
+for (const [mode, file] of [['hund', 'hund-home'], ['mix', 'mix-home']]) {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: 'light' });
+  await ctx.clock.install({ time: new Date('2026-11-22T19:40:00') });
+  const pg = await ctx.newPage();
+  await pg.goto(web + '=' + mode); await pg.waitForTimeout(900);
+  await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
+  await pg.screenshot({ path: `${outdir}/${file}.png` });
+  if (mode === 'mix') {
+    await pg.click('nav button[data-tab="feeder"]'); await pg.waitForTimeout(250);
+    await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
+    await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
+    await pg.screenshot({ path: `${outdir}/light-futter.png` });
+  }
+  await ctx.close();
+}
+srv.close();
 await b.close();
 console.log('Screenshots in', outdir);

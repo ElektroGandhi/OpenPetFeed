@@ -55,7 +55,8 @@ Später kommt man an die USB-C-Buchse, indem man die Brille aus dem Kopf zieht (
    Schwanzansatz schieben, bis die vier Rastarme hinter der Tunnelkante einrasten. Was an Kabel nicht in die Kammer
    passt, vorher in den Körper schieben. Herausnehmen: kleinen Schraubendreher in die Kerbe unter der Platte stecken
    und heraushebeln.
-8. Netzteil anstecken. Stehen die Augen auf dem Kopf: Display antippen, zur Hub-Seite (Seite 5) wischen, „↻ 180“.
+8. Netzteil anstecken. Stehen die Augen auf dem Kopf: Display 5 s gedrückt halten (Countdown), zur Hub-Seite (Seite 5)
+   wischen, „↻ 180“.
 
 ## 5. Einrichten
 1. **WLAN:** Beim ersten Start zeigt das Display die Hub-Seite mit dem Setup-WLAN **OpenCatFeed-Setup** und dem
@@ -69,17 +70,27 @@ Später kommt man an die USB-C-Buchse, indem man die Brille aus dem Kopf zieht (
    das liegt auf dem Board, alle Handys sehen dieselbe Katze.
 3. **Napf koppeln:** Am Display auf der Hub-Seite „Koppeln“ tippen, dann innerhalb von 2 Minuten am Feeder Connect
    die Connect-Taste drücken. Die Kopplung überlebt Neustarts und Updates.
-4. **Tara und Zielgewicht:** Seite 2 am Display oder „Napf“ in der Web-App. Tara: Schalen leeren, zweimal tippen.
-5. **Home Assistant (optional):** In der Web-App unter „Napf“ → „Home Assistant (MQTT)“ (oder
+   **Weitere Näpfe** (bis zu 4, je ein Tier): genauso koppeln, am Display oder in der Web-App unter „Napf“ → „Näpfe“ →
+   „Weiteren Napf koppeln“. In der App oben den Napf wählen und je Napf Name, Foto und Art (Katze oder Hund) eintragen.
+4. **Futter und Kalorien:** In der Web-App unter „Napf“ das Tier (Katze/Hund), sein Gewicht und die Aktivität
+   eintragen, dann je Schale das Futter: aus der Liste suchen oder „Eigenes Futter von der Packung“ (kcal je 100 g
+   oder die analytischen Bestandteile). Daraus rechnet der Napf die Kalorien jeder Mahlzeit und das Tagesziel.
+5. **Tara und Zielgewicht:** Seite 2 am Display oder „Napf“ in der Web-App. Tara: Schalen leeren, zweimal tippen.
+6. **Home Assistant (optional):** In der Web-App unter „Napf“ → „Home Assistant (MQTT)“ (oder
    `http://opencatfeed.local/mqtt`) den Broker eintragen, z. B. `mqtt://homeassistant.local:1883`, mit Benutzer und
-   Passwort. Das Gerät „OpenCatFeed“ erscheint in der MQTT-Integration von selbst. Details: [API.md](API.md).
+   Passwort. Das Gerät „OpenCatFeed“ (je weiterem Napf ein eigenes) erscheint in der MQTT-Integration von selbst. Details: [API.md](API.md).
 
 ## 6. Was das Display zeigt
 - Klappe zu: zwei Katzenaugen hinter der Sonnenbrille, links grün, rechts bernstein. Jedes Auge ist so weit offen,
   wie sein Napf gefüllt ist (im Verhältnis zum Zielgewicht oder zur letzten Befüllung); leer = Lid zu.
 - Nassfutter-Napf (einstellbar) leer: dieses Auge macht das andere nach.
 - Katze am Napf: Glas wird heller, große zappelige Pupillen; nach einer Mahlzeit kurz zufriedene „^ ^“.
-- Antippen: normale Ansicht mit 5 Seiten (Napf, Tara/Ziel, Verlauf, Statistik, Hub); nach 15 s zurück zu den Augen.
+- **Gesperrt** (Normalzustand, damit Kinderhände und Pfoten nichts verstellen): Finger auf das Display legen – nach
+  1 s erscheint ein Countdown, nach 5 s öffnet die normale Ansicht mit 5 Seiten (Napf, Tara/Ziel, Verlauf,
+  Statistik, Hub). Nach 15 s ohne Berührung wieder Augen und gesperrt. Ohne gekoppelten Napf gibt es keine Sperre.
+- **Mehrere Näpfe:** gesperrt über die Augen wischen – die Augen des nächsten Napfs, kurz mit dem Namen des Tiers.
+  Alle Seiten zeigen dann diesen Napf. Das Display bleibt im Katzen-Look, auch bei einem Hund.
+- Statistik-Seite: ganz oben „Kalorien heute“ und „Tagesziel“ (mit eingetragenem Futter).
 - Nachtruhe (einstellbar): Display aus, Antippen weckt für 30 s.
 
 ## Fehlersuche

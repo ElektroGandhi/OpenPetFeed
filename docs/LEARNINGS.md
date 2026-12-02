@@ -73,6 +73,21 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 - Bambu: Bei einteiligen Objekten den Farbslot auf Objekt-Ebene setzen.
 - Der Filamentverbrauch wird von der Spülung bestimmt. Schwarz nach hell kostet etwa 0,6 g je Wechsel.
 
+## 2.0.0: mehrere Näpfe, Hund, Kalorien – Lehren
+
+- Die Such-API von Open Pet Food Facts antwortet nach einer Seite mit HTTP 401. Für viele Daten den Gesamtexport nehmen
+  (`openpetfoodfacts-products.jsonl.gz`); die Nährwerte stehen dort unter `nutrition.input_sets[].nutrients`.
+- Energieangaben in der offenen Datenbank sind oft kJ statt kcal oder je kg statt je 100 g. Nie übernehmen, ohne sie
+  gegen die FEDIAF-Formel aus den Bestandteilen zu prüfen (`tools/futter/futter_bauen.py`).
+- Neue Flash-Bereiche ohne USB: `esp_partition_register_external` auf den freien Bereich hinter der Tabelle
+  (0x730000…). Die Partitionstabelle bleibt gleich, das Update geht per WLAN.
+- Alte Verlaufseinträge behalten ihre Bedeutung: freies Byte `dev` = Napf + 1, 0 = alt = Napf 1.
+- Home Assistant: Napf 1 behält Kennungen und Topics, sonst verliert der Nutzer seine Automationen.
+- Zahlenfelder (`type=number`) nehmen „4,5“ mit Komma nicht an: Textfeld mit `inputmode="decimal"` und selbst umwandeln.
+- Farben der Schalen (links türkis, rechts orange) gelten in jedem Look – im Hunde-Look `--right` fest setzen, nicht
+  vom Akzent ableiten.
+- Display-Simulator: die 15-s-Sperre vergeht dort nicht von selbst, Szenen setzen den Zustand ausdrücklich.
+
 ## Werkzeuge: Lehren
 
 - **Speicher deckeln.** Der volle Lauf (Modell, Export, Bambu) belegte ungebremst 18 GB und wurde vom System

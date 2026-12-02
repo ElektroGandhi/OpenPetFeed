@@ -12,12 +12,15 @@
 | Eine große Schale (`/api/bowls`, Napf-Config `0x0c`) | Statistik, MQTT, Display-Simulator, Web-Test | **am echten Napf ungetestet** |
 | Chipnummer in jedem Verlaufseintrag, Namen je Chip | Statistik/MQTT/Web-Test mit fremdem Chip | im Betrieb noch nicht gesehen; 7 Byte → 15-stellige Nummer aus dem Heimtierausweis noch nicht entschlüsselt |
 | Firmware 1.2.0–1.3.0 (1.1.0 + Übergabe zusammengeführt) | alle PC-Tests grün (unten); **am echten Board per WLAN installiert und selbst bestätigt** (23.11.2026): Verlauf, Kopplung, Name, Chip erhalten. Ein erster Bau mit LVGL-Speicher aus dem Heap (`CONFIG_LV_MEM_CUSTOM`) hing in der Bilddrehung – der Rückfall griff, jetzt wieder der 48-KB-Pool | freien Heap im Dauerbetrieb beobachten (Konsole `status`) |
+| Mehrere Näpfe (bis 4), Tier je Napf, Fotos von Tier 2–4 im Flash hinter den Partitionen | `test_catinfo.sh` (Fotos/Namen je Tier getrennt, über Neustart), `test_mqtt_ha.sh` (2 Näpfe, eigene Geräte und Topics), Display-Simulator (2. Napf), Web-Test `test_tiere.mjs` (Napf-Auswahl) | **mit einem zweiten echten Napf ungetestet** (keiner vorhanden); Anmelden des Foto-Bereichs `esp_partition_register_external` am Board |
+| Kalorien, Futterdatenbank | `test_kcal.sh` (Board = App, 128 Fälle, am Fehlerfall geprüft), `check_docs.py` (jeder Datenbank-Eintrag plausibel), `test_tiere.mjs` (Futter wählen, eigenes Futter mit Formel, Ziel 260 kcal) | Werte gegen echte Packungen von Milows Futter |
+| Display-Sperre (5 s halten, Countdown), Augen je Napf wischen | Display-Simulator (Countdown, Name beim Wechsel, keine abgeschnittenen Texte) | Bedienung am echten Touch: Schwelle 15 px gegen Wischen, Gefühl der 5 s |
 | Display-Oberfläche | `tools/display_sim` (echte `ui_hub.c` mit LVGL am PC): alle Seiten, keine abgeschnittenen Texte | Ablesbarkeit am echten Display, Touch |
 | Augen | `tools/eye_preview.c`: alle Zustände; Rechenzeit gemessen (≈ 1,7 Mio. Befehle je Auge am PC) | Bildrate am C6, Lage hinter der Brille (Vorzeichen in `eye_cx()`) |
 | Statistik, Lieblingsschale | `tools/test_catstats.sh`: Display = Formeln der Web-App, auch mit Zufallsverläufen aus `tools/gen_catstats_events.py` (große Schale, fremde Chips) | – |
 | Name/Foto-Speicher | `tools/test_catinfo.sh`: A/B-Plätze, Abbruch, Stromausfall an jeder Stelle, 128-KB- und 256-KB-Partition | – |
 | MQTT | `tools/test_mqtt_ha.sh`: Discovery, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients | echter Broker, Home Assistant |
-| Web-App | `tools/webtest/run.sh`: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen; `test_neu.mjs`: Speicher, Firmware-Update, große Schale, Chips | Safari/iPhone als Home-Bildschirm-App |
+| Web-App | `tools/webtest/run.sh`: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen; `test_neu.mjs`: Speicher, Firmware-Update, große Schale, Chips; `test_tiere.mjs`: Hund/Katze, Futter, Kalorien, Kontrast im Hunde- und Misch-Look hell/dunkel | Safari/iPhone als Home-Bildschirm-App |
 | Gehäuse (Steckteile) | Wandstärken (`wall_check.py`), Einsteck-Simulation + Dehnung, keine Überschneidung Steckteil/Grundkörper außer den gewollten Quetschrippen, Stützen nicht in Hohlräumen (`bambu/support_check.py`), Bambu Studio slict alle 4 P1S-Projekte | **gedruckt und zusammengebaut (30.11.2026, Fotos im README)** – Passungen im Einzelnen noch nicht ausgewertet |
 
 ## Regeln für Änderungen (vom Nutzer festgelegt)
@@ -36,6 +39,9 @@
 - Web-App: Design beibehalten (hell Creme/Ingwer, dunkel Nachtblau), Kontrast ≥ 4,5:1, Tippflächen ≥ 44 px
 
 ## Nächste Schritte
+
+0. **2.0.0 (Firmware 1.4.0) per WLAN aufspielen** und prüfen: Verlauf und Statistik von Napf 1 unverändert, Sperre
+   und Countdown am Touch, Futter eintragen, Kalorien am Display = App. Später einen zweiten Napf koppeln.
 
 1. Firmware 1.3.1 läuft auf dem Board (25.11.2026, per WLAN). Freien Heap im Dauerbetrieb beobachten (Konsole `status`;
    beim Start war er im Übergabe-Stand kurz ≈ 3 KB), Augen, Statistik-Seite, Web-App und MQTT ansehen.

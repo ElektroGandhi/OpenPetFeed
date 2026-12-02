@@ -3,8 +3,31 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
-## 1.5.0 – 2026-12-02
-**Neuer USB-Einsatz aus zwei Halbschalen.** An der alten Kassette brachen alle Stege: Sie lag beim Druck mit der
+## 2.0.0 – 2026-12-02
+**Mehrere Näpfe, Hund und Katze, Kalorien, Display-Sperre.** Firmware 1.4.0 (per WLAN installierbar, die
+Partitionstabelle bleibt gleich). Verlauf, Kopplung, Name und Foto bleiben erhalten; der bisherige Napf ist Napf 1.
+- **Bis zu 4 Näpfe** an einem Board, je ein Tier mit Name, Foto, Art (Katze/Hund), Gewicht und Aktivität. Verlauf,
+  Statistik, Tara und letzte Mahlzeit je Napf (die Napf-Nummer steht im bisher freien Byte jedes Eintrags, alte
+  Einträge gehören zu Napf 1). Fotos von Tier 2–4 liegen im bisher ungenutzten Flash hinter den Partitionen.
+- **Kalorien:** Futter je Schale aus der neuen Datenbank `web/futter.json` (103 geprüfte Sorten Hund und Katze aus Open
+  Pet Food Facts, ODbL, Energie nach FEDIAF aus den Bestandteilen nachgerechnet, dazu Richtwerte) oder von der Packung
+  (kcal oder analytische Bestandteile). Jede Mahlzeit zählt mit dem Futter, das damals in der Schale war. Tagesziel
+  70 × kg^0,75 × Faktor oder von Hand. App: Kalorien heute mit Ziel, kcal je Mahlzeit, Ø kcal pro Tag. Display:
+  „Kalorien heute“ und „Tagesziel“ auf der Statistik-Seite.
+- **App-Aussehen nach Tier:** Katzen-Look wie bisher, Hunde-Look (Blau, Hundelogo, Hundegesicht, „Wuff!“), gemischt
+  ein neutraler Look mit Pfote und Napf-Auswahl oben. Die Schalenfarben bleiben überall links türkis, rechts orange.
+- **Display-Sperre:** Bedienen erst nach 5 s Drücken (Countdown ab der ersten Sekunde), 15 s ohne Berührung sperren
+  wieder. Gesperrt wechselt Wischen über die Augen den Napf und zeigt kurz den Namen. Das Display bleibt im
+  Katzen-Look. Ohne gekoppelten Napf oder beim WLAN-Einrichten gibt es keine Sperre.
+- **Home Assistant:** Napf 1 behält alle Entitäten und Topics; Napf 2–4 sind eigene Geräte (`…/n2/…`). Neu je Napf:
+  Kalorien heute, Kalorienziel erreicht, Kalorien letzte Mahlzeit; „Hund am Napf“ statt „Katze am Napf“.
+- API: `?dev=N` bzw. `"dev"` in allen Napf-Befehlen, `devs` in `/api/state`, Tierprofil und Futter in `/api/cat`,
+  neu `/api/pair`, `/api/forget`, `/futter.json` (siehe docs/API.md).
+- Tests: `tools/test_kcal.sh` (Board = App, 128 Fälle, am Fehlerfall geprüft), Web-Test `test_tiere.mjs` (Futter,
+  Ziel, Hund, Kontrast in allen Looks), MQTT mit zwei Näpfen, Fotos je Tier, Display-Simulator mit Sperre und
+  zweitem Napf. Am echten Board noch nicht installiert; ein zweiter Napf war noch nicht gekoppelt.
+
+### Gehäuse: neuer USB-Einsatz aus zwei Halbschalen An der alten Kassette brachen alle Stege: Sie lag beim Druck mit der
 Deckplatte auf dem Bett, Schienen, Niederhalter und Haken standen senkrecht und hatten nur kleine Schichtflächen.
 - Zwei Halbschalen, jede liegt beim Druck auf ihrer Trennfläche; Nut, Kammern und Rastarme liegen in den Schichten.
 - Für die Micro-USB-Platine 15 × 14 mm (vorher 13,5 × 16). Die Platinenkante liegt in der Nut beider Hälften und

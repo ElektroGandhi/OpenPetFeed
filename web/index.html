@@ -47,6 +47,58 @@
   --ink: #ffb070; --warm-ink: #6fe0cc; --btn: #ffa255; --on-btn: #21140a; --btn-left: #4fd1bb;
   --ok: #5ad06c; --bad: #ff6b6b; --shadow: none; --paw: rgba(255,162,85,.05);
 }
+/* Dog look (all animals dogs) and neutral look (cats and dogs mixed), since 1.4.0. The two bowl colours stay
+   the same everywhere (left teal, right orange); only the accent, background and paws change. Contrast >= 4.5:1. */
+:root[data-look="dog"] {
+  --bg: #f3f6fa; --card: #ffffff; --line: #dce5ef; --text: #16202b; --muted: #4c5a6b;
+  --accent: #3b82c4; --accent-soft: #dcebf9; --ink: #1c5a96; --btn: #2365a7; --on-btn: #fff; --paw: rgba(59,130,196,.08);
+  --right: #e8873a; --right-soft: #fde6cf; --right-ink: #a24f0c;
+  --shadow: 0 2px 4px rgba(30,60,100,.06), 0 8px 24px rgba(30,60,100,.07);
+}
+:root[data-look="mix"] {
+  --bg: #f5f6f2; --card: #ffffff; --line: #e1e4dc; --text: #1d231f; --muted: #555e57;
+  --accent: #6b8f71; --accent-soft: #e2ece3; --ink: #3c6845; --btn: #42714c; --on-btn: #fff; --paw: rgba(107,143,113,.09);
+  --right: #e8873a; --right-soft: #fde6cf; --right-ink: #a24f0c;
+  --shadow: 0 2px 4px rgba(40,60,45,.06), 0 8px 24px rgba(40,60,45,.07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="dog"]:not([data-theme="light"]) {
+    --bg: #0f1620; --card: #172230; --line: #27374b; --text: #eef4fb; --muted: #a9b8ca;
+    --accent: #6fb0f0; --accent-soft: #1b3350; --ink: #93c5f6; --btn: #6fb0f0; --on-btn: #0b1520; --paw: rgba(111,176,240,.06); --shadow: none;
+    --right: #ffa255; --right-soft: #3b2a1e; --right-ink: #ffb070;
+  }
+  :root[data-look="mix"]:not([data-theme="light"]) {
+    --bg: #121614; --card: #1b221e; --line: #2c3530; --text: #eef3ef; --muted: #abb6af;
+    --accent: #8fc19a; --accent-soft: #21332a; --ink: #a8d6b2; --btn: #8fc19a; --on-btn: #0f2015; --paw: rgba(143,193,154,.06); --shadow: none;
+    --right: #ffa255; --right-soft: #3b2a1e; --right-ink: #ffb070;
+  }
+}
+:root[data-look="dog"][data-theme="dark"] {
+  --bg: #0f1620; --card: #172230; --line: #27374b; --text: #eef4fb; --muted: #a9b8ca;
+  --accent: #6fb0f0; --accent-soft: #1b3350; --ink: #93c5f6; --btn: #6fb0f0; --on-btn: #0b1520; --paw: rgba(111,176,240,.06); --shadow: none;
+    --right: #ffa255; --right-soft: #3b2a1e; --right-ink: #ffb070;
+}
+:root[data-look="mix"][data-theme="dark"] {
+  --bg: #121614; --card: #1b221e; --line: #2c3530; --text: #eef3ef; --muted: #abb6af;
+  --accent: #8fc19a; --accent-soft: #21332a; --ink: #a8d6b2; --btn: #8fc19a; --on-btn: #0f2015; --paw: rgba(143,193,154,.06); --shadow: none;
+    --right: #ffa255; --right-soft: #3b2a1e; --right-ink: #ffb070;
+}
+/* feeder selector (more than one feeder) and food search */
+.devsel { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: none; }
+.devsel button { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 8px; min-height: 48px; border-radius: 999px;
+  background: var(--card); border: 1px solid var(--line); color: var(--text); font: inherit; font-weight: 650; }
+.devsel button.on { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
+.devsel svg { width: 32px; height: 32px; flex: none; }
+.foodlist { max-height: 44vh; overflow-y: auto; margin: 8px 0 12px; }
+.foodlist button { display: block; width: 100%; text-align: left; padding: 12px 10px; min-height: 48px; border: 0; border-bottom: 1px solid var(--line);
+  background: transparent; color: var(--text); font: inherit; }
+.foodlist button small { display: block; color: var(--muted); font-size: .85rem; }
+.foodlist button b { float: right; margin-left: 8px; }
+.kcalbar { height: 14px; border-radius: 7px; background: var(--line); overflow: hidden; margin-top: 10px; }
+.kcalbar i { display: block; height: 100%; background: var(--btn); border-radius: 7px; }
+.grid3in { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+.grid3in label { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.grid3in input { margin-top: 4px; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text);
   font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Nunito", "Segoe UI", Roboto, sans-serif; }
@@ -190,6 +242,7 @@ h1 .catlogo { width: 40px; height: 40px; flex: none; }
 .avatar::before, .avatar::after { content: ""; position: absolute; top: -10px; width: 0; height: 0;
   border-left: 13px solid transparent; border-right: 13px solid transparent; border-bottom: 22px solid var(--accent-soft); }
 .avatar::before { left: 2px; transform: rotate(-18deg); }
+.avatar.dog::before, .avatar.dog::after { display: none; }   /* a dog has no pointed ears */
 .avatar::after { right: 2px; transform: rotate(18deg); }
 .avatar .face { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; position: relative; z-index: 1;
   background: var(--accent-soft); }
@@ -230,7 +283,11 @@ const store = {
 let demo = false;
 const DEMO_OK = location.protocol === 'file:' || /[?&]demo\b/.test(location.search);
 let offline = false, lastOk = 0;                            // board not reachable / last successful load
-let cat = { name: '', photo: false, thumb: false, v: 0 };   // name/photo stored on the board
+let cat = { name: '', photo: false, thumb: false, v: 0, species: 'cat', food: [[], []] };   // animal of the shown feeder (board)
+let curDev = store.get('dev', 0);   // shown feeder (since 1.4.0 up to 4 feeders, one animal each)
+let devs = [];                      // paired feeders [{dev, name, species, online}]
+let allEvents = [];                 // history of all feeders; `events` = the shown feeder only
+const withDev = (p, d = curDev) => p + (p.includes('?') ? '&' : '?') + 'dev=' + d;
 const TARGET_MAX = 500;                                      // grams, same limit as the board
 const NAME_MAX_BYTES = 48;                                   // UTF-8 bytes the board stores
 const CHIP_NAME_MAX_BYTES = 24;                              // same for a chip name
@@ -270,10 +327,21 @@ function demoData() {
   }
   ev.sort((a, b) => b.t - a.t);
   const last = ev.find(e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.MANUAL_CLOSED);
+  // ?demo=hund: a dog; ?demo=mix: the cat at feeder 1 and a dog at feeder 2 (screenshots, tests of the looks)
+  const mode = (location.search.match(/demo=(\w+)/) || [])[1] || '';
+  const dog = { dev: 1, name: 'Bello', species: 'dog', online: true };
+  const list = mode === 'hund' ? [{ dev: 0, name: 'Bello', species: 'dog', online: true }]
+    : mode === 'mix' ? [{ dev: 0, name: 'Milow', species: 'cat', online: true }, dog] : [{ dev: 0, name: 'Milow', species: 'cat', online: true }];
+  ev.forEach(e => { e.dev = 0; });
+  const day0 = Math.floor(Date.now() / 86400000) * 86400 - 40 * 86400;
   return {
     state: { online: true, battery_v: 6.2, fw: 406, bowls: 2, left_g: last.l_to, right_g: last.r_to,
-      target_l: 60, target_r: 35, lid_open: false, close_delay: 'normal', version: 'Demo' },
-    events: ev
+      target_l: 60, target_r: 35, lid_open: false, close_delay: 'normal', version: 'Demo', devs: list, dev: 0 },
+    events: ev,
+    cats: list.map(d => ({ dev: d.dev, name: d.name, species: d.species, photo: false, v: 1, weight_g: d.species === 'dog' ? 12000 : 4800,
+      factor_pct: d.species === 'dog' ? 160 : 120, goal_set: 0,
+      food: d.species === 'dog' ? [[{ since: day0, kcal: 347, name: 'Richtwert trocken (13 Sorten)' }], [{ since: day0, kcal: 90, name: 'Richtwert nass (6 Sorten)' }]]
+        : [[{ since: day0, kcal: 375, name: 'Richtwert trocken (17 Sorten)' }], [{ since: day0, kcal: 77, name: 'Richtwert nass (50 Sorten)' }]] }))
   };
 }
 
@@ -287,24 +355,40 @@ async function api(path, body) {
 let settings = { brightness: 80, night_on: false, night_from: '22:00', night_to: '06:30',
   wet_l: false, wet_r: false, sd_archive: false, ota_allowed: true };
 let storage = null;   // SD card / firmware info, loaded on the Napf page
+let demoCats = null;
 async function load() {
   try {
-    [state, events] = await Promise.all([api('/api/state'), api('/api/events')]);
-    events.sort((a, b) => b.t - a.t);   // entries from before the first NTP sync can be out of order
+    [state, allEvents] = await Promise.all([api(withDev('/api/state')), api('/api/events')]);
+    devs = state.devs || [];
+    if (devs.length && !devs.some(d => d.dev === curDev)) {   // shown feeder was removed: the first one
+      curDev = devs[0].dev; store.set('dev', curDev);
+      state = await api(withDev('/api/state'));
+    }
+    allEvents.sort((a, b) => b.t - a.t);   // entries from before the first NTP sync can be out of order
+    events = allEvents.filter(e => (e.dev || 0) === curDev);
     demo = false; offline = false; lastOk = Date.now();
     try { settings = Object.assign({}, settings, await api('/api/settings')); } catch (e) { }
-    try { cat = await api('/api/cat'); migrateCat(); } catch (e) { }
+    try { cat = await api(withDev('/api/cat')); if (curDev === 0) migrateCat(); } catch (e) { }
     try { chips = await api('/api/chips'); } catch (e) { }
     if (tab === 'feeder') try { storage = await api('/api/storage'); } catch (e) { }
   } catch (e) {
-    if (DEMO_OK) { if (!state) { const d = demoData(); state = d.state; events = d.events; demo = true; chips = store.get('chips', []); } }
+    if (DEMO_OK) {
+      if (!state) { const d = demoData(); state = d.state; allEvents = d.events; demoCats = d.cats; demo = true; chips = store.get('chips', []); }
+      devs = state.devs;
+      if (!devs.some(d => d.dev === curDev)) curDev = devs[0].dev;
+      events = allEvents.filter(e => (e.dev || 0) === curDev);
+      cat = demoCats.find(c => c.dev === curDev) || demoCats[0];
+      cat.goal = cat.goal_set || kcalGoal(cat.weight_g, cat.factor_pct);
+    }
     else offline = true;   // keep showing the last values, with a hint
   }
   if (demo && !storage) storage = { sd: true, sd_total_mb: 15193, sd_free_mb: 15104, sd_error: '', archive_on: false,
     archive_active: false, archived: 0, pending: 0, flash_records: events.length, flash_capacity: 32640, version: 'Demo', ota_allowed: true };
   document.getElementById('demo').hidden = !demo;
+  applyLook();
+  if (!foodDb) loadFood();
   // do not rebuild the page while a setting is being edited (slider, time field)
-  if (document.activeElement && document.activeElement.matches('input[data-set]')) return;
+  if (document.activeElement && document.activeElement.matches('input[data-set], input[data-pet], select[data-pet]')) return;
   render();
 }
 async function saveSetting(patch) {
@@ -412,7 +496,7 @@ function moodFace(m) {
     <path d="${mouth}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
     <path d="M2 38 h10 M3 44 l9 -3 M62 38 h-10 M61 44 l-9 -3" stroke="var(--text)" stroke-width="1.4" stroke-linecap="round" opacity=".55"/></svg>`;
 }
-// bowl with ears, filled with kibble according to pct (0..1)
+// bowl (with cat ears in the cat look), filled with kibble according to pct (0..1)
 function bowlPic(pct, color, id) {
   pct = Math.max(0, Math.min(1, pct));
   const top = 92 - pct * 46;
@@ -423,7 +507,7 @@ function bowlPic(pct, color, id) {
   }
   return `<svg class="bowlpic" viewBox="0 0 160 120" aria-hidden="true">
     <defs><clipPath id="c${id}"><path d="M22 44 Q26 104 80 106 Q134 104 138 44 Z"/></clipPath></defs>
-    <path d="M30 42 L40 14 L58 36 Z M130 42 L120 14 L102 36 Z" fill="${color}"/>
+    ${species() === 'cat' ? `<path d="M30 42 L40 14 L58 36 Z M130 42 L120 14 L102 36 Z" fill="${color}"/>` : ''}
     <ellipse cx="80" cy="44" rx="60" ry="14" fill="${color}"/>
     <path d="M22 44 Q26 104 80 106 Q134 104 138 44 Z" fill="var(--line)"/>
     <g clip-path="url(#c${id})"><rect x="0" y="${top}" width="160" height="120" fill="#e0a05e"/>${kib}</g>
@@ -435,6 +519,37 @@ const SLEEPCAT = `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M14 66 Q
   <path d="M56 50 q4 3 8 0 M72 50 q4 3 8 0" stroke="var(--accent)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
   <path d="M100 66 Q118 62 112 44" stroke="var(--accent)" stroke-width="4" fill="none" stroke-linecap="round"/>
   <text x="84" y="22" font-size="14" font-weight="700" fill="var(--muted)">z</text><text x="94" y="12" font-size="11" font-weight="700" fill="var(--muted)">z</text></svg>`;
+// Dog look (since 1.4.0): same idea as Milow - the display is the sunglasses; mixed households get a paw
+const DOGLOGO = `<svg class="catlogo" viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M9 18 Q4 22 6 40 Q8 48 14 44 L18 24 Z M55 18 Q60 22 58 40 Q56 48 50 44 L46 24 Z" fill="#5b4033" stroke="#2a2218" stroke-width="1.6" stroke-linejoin="round"/>
+  <ellipse cx="32" cy="34" rx="20" ry="21" fill="#b8865a" stroke="#2a2218" stroke-width="1.6"/>
+  <ellipse cx="32" cy="47" rx="11" ry="8" fill="#ecd9c0" stroke="#2a2218" stroke-width="1.2"/>
+  <rect x="11" y="26" width="42" height="15" rx="7" fill="#0d0f14"/>
+  <circle cx="23" cy="33.5" r="4.6" fill="#7cc94a"/><circle cx="41" cy="33.5" r="4.6" fill="#f3a03a"/>
+  <circle cx="23" cy="33.5" r="1.8" fill="#05070a"/><circle cx="41" cy="33.5" r="1.8" fill="#05070a"/>
+  <ellipse cx="32" cy="44" rx="4" ry="3" fill="#1b1b1b"/><path d="M28 51 Q32 54 36 51" stroke="#2a2218" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
+const PAWLOGO = `<svg class="catlogo" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.5"/>
+  <g fill="var(--ink)"><ellipse cx="32" cy="40" rx="10" ry="8.5"/><circle cx="19" cy="29" r="4.3"/><circle cx="27" cy="20" r="4.3"/><circle cx="37" cy="20" r="4.3"/><circle cx="45" cy="29" r="4.3"/></g></svg>`;
+const logo = () => ({ cat: CATLOGO, dog: DOGLOGO, mix: PAWLOGO })[look()];
+// mood faces of a dog: 0 content, 1 neutral, 2 hungry
+function dogFace(m) {
+  const ink = '#1b1b1b', mouth = ['M26 47 Q32 53 38 47', 'M27 49 h10', 'M27 51 Q32 46 37 51'][m];
+  const eyes = m === 0 ? `<path d="M19 31 q4 -4 8 0 M37 31 q4 -4 8 0" stroke="${ink}" stroke-width="2.8" fill="none" stroke-linecap="round"/>`
+    : `<circle cx="23" cy="31" r="${m === 2 ? 4.4 : 3.6}" fill="${ink}"/><circle cx="41" cy="31" r="${m === 2 ? 4.4 : 3.6}" fill="${ink}"/>
+       <circle cx="24.2" cy="29.8" r="1.2" fill="#fff"/><circle cx="42.2" cy="29.8" r="1.2" fill="#fff"/>`;
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M10 14 Q2 20 5 38 Q7 46 14 42 L18 20 Z M54 14 Q62 20 59 38 Q57 46 50 42 L46 20 Z" fill="#5b4033" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+    <ellipse cx="32" cy="34" rx="20" ry="22" fill="#b8865a" stroke="${ink}" stroke-width="1.6"/>
+    <ellipse cx="32" cy="46" rx="12" ry="9" fill="#ecd9c0"/>${eyes}
+    <ellipse cx="32" cy="41" rx="4.4" ry="3.2" fill="${ink}"/><path d="${mouth}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    ${m === 0 ? `<path d="M30 50 q2 6 4 0" fill="#e86f6f" stroke="${ink}" stroke-width="1"/>` : ''}</svg>`;
+}
+const face = m => species() === 'dog' ? dogFace(m) : moodFace(m);
+const SLEEPDOG = `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M12 66 Q12 46 36 44 L44 30 Q52 24 60 32 Q66 40 80 42 Q106 46 106 64 Q106 72 94 72 H22 Q12 72 12 66 Z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M42 34 Q34 40 38 54" stroke="var(--accent)" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M54 46 q4 3 8 0" stroke="var(--accent)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <text x="84" y="22" font-size="14" font-weight="700" fill="var(--muted)">z</text><text x="94" y="12" font-size="11" font-weight="700" fill="var(--muted)">z</text></svg>`;
+const sleepPic = () => species() === 'dog' ? SLEEPDOG : SLEEPCAT;
 const icon = {
   cat: PAW,
   sniff: '<svg class="i" viewBox="0 0 24 24"><path d="M5 4l3 4h8l3-4v9a7 7 0 0 1-14 0z"/><path d="M9 12h.01M15 12h.01M11 15l1 1 1-1"/></svg>',
@@ -443,16 +558,77 @@ const icon = {
   eye: '<svg class="i" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'
 };
 
+/* ------------------------------------------------------------------ animal, look, food, calories
+   KCAL-BEGIN  Same formulas as the board (main/kcal.c, main/pets.c): a meal counts with the food that was in the
+   bowl at that time; daily need = 70 × kg^0.75 × factor (NRC 2006). Energy of a food from its analytical
+   constituents (modified Atwater factors, FEDIAF): ME = 3.5 P + 8.5 F + 3.5 NfE, NfE = 100 − P − F − fibre − ash − water. */
+function kcalGoal(weightG, factorPct) {
+  if (!weightG || !factorPct) return 0;
+  return Math.round(70 * Math.pow(weightG / 1000, 0.75) * factorPct / 100);
+}
+function kcalAt(c, bowl, t) {        // kcal per 100 g in a bowl at time t (0 = unknown)
+  const list = (c.food && c.food[bowl]) || [];
+  let k = 0;
+  for (let i = 0; i < list.length; i++) { if (i === 0 || list[i].since <= t) k = list[i].kcal; else break; }
+  return k;
+}
+function kcalOf(e, c = cat) {        // kcal of a meal, null = food of a bowl unknown
+  const l = e.big ? eaten(e) : eatenL(e), r = e.big ? 0 : eatenR(e);
+  const kl = kcalAt(c, 0, e.t), kr = kcalAt(c, 1, e.t);
+  if ((l > 0 && !kl) || (r > 0 && !kr)) return null;
+  return Math.round((l * kl + r * kr) / 10) / 10;
+}
+function energyME(p, f, fi, a, w) {  // kcal/100 g from the label (all in %), null if implausible
+  const nfe = 100 - p - f - fi - a - w;
+  if ([p, f, fi, a, w].some(v => !(v >= 0)) || nfe < -0.5) return null;
+  return Math.round(3.5 * p + 8.5 * f + 3.5 * Math.max(0, nfe));
+}
+/* KCAL-END */
+function kcalDay(evs, t0) {          // [kcal, all known] of the meals since t0
+  let sum = 0, known = true;
+  for (const e of evs) { if (e.t < t0) break; if (!isMine(e) || !isMeal(e) || (e.action !== ACT.ANIMAL_CLOSED && e.action !== ACT.INTRUDER)) continue;
+    const k = kcalOf(e); if (k === null) known = false; else sum += k; }
+  return [Math.round(sum), known];
+}
+const kc = v => Math.round(v).toLocaleString('de-DE') + ' kcal';
+let foodDb = null;
+function loadFood() {
+  foodDb = [];
+  fetch('futter.json', { cache: 'force-cache' }).then(r => r.json()).then(d => { foodDb = d.futter || []; foodDb.quelle = d.quelle; })
+    .catch(() => { foodDb = null; });
+}
+// look of the app: all animals cats -> cat look, all dogs -> dog look, mixed -> neutral
+const species = () => cat.species === 'dog' ? 'dog' : 'cat';
+function look() {
+  const s = new Set((devs.length ? devs : [{ species: cat.species }]).map(d => d.species === 'dog' ? 'dog' : 'cat'));
+  return s.size > 1 ? 'mix' : s.has('dog') ? 'dog' : 'cat';
+}
+function applyLook() {
+  const l = look();
+  if (document.documentElement.dataset.look !== l) { document.documentElement.dataset.look = l; pawBg(); }
+  document.title = l === 'dog' ? 'OpenDogFeed' : l === 'mix' ? 'OpenPetFeed' : 'OpenCatFeed';
+}
+const WORD = {                        // words that depend on the animal
+  noun: () => species() === 'dog' ? 'Hund' : 'Katze',
+  mine: () => species() === 'dog' ? 'Mein Hund' : 'Meine Katze',
+  stranger: () => species() === 'dog' ? 'Fremder Hund' : 'Fremde Katze',
+  sound: () => species() === 'dog' ? 'Wuff!' : 'Miau!',
+  happy: () => species() === 'dog' ? 'Wuff!' : 'Schnurr!',
+  ask: () => species() === 'dog' ? 'Wuff?' : 'Miau?',
+  nerds: () => ({ cat: 'Für Katzennerds', dog: 'Für Hundenerds', mix: 'Für Tiernerds' })[look()],
+  yourAnimal: () => species() === 'dog' ? 'Dein Hund' : 'Deine Katze'
+};
+
 /* ------------------------------------------------------------------ views */
-const petName = () => (!demo && cat.name) || store.get('name', null) || 'Meine Katze';
-const petPhoto = () => (!demo && cat.photo) ? '/api/photo?v=' + cat.v : store.get('photo', null);
+const petName = () => (!demo && cat.name) || (demo && cat.name) || (curDev === 0 && store.get('name', null)) || WORD.mine();
+const petPhoto = () => (!demo && cat.photo) ? withDev('/api/photo?v=' + cat.v) : curDev === 0 ? store.get('photo', null) : null;
 
 function moodOf(lastMeal) {
   if (!lastMeal) return [2, 'Noch nichts gefuttert', 'Der Napf wartet schon.'];
   const h = (Date.now() / 1000 - lastMeal.t) / 3600;
-  if (h < 3) return [0, 'Satt und zufrieden', 'Schnurr! Gefuttert ' + ago(lastMeal.t)];
+  if (h < 3) return [0, 'Satt und zufrieden', WORD.happy() + ' Gefuttert ' + ago(lastMeal.t)];
   if (h < 7) return [1, 'Alles im grünen Bereich', 'Letzte Mahlzeit ' + ago(lastMeal.t)];
-  return [2, 'Bald wieder hungrig?', 'Miau? Letzte Mahlzeit ' + ago(lastMeal.t)];
+  return [2, 'Bald wieder hungrig?', WORD.ask() + ' Letzte Mahlzeit ' + ago(lastMeal.t)];
 }
 
 function viewHome() {
@@ -464,24 +640,25 @@ function viewHome() {
   const [mood, moodTitle, moodText] = moodOf(lastMeal);
   const lid = !s.online ? ['Napf schläft (offline)', 'off'] : s.lid_open ? ['Klappe offen', 'warm'] : ['Klappe zu', ''];
   const tl = s.target_l > 0 ? s.target_l : 60, tr = s.target_r > 0 ? s.target_r : 60;
-  return `<h1>${CATLOGO}Heute</h1>
+  return `<h1>${logo()}Heute</h1>
   <section class="card">
     <div class="pet-head">
-      <button class="avatar who" data-act="profile" aria-label="Name und Foto ändern"><div class="face">${photo ? `<img src="${photo}" alt="">` : esc(petName()[0] || '?')}</div></button>
+      <button class="avatar who ${species()}" data-act="profile" aria-label="Name und Foto ändern"><div class="face">${photo ? `<img src="${photo}" alt="">` : esc(petName()[0] || '?')}</div></button>
       <button class="grow who" data-act="profile">
         <div class="pet-name">${esc(petName())}</div>
         <div class="muted">${lastMeal ? 'gefuttert ' + ago(lastMeal.t) : 'noch nichts gefuttert'}</div>
       </button>
       <button class="kebab" data-act="quick" aria-label="Schnellaktionen">⋯</button>
     </div>
-    ${!demo && !cat.name && !store.get('name', null) ? '<button class="hint" data-act="profile">Tipp: Hier Name und Foto deiner Katze eintragen.</button>' : ''}
-    <div class="mood">${moodFace(mood)}<div><b>${moodTitle}</b><span class="muted">${moodText}</span></div></div>
+    ${!demo && !cat.name && !store.get('name', null) ? `<button class="hint" data-act="profile">Tipp: Hier Name und Foto ${species() === 'dog' ? 'deines Hundes' : 'deiner Katze'} eintragen.</button>` : ''}
+    <div class="mood">${face(mood)}<div><b>${moodTitle}</b><span class="muted">${moodText}</span></div></div>
     <div class="stats3">
       <div class="stat"><b>${g(todayG)}</b><span>heute gefuttert</span></div>
       <div class="stat"><b>${todays.filter(isMeal).length}</b><span>Mahlzeiten</span></div>
       <div class="stat"><b>${todays.length}</b><span>Napf-Besuche</span></div>
     </div>
   </section>
+  ${kcalCard()}
   <h2>Im Napf</h2>
   <section class="card">
     <div class="bowls ${s.bowls === 1 ? 'single' : ''}">
@@ -493,7 +670,7 @@ function viewHome() {
     <div style="margin-top:14px;text-align:center"><span class="pill ${lid[1]}">${lid[0]}</span></div>
   </section>
   ${lastMeal ? `<h2>Letzte Mahlzeit</h2><section class="card">${eventRow(lastMeal)}</section>`
-    : `<section class="card empty">${SLEEPCAT}Noch keine Mahlzeit heute.<br>Zzz …</section>`}`;
+    : `<section class="card empty">${sleepPic()}Noch keine Mahlzeit heute.<br>Zzz …</section>`}`;
 }
 
 function eventRow(e) {
@@ -507,8 +684,10 @@ function eventRow(e) {
     title = meal ? `${esc(who)} hat gefuttert` : `${esc(who)} hat nur geschnuppert`;
     sub = fmtDur(e.secs) + (meal && state.bowls !== 1 && !e.big
       ? ` · L ${g(Math.max(0, e.l_from - e.l_to))} · R ${g(Math.max(0, e.r_from - e.r_to))}` : '');
+    const kk = meal ? kcalOf(e) : null;
+    if (kk !== null && who !== null) sub += ' · ' + kc(kk);
     if (e.action === ACT.INTRUDER || who === null) {
-      title = meal ? 'Fremde Katze hat gefuttert!' : 'Fremde Katze am Napf!'; cls = 'warm';
+      title = meal ? `${WORD.stranger()} hat gefuttert!` : `${WORD.stranger()} am Napf!`; cls = 'warm';
       if (e.chip) sub += ` · Chip ${chipShort(e.chip)}`;
     }
   } else if (e.action === ACT.MANUAL_CLOSED) {
@@ -530,10 +709,10 @@ function viewTimeline() {
   const f = { all: () => true, meals: e => (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) && isMeal(e),
     visits: e => e.action === ACT.ANIMAL_CLOSED && !isMeal(e), refill: e => e.action === ACT.MANUAL_CLOSED }[tlFilter];
   const list = events.filter(e => e.action !== ACT.ANIMAL_OPEN && e.action !== ACT.MANUAL_OPEN).filter(f).slice(0, 300);
-  let html = `<h1>${CATLOGO}Verlauf</h1><div class="chips">
+  let html = `<h1>${logo()}Verlauf</h1><div class="chips">
     ${[['all', 'Alle'], ['meals', 'Gefuttert'], ['visits', 'Geschnuppert'], ['refill', 'Aufgefüllt']]
       .map(([k, l]) => `<button class="chip ${tlFilter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}</div>`;
-  if (!list.length) return html + `<section class="card empty">${SLEEPCAT}Hier ist noch nichts passiert.</section>`;
+  if (!list.length) return html + `<section class="card empty">${sleepPic()}Hier ist noch nichts passiert.</section>`;
   let cur = null;
   for (const e of list) {
     const d0 = startOfDay(e.t);
@@ -571,8 +750,11 @@ function viewInsights() {
   const fav = state.bowls === 1 ? 'Eine' : fv.bowl < 0 ? '–'
     : fv.avg ? `${side}<small>leer in Ø ${fmtSpan(fv.avg)}</small>`
     : `${side}<small>${Math.round(100 * (fv.bowl ? sumR : sumL) / (total || 1))} % der Menge</small>`;
+  let kSum = 0, kKnown = true;
+  for (const e of eatenRange) { const k = kcalOf(e); if (k === null) kKnown = false; else kSum += k; }
   const tiles = [
     ['Ø pro Tag', g(days.reduce((a, b) => a + b, 0) / range)],
+    ['Ø Kalorien pro Tag', kKnown || kSum ? kc(kSum / range) + (kKnown ? '' : '<small>Futter fehlt teils</small>') : '–'],
     ['Lieblingsschale', fav],
     ['Ø pro Mahlzeit', amounts.length ? g(amounts.reduce((a, b) => a + b, 0) / amounts.length) : '–'],
     ['Größte Mahlzeit', amounts.length ? g(Math.max(...amounts)) : '–'],
@@ -587,14 +769,14 @@ function viewInsights() {
   ];
   const two = state.bowls !== 1;
   const legend = two ? `<div class="legend"><span><i style="background:var(--left)"></i>Links</span><span><i style="background:var(--right)"></i>Rechts</span></div>` : '';
-  return `<h1>${CATLOGO}Einblicke</h1>
+  return `<h1>${logo()}Einblicke</h1>
   <div class="seg">${[[1, 'Tag'], [7, 'Woche'], [30, 'Monat'], [180, '6 Mon.']]
     .map(([v, l]) => `<button class="${range === v ? 'on' : ''}" data-range="${v}">${l}</button>`).join('')}</div>
   <h2>${range === 1 ? 'Heute gefuttert' : 'Futter pro Tag'}</h2>
-  <section class="card">${range === 1 ? `<div class="big">${g(days[0])}</div><div class="muted">${eatenRange.length} Mahlzeiten${two ? ` · links ${g(daysL[0])} · rechts ${g(daysR[0])}` : ''}</div>` : bars(daysL, daysR, range) + legend}</section>
+  <section class="card">${range === 1 ? `<div class="big">${g(days[0])}</div><div class="muted">${eatenRange.length} Mahlzeiten${two ? ` · links ${g(daysL[0])} · rechts ${g(daysR[0])}` : ''}${kSum ? ' · ' + kc(kSum) : ''}</div>` : bars(daysL, daysR, range) + legend}</section>
   <h2>Wann knurrt der Magen?</h2>
   <section class="card">${hourChart(hoursL, hoursR)}${legend}</section>
-  <h2>Für Katzennerds</h2>
+  <h2>${WORD.nerds()}</h2>
   <div class="grid2">${tiles.map(([l, v]) => `<div class="tile"><div class="ti">${PAW}</div><span>${l}</span><b>${v}</b></div>`).join('')}</div>`;
 }
 
@@ -642,7 +824,9 @@ function viewFeeder() {
   const s = state;
   if (editVal === null) editVal = Math.round(editBowl === 'l' ? s.target_l : s.target_r);
   const batt = s.battery_v ? Math.max(0, Math.min(100, Math.round((s.battery_v - 4.8) / (6.4 - 4.8) * 100))) : null;
-  return `<h1>${CATLOGO}Napf</h1>
+  return `<h1>${logo()}Napf</h1>
+  ${viewPet()}
+  <h2>Futterstation</h2>
   <section class="card">
     <div class="row"><div class="grow"><div class="pet-name">Futterstation</div>
       <div class="muted">Napf-Firmware ${s.fw || '–'}${s.version ? ' · Hub ' + esc(s.version) : ''}</div></div>
@@ -701,9 +885,10 @@ function viewFeeder() {
   ${viewChips()}
   <h2>Profil</h2>
   <section class="card">
-    <div class="kv"><span>Name und Foto der Katze</span><button class="chip" data-act="profile">${esc(petName())}</button></div>
+    <div class="kv"><span>Name und Foto</span><button class="chip" data-act="profile">${esc(petName())}</button></div>
     <div class="kv"><span>Darstellung</span><button class="chip" data-act="theme">${{ auto: 'Automatisch', light: 'Hell', dark: 'Dunkel' }[store.get('theme', 'auto')]}</button></div>
   </section>
+  ${demo ? '' : viewDevs()}
   ${viewStorage()}
   ${demo ? '' : `<h2>Verbindungen</h2>
   <section class="card">
@@ -723,11 +908,11 @@ function viewChips() {
   for (const c of chips) if (!seen.has(c.chip)) seen.set(c.chip, { n: 0, t: 0 });
   const rows = [...seen.entries()].sort((a, b) => b[1].n - a[1].n).map(([chip, s]) => {
     const c = chips.find(c => c.chip === chip);
-    return `<div class="kv"><span>${c ? esc(c.name) : (chips.length ? 'Fremde Katze' : 'Unbenannt')}
+    return `<div class="kv"><span>${c ? esc(c.name) : (chips.length ? WORD.stranger() : 'Unbenannt')}
         <span class="muted" style="display:block;font-size:.85em">Chip ${chipShort(chip)} · ${s.n}× am Napf${s.t ? ' · ' + ago(s.t) : ''}</span></span>
       <button class="chip ${c ? 'on' : ''}" data-chip="${chip}">${c ? 'Ändern' : 'Benennen'}</button></div>`;
   }).join('');
-  return `<h2>Katzen am Napf</h2>
+  return `<h2>${species() === 'dog' ? 'Hunde' : 'Katzen'} am Napf</h2>
   <section class="card">
     ${rows || '<div class="muted">Noch kein Chip gesehen. Der Napf meldet den Chip ab jetzt bei jedem Besuch.</div>'}
     ${rows && !chips.length ? `<div class="muted" style="margin-top:8px">Gib dem Chip von ${esc(petName())} einen Namen. Danach werden andere Chips als fremde Katze angezeigt und nicht mitgezählt.</div>` : ''}
@@ -804,6 +989,113 @@ function uploadFirmware(file) {
   x.send(file);
 }
 
+// more than one feeder: one button per animal at the top of every page
+function devSelector() {
+  if (devs.length < 2) return '';
+  return `<div class="devsel" role="tablist" aria-label="Napf wählen">${devs.map(d =>
+    `<button role="tab" aria-selected="${d.dev === curDev}" class="${d.dev === curDev ? 'on' : ''}" data-dev="${d.dev}">${d.species === 'dog' ? DOGLOGO : CATLOGO}${esc(d.name || 'Napf ' + (d.dev + 1))}</button>`).join('')}</div>`;
+}
+function kcalCard() {
+  const noFood = !(cat.food && (cat.food[0] || []).length) && !(cat.food && (cat.food[1] || []).length);
+  if (noFood) return `<section class="card"><b>Kalorien</b><div class="muted" style="margin:6px 0 12px">Trag ein, welches Futter in den Schalen ist – dann rechnet der Napf die Kalorien jeder Mahlzeit aus.</div>
+    <button class="btn" data-act="food-setup">Futter eintragen</button></section>`;
+  const [k, known] = kcalDay(events, today0()), goal = cat.goal || 0, pct = goal ? Math.min(100, Math.round(k * 100 / goal)) : 0;
+  return `<section class="card"><div class="row"><div class="grow"><b style="font-size:1.6rem">${kc(k)}</b><div class="muted">heute${goal ? ` von ${kc(goal)} (${pct} %)` : ''}</div></div>
+    ${goal ? '' : '<button class="chip" data-act="food-setup">Ziel setzen</button>'}</div>
+    ${goal ? `<div class="kcalbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Tagesziel"><i style="width:${pct}%"></i></div>` : ''}
+    ${known ? '' : '<div class="muted" style="margin-top:8px">Eine Mahlzeit war in einer Schale ohne eingetragenes Futter.</div>'}</section>`;
+}
+const FACTORS = {
+  cat: [[80, 'Abnehmen'], [100, 'Wenig aktiv'], [120, 'Kastriert, Wohnung'], [140, 'Unkastriert, Freigang']],
+  dog: [[100, 'Abnehmen'], [140, 'Wenig aktiv'], [160, 'Kastriert'], [180, 'Unkastriert'], [220, 'Sehr aktiv']]
+};
+function viewPet() {
+  const sp = species(), fs = FACTORS[sp];
+  const calc = kcalGoal(cat.weight_g, cat.factor_pct);
+  const food = b => { const l = (cat.food && cat.food[b]) || []; return l.length ? l[l.length - 1] : null; };
+  const foodRow = (b, label) => { const f = food(b);
+    return `<button class="kv" data-food="${b}" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left">
+      <span><b class="${b ? 'r' : 'l'}">${label}</b><br><small class="muted">${f ? esc(f.name) : 'noch kein Futter eingetragen'}</small></span><b>${f ? f.kcal.toLocaleString('de-DE') + ' kcal/100 g ›' : 'wählen ›'}</b></button>`; };
+  return `<h2>${esc(petName())}</h2>
+  <section class="card">
+    <div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
+      <button class="${sp === 'cat' ? 'on' : ''}" data-species="cat">Katze</button><button class="${sp === 'dog' ? 'on' : ''}" data-species="dog">Hund</button></div>
+    <div class="grid3in">
+      <label>Gewicht (kg)<input class="field" type="text" inputmode="decimal" pattern="[0-9]+([,.][0-9]+)?" data-pet="weight" value="${cat.weight_g ? (cat.weight_g / 1000).toLocaleString('de-DE') : ''}" placeholder="z. B. ${sp === 'dog' ? '12' : '4,5'}"></label>
+      <label>Tagesziel (kcal)<input class="field" type="number" inputmode="numeric" min="0" max="9000" step="1" data-pet="goal" value="${cat.goal_set || ''}" placeholder="${calc || 'berechnet'}"></label>
+    </div>
+    <label for="fac" style="display:block;margin-top:12px;font-weight:650">Aktivität</label>
+    <select id="fac" class="field" data-pet="factor">${fs.map(([v, l]) => `<option value="${v}" ${cat.factor_pct === v ? 'selected' : ''}>${l} (× ${(v / 100).toLocaleString('de-DE')})</option>`).join('')}
+      ${fs.some(([v]) => v === cat.factor_pct) ? '' : `<option value="${cat.factor_pct}" selected>eigener Faktor (× ${(cat.factor_pct / 100).toLocaleString('de-DE')})</option>`}</select>
+    <div class="muted" style="margin-top:8px">${cat.goal_set ? `Ziel von Hand: ${kc(cat.goal_set)}. Feld leeren für den berechneten Wert.`
+      : calc ? `Berechnet: ${kc(calc)} am Tag (Ruhebedarf 70 × kg<sup>0,75</sup> × Faktor). Richtwert – die Tierärztin weiß es genauer.` : 'Mit dem Gewicht rechnet der Napf das Tagesziel aus.'}</div>
+  </section>
+  <h2>Futter</h2>
+  <section class="card" style="padding-top:6px;padding-bottom:6px">
+    ${state.bowls === 1 ? foodRow(0, 'Schale') : foodRow(0, 'Links') + foodRow(1, 'Rechts')}
+    <div class="muted" style="margin:10px 0 6px">Ein Futterwechsel gilt ab jetzt; frühere Mahlzeiten behalten ihr Futter.</div>
+  </section>`;
+}
+function viewDevs() {
+  const pairing = state.pairing > 0;
+  return `<h2>Näpfe</h2>
+  <section class="card">
+    ${devs.map(d => `<div class="kv"><span>Napf ${d.dev + 1}: ${esc(d.name || '–')} · ${d.species === 'dog' ? 'Hund' : 'Katze'}</span><b>${d.online ? 'verbunden' : 'offline'}</b></div>`).join('')}
+    <div class="muted" style="margin:10px 0">Bis zu 4 Näpfe, je einer pro Tier. Zum Koppeln eines weiteren Napfs hier tippen und am Napf die Connect-Taste drücken.</div>
+    <button class="btn" data-act="pair" ${pairing ? 'disabled' : ''}>${pairing ? `Koppeln läuft … ${state.pairing} s` : 'Weiteren Napf koppeln'}</button>
+    ${devs.length ? `<button class="btn ghost" data-act="forget">Napf ${curDev + 1} (${esc(petName())}) entfernen</button>` : ''}
+  </section>`;
+}
+let foodBowl = 0, foodType = '', foodQuery = '';
+function foodSheet(bowl) {
+  foodBowl = bowl; foodQuery = '';
+  const sp = species();
+  if (!foodType) foodType = bowl === 1 && state.bowls !== 1 ? 'nass' : 'trocken';
+  sheet(`<h3>Futter ${state.bowls === 1 ? 'in der Schale' : bowl ? 'rechts' : 'links'}</h3>
+    <input id="fq" class="field" type="search" placeholder="Marke oder Sorte suchen" autocomplete="off" enterkeyhint="search" aria-label="Futter suchen">
+    <div class="chips" style="margin-top:8px">${[['trocken', 'Trocken'], ['nass', 'Nass'], ['snack', 'Snack']].map(([k, l]) =>
+      `<button class="chip ${foodType === k ? 'on' : ''}" data-ftype="${k}">${l}</button>`).join('')}</div>
+    <div class="foodlist" id="fl">${foodListHtml()}</div>
+    <details><summary style="font-weight:650;padding:10px 0;min-height:44px">Eigenes Futter von der Packung</summary>
+      <div class="muted" style="margin-bottom:8px">Entweder die kcal je 100 g eintragen – oder die „analytischen Bestandteile“ von der Rückseite, dann rechnet der Napf (FEDIAF-Formel).</div>
+      <label for="fn" style="font-weight:650">Name</label><input id="fn" class="field" maxlength="38" autocomplete="off" placeholder="z. B. Lieblingsfutter Huhn">
+      <label for="fk" style="font-weight:650;display:block;margin-top:8px">kcal je 100 g</label><input id="fk" class="field" type="text" inputmode="decimal" autocomplete="off">
+      <div class="grid3in" style="margin-top:8px">${[['pp', 'Rohprotein %'], ['pf', 'Rohfett %'], ['pi', 'Rohfaser %'], ['pa', 'Rohasche %'], ['pw', 'Feuchte %']]
+        .map(([id, l]) => `<label>${l}<input id="${id}" class="field" type="text" inputmode="decimal" autocomplete="off" data-calc></label>`).join('')}</div>
+      <div id="fcalc" class="muted" style="margin:8px 0" aria-live="polite"></div>
+      <button class="btn" data-act="food-own">Eigenes Futter speichern</button>
+    </details>
+    <button class="btn ghost" data-act="close">Abbrechen</button>
+    <div class="muted" style="font-size:.8rem;margin-top:10px">Futterdaten: Open Pet Food Facts (ODbL), Energie nachgerechnet. ${sp === 'dog' ? 'Hundefutter' : 'Katzenfutter'} wird angezeigt.</div>`);
+}
+function foodMatches() {
+  if (!foodDb) return [];
+  const sp = species() === 'dog' ? 'hund' : 'katze', q = foodQuery.toLowerCase().trim();
+  return foodDb.map((f, i) => Object.assign({ i }, f)).filter(f => f.a === sp && (!foodType || f.t === foodType) &&
+    (!q || (f.n + ' ' + f.m).toLowerCase().includes(q))).sort((a, b) => (b.s === 'richtwert') - (a.s === 'richtwert')).slice(0, 40);
+}
+function foodListHtml() {
+  if (!foodDb) return '<div class="muted" style="padding:10px">Futterliste nicht geladen.</div>';
+  const list = foodMatches();
+  if (!list.length) return '<div class="muted" style="padding:10px">Nichts gefunden – unten „Eigenes Futter“ eintragen.</div>';
+  return list.map(f => `<button data-pick="${f.i}"><b>${f.k} kcal</b>${esc(f.n)}<small>${esc(f.m || '')}${f.s === 'richtwert' ? 'Durchschnitt der geprüften Sorten' : f.s === 'geprüft' ? ' · Herstellerangabe, geprüft' : ' · aus den Bestandteilen berechnet'}</small></button>`).join('');
+}
+async function saveFood(name, kcal) {
+  const body = { dev: curDev, food: { bowl: foodBowl, kcal, name: name.slice(0, 38) } };
+  try {
+    if (demo) { const l = cat.food[foodBowl]; l.push({ since: Date.now() / 1000, kcal, name }); }
+    else cat = await api('/api/cat', body);
+    toast(`✓ ${name}: ${kcal} kcal/100 g`); closeSheet(); render();
+  } catch (e) { toast('Senden fehlgeschlagen'); }
+}
+async function savePet(patch) {
+  try {
+    if (demo) { Object.assign(cat, patch); if (patch.species) { const d = devs.find(x => x.dev === curDev); if (d) d.species = patch.species; } cat.goal = cat.goal_set || kcalGoal(cat.weight_g, cat.factor_pct); }
+    else { cat = await api('/api/cat', Object.assign({ dev: curDev }, patch)); if (patch.species) await load(); }
+    applyLook(); toast('✓ Gespeichert'); render();
+  } catch (e) { toast('Senden fehlgeschlagen'); }
+}
+
 /* ------------------------------------------------------------------ interaction */
 let tab = store.get('tab', 'home');
 function offlineBanner() {
@@ -812,8 +1104,8 @@ function offlineBanner() {
     <button data-act="retry">Nochmal versuchen</button></div>`;
 }
 function viewNoBoard() {
-  return `<h1>${CATLOGO}OpenCatFeed</h1>
-  <section class="card empty">${SLEEPCAT}<b>Keine Verbindung zum Napf-Hub</b>
+  return `<h1>${logo()}OpenCatFeed</h1>
+  <section class="card empty">${sleepPic()}<b>Keine Verbindung zum Napf-Hub</b>
     <p>Ist das Handy im selben WLAN wie OpenCatFeed? Die Adresse ist <b>http://opencatfeed.local</b> –
     oder die IP-Adresse, die das Display auf der Hub-Seite zeigt.</p>
     <button class="btn" data-act="retry">Nochmal versuchen</button></section>`;
@@ -825,7 +1117,7 @@ function render() {
     return;
   }
   const v = { home: viewHome, timeline: viewTimeline, insights: viewInsights, feeder: viewFeeder }[tab];
-  view.innerHTML = (offline ? offlineBanner() : '') + v();
+  view.innerHTML = (offline ? offlineBanner() : '') + devSelector() + v();
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tareTimer) updateTareBtn();
 }
@@ -864,20 +1156,20 @@ async function doTare() {
       await new Promise(r => setTimeout(r, 6500));
     } else {
       // the board answers at once; the feeder confirms at its next beacon -> tare_acks increases
-      const r = await api('/api/tare', {});
+      const r = await api('/api/tare', { dev: curDev });
       if (!r.ok) throw new Error('not paired');
       const until = Date.now() + 25000;
       let done = false;
       while (!done && Date.now() < until) {
         await new Promise(res => setTimeout(res, 1000));
-        const st = await api('/api/state');
+        const st = await api(withDev('/api/state'));
         done = st.tare_acks > r.tare_acks;
         if (done) { state = st; }
       }
       if (!done) throw new Error('timeout');
     }
-    toast('Miau! Waage steht auf null');
-  } catch (e) { toast('Der Napf schnurrt nicht zurück – nochmal versuchen'); }
+    toast(WORD.sound() + ' Waage steht auf null');
+  } catch (e) { toast('Der Napf antwortet nicht – nochmal versuchen'); }
   clearInterval(tareTimer); tareTimer = null;
   const b = document.getElementById('tareBtn');
   if (b) { b.disabled = false; b.textContent = 'Waage auf null stellen'; }
@@ -886,9 +1178,9 @@ async function doTare() {
 async function doTarget() {
   const bowl = state.bowls === 1 ? 'l' : editBowl;
   try {
-    if (!demo) await api('/api/target', { bowl: bowl === 'l' ? 0 : 1, grams: editVal });
+    if (!demo) await api('/api/target', { dev: curDev, bowl: bowl === 'l' ? 0 : 1, grams: editVal });
     if (bowl === 'l') state.target_l = editVal; else state.target_r = editVal;
-    toast(`Miau! Ziel ${bowl === 'l' ? 'links' : 'rechts'} ${editVal} g`);
+    toast(`${WORD.sound()} Ziel ${bowl === 'l' ? 'links' : 'rechts'} ${editVal} g`);
     render();
   } catch (e) { toast('Senden fehlgeschlagen'); }
 }
@@ -912,7 +1204,7 @@ function thumbBytes(img) {
 }
 async function uploadPhoto(img) {
   const c = squareCanvas(img, 256);
-  store.set('photo', c.toDataURL('image/jpeg', .85));
+  if (curDev === 0) store.set('photo', c.toDataURL('image/jpeg', .85));
   if (demo) return true;
   // the board reports how much its photo partition takes (128 KB table: 40 KB) - lower the quality until it fits
   const max = cat.jpg_max || 40960;
@@ -922,7 +1214,7 @@ async function uploadPhoto(img) {
     if (jpg && jpg.size <= max) break;
   }
   if (!jpg || jpg.size > max) throw new Error('too big');
-  const post = (kind, body) => fetch('/api/photo?kind=' + kind, { method: 'POST', body }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const post = (kind, body) => fetch(withDev('/api/photo?kind=' + kind), { method: 'POST', body }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
   await post('jpg', jpg);
   cat = await post('thumb', thumbBytes(img));
   return true;
@@ -943,16 +1235,16 @@ function onPhoto(ev) {
 async function removePhoto() {
   store.set('photo', null);
   if (!demo) {
-    const r = await fetch('/api/photo', { method: 'DELETE' });
+    const r = await fetch(withDev('/api/photo'), { method: 'DELETE' });
     if (!r.ok) throw new Error(r.status);
     cat = await r.json();
   }
 }
 function profileSheet() {
   const photo = petPhoto();
-  sheet(`<h3>Deine Katze</h3>
-    <div class="pet-head" style="margin-bottom:14px"><div class="avatar"><div class="face">${photo ? `<img src="${photo}" alt="">` : esc(petName()[0] || '?')}</div></div>
-      <div class="grow muted">Name und Foto liegen auf dem Board: alle Handys sehen dieselbe Katze, das Display zeigt sie auf der Statistik-Seite.</div></div>
+  sheet(`<h3>${WORD.yourAnimal()}</h3>
+    <div class="pet-head" style="margin-bottom:14px"><div class="avatar ${species()}"><div class="face">${photo ? `<img src="${photo}" alt="">` : esc(petName()[0] || '?')}</div></div>
+      <div class="grow muted">Name und Foto liegen auf dem Board: alle Handys sehen dasselbe Tier, das Display zeigt es auf der Statistik-Seite.</div></div>
     <label for="nm" style="font-weight:650">Name</label>
     <input id="nm" class="field" value="${esc(cat.name || store.get('name', '') || '')}" maxlength="24" autocomplete="off" enterkeyhint="done">
     <button class="btn" data-act="save-name">Name speichern</button>
@@ -987,6 +1279,16 @@ document.addEventListener('click', ev => {
   if (!el) return;
   const d = el.dataset;
   if (d.tab) { tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); if (tab === 'feeder') load(); return; }
+  if (d.dev !== undefined && el.closest('.devsel')) {   // other feeder
+    curDev = +d.dev; store.set('dev', curDev); editVal = null; cat = { name: '', species: (devs.find(x => x.dev === curDev) || {}).species, food: [[], []] };
+    load(); return;
+  }
+  if (d.species) { if (d.species !== species()) savePet({ species: d.species }); return; }
+  if (d.food !== undefined) { foodType = ''; foodSheet(+d.food); return; }
+  if (d.ftype) { foodType = foodType === d.ftype ? '' : d.ftype;
+    document.querySelectorAll('[data-ftype]').forEach(b => b.classList.toggle('on', b.dataset.ftype === foodType));
+    document.getElementById('fl').innerHTML = foodListHtml(); return; }
+  if (d.pick !== undefined) { const f = foodDb[+d.pick]; if (f) saveFood((f.m && !f.n.toLowerCase().includes(f.m.toLowerCase()) ? f.m + ' ' : '') + f.n, f.k); return; }
   if (d.filter) { tlFilter = d.filter; render(); return; }
   if (d.range) { range = +d.range; render(); return; }
   if (d.bowl) { editBowl = d.bowl; editVal = null; render(); return; }
@@ -1002,13 +1304,13 @@ document.addEventListener('click', ev => {
   if (d.bowls) {
     const b = +d.bowls;
     if (b === state.bowls || (b === 2 && state.bowls !== 1)) return;
-    if (!demo) api('/api/bowls', { bowls: b }).then(r => { if (!r.ok) throw 0; toast('✓ Gesendet – jetzt die leere Schale auf null stellen'); })
+    if (!demo) api('/api/bowls', { dev: curDev, bowls: b }).then(r => { if (!r.ok) throw 0; toast('✓ Gesendet – jetzt die leere Schale auf null stellen'); })
       .catch(() => toast('Senden fehlgeschlagen'));
     state.bowls = b; render(); return;
   }
   if (d.chip) {
     const c = chips.find(c => c.chip === d.chip);
-    sheet(`<h3>Chip ${chipShort(d.chip)}</h3><label for="cn" style="font-weight:650">Name der Katze mit diesem Chip</label>
+    sheet(`<h3>Chip ${chipShort(d.chip)}</h3><label for="cn" style="font-weight:650">Name des Tiers mit diesem Chip</label>
       <input id="cn" class="field" value="${esc(c ? c.name : (chips.length ? '' : petName()))}" maxlength="12" autocomplete="off" enterkeyhint="done">
       <button class="btn" data-act="save-chip" data-c="${d.chip}">Speichern</button>
       ${c ? `<button class="btn warm" data-act="drop-chip" data-c="${d.chip}">Name entfernen</button>` : ''}
@@ -1017,7 +1319,7 @@ document.addEventListener('click', ev => {
     return;
   }
   if (d.delay) {
-    if (!demo) api('/api/close_delay', { mode: d.delay }).catch(() => toast('Senden fehlgeschlagen'));
+    if (!demo) api('/api/close_delay', { dev: curDev, mode: d.delay }).catch(() => toast('Senden fehlgeschlagen'));
     state.close_delay = d.delay; toast('✓ Gespeichert'); render(); return;
   }
   switch (d.act) {
@@ -1033,13 +1335,33 @@ document.addEventListener('click', ev => {
     case 'tare': doTare(); break;
     case 'target': doTarget(); break;
     case 'retry': load(); break;
+    case 'food-setup': tab = 'feeder'; store.set('tab', tab); render(); window.scrollTo(0, 0); break;
+    case 'food-own': {
+      const name = document.getElementById('fn').value.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+      const k = Math.round(parseFloat(document.getElementById('fk').value.replace(',', '.')));
+      if (!name) { toast('Bitte einen Namen eintragen'); break; }
+      if (!(k >= 10 && k <= 900)) { toast('kcal je 100 g fehlen (oder die Bestandteile)'); break; }
+      saveFood(name, k); break;
+    }
+    case 'pair':
+      if (demo) { toast('Im Demo-Modus nicht möglich'); break; }
+      api('/api/pair', { seconds: 120 }).then(r => { state.pairing = r.pairing; toast('Jetzt am Napf die Connect-Taste drücken'); render(); })
+        .catch(() => toast('Senden fehlgeschlagen'));
+      break;
+    case 'forget': {
+      if (Date.now() > forgetArmed) { forgetArmed = Date.now() + 4000; toast(`Nochmal tippen: Napf ${curDev + 1} wird entkoppelt (der Verlauf bleibt)`); break; }
+      forgetArmed = 0;
+      api('/api/forget', { dev: curDev }).then(() => { toast('✓ Napf entkoppelt'); load(); }).catch(() => toast('Senden fehlgeschlagen'));
+      break;
+    }
     case 'profile': profileSheet(); break;
     case 'save-name': {
       const v = document.getElementById('nm').value.replace(/[\u0000-\u001f\u007f]/g, '').trim();
       if (!v) { toast('Bitte einen Namen eintragen'); break; }
       if (new TextEncoder().encode(v).length > NAME_MAX_BYTES) { toast('Der Name ist zu lang'); break; }
-      store.set('name', v);
-      if (!demo) api('/api/cat', { name: v }).then(c => { cat = c; toast('✓ Name gespeichert'); render(); }).catch(() => toast('Senden fehlgeschlagen'));
+      if (curDev === 0) store.set('name', v);
+      if (demo) { cat.name = v; const dd = devs.find(x => x.dev === curDev); if (dd) dd.name = v; }
+      if (!demo) api('/api/cat', { dev: curDev, name: v }).then(c => { cat = c; toast('✓ Name gespeichert'); load(); }).catch(() => toast('Senden fehlgeschlagen'));
       closeSheet(); render(); break;
     }
     case 'photo-del':
@@ -1059,14 +1381,31 @@ document.addEventListener('click', ev => {
   }
 });
 
+let forgetArmed = 0;
 document.addEventListener('input', ev => {
   const el = ev.target;
+  if (el.id === 'fq') { foodQuery = el.value; document.getElementById('fl').innerHTML = foodListHtml(); return; }
+  if (el.dataset && el.dataset.calc !== undefined) {   // energy from the analytical constituents
+    const v = id => parseFloat((document.getElementById(id).value || '').replace(',', '.'));
+    const me = energyME(v('pp'), v('pf'), v('pi'), v('pa'), v('pw'));
+    document.getElementById('fcalc').textContent = me === null ? 'Alle fünf Werte eintragen (Feuchte: steht bei Nassfutter auf der Packung, Trockenfutter meist 8–10 %).'
+      : `Berechnet: ${me} kcal je 100 g`;
+    if (me !== null) document.getElementById('fk').value = me;
+    return;
+  }
   if (el.dataset && el.dataset.set === 'brightness') document.getElementById('brv').textContent = el.value + ' %';
 });
 document.addEventListener('change', ev => {
   if (ev.target.matches('input[type=file][data-photo]')) { onPhoto(ev); return; }
   if (ev.target.matches('input[type=file][data-fw]')) { const f = ev.target.files && ev.target.files[0]; if (f) uploadFirmware(f); return; }
   const el = ev.target, k = el.dataset && el.dataset.set;
+  if (el.dataset && el.dataset.pet) {   // animal profile
+    const num = parseFloat((el.value || '').replace(',', '.'));
+    if (el.dataset.pet === 'weight') { if (num > 0 && num <= 65) savePet({ weight_g: Math.round(num * 1000) }); else if (!el.value) savePet({ weight_g: 0 }); }
+    if (el.dataset.pet === 'goal') savePet({ goal_set: num > 0 ? Math.min(9000, Math.round(num)) : 0 });
+    if (el.dataset.pet === 'factor') savePet({ factor_pct: Math.round(num) });
+    el.blur(); return;
+  }
   if (!k || !el.value) return;
   saveSetting({ [k]: el.type === 'range' ? +el.value : el.value });
   el.blur();

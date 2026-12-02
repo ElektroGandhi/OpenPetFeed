@@ -1,6 +1,7 @@
 # Konzept 2.0: mehrere Näpfe, Hund und Katze, Kalorien, Display-Sperre
 
 Stand 02.12.2026. Entscheidungen des Nutzers, alles kommt als **ein** Update (Firmware 1.4.0, App, Doku).
+**Umgesetzt in 2.0.0** (siehe CHANGELOG); was am echten Gerät noch offen ist: docs/ENTWICKLUNG.md.
 
 ## Entscheidungen
 
