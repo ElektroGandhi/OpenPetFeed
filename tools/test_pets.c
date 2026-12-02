@@ -1,6 +1,8 @@
 // Host test of main/pets.c: update from firmware 1.4.x (animal N = feeder N in "p<N>"), food history per feeder
 // (sorted, correction within 10 min, delete, full), meals counted for the animal of their chip at any feeder with
-// the food of that feeder at that time, and the rules for meals without a chip. Build and run: tools/test_pets.sh
+// the food of that feeder at that time, and the rules for meals without a chip. Since 1.7.0: own sorts with id and
+// pack data and food entries with constituents and mix parts in nvs2 ("sorts2", "fd<N>"), taken over from the keys of
+// 1.6.0 ("sorts", "f<N>"), which are still written for a rollback. Build and run: tools/test_pets.sh
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
@@ -9,8 +11,15 @@
 void memwatch_begin(mw_act_t a, const char *d) { (void)a; (void)d; }   // memory watch: tested in test_memwatch.c
 void memwatch_end(mw_act_t a) { (void)a; }
 
-host_blob_t g_blobs[24];
+host_blob_t g_blobs[HOST_BLOBS];
 int g_nvs_writes;
+// second NVS area (main/store2.h): the same store, keys with "~" in front; g_store2 = false: area not usable
+static bool g_store2 = true;
+static void key2(char *o, const char *k) { o[0] = '~'; strncpy(o + 1, k, 15); o[16] = 0; }
+bool store2_ready(void) { return g_store2; }
+bool store2_get(const char *k, void *buf, size_t *len) { char kk[17]; key2(kk, k); return g_store2 && nvs_get_blob(0, kk, buf, len) == 0; }
+bool store2_set(const char *k, const void *buf, size_t len) { char kk[17]; key2(kk, k); return g_store2 && nvs_set_blob(0, kk, buf, len) == 0; }
+bool store2_erase(const char *k) { char kk[17]; key2(kk, k); if (g_store2) nvs_erase_key(0, kk); return g_store2; }
 int64_t g_now_us = 1000000;
 static bool g_synced = true;
 bool net_time_synced(void) { return g_synced; }
@@ -58,10 +67,40 @@ void catlog_eaten10(const catlog_entry_t *e, int32_t *l10, int32_t *r10)
     *r10 = lroundf((e->r_from - e->r_to) * 10);
 }
 
-static void reboot(void) { memset(s_p, 0, sizeof s_p); memset(s_f, 0, sizeof s_f); memset(s_sorts, 0x55, sizeof s_sorts); s_nsorts = 0; pets_init(); }
+static void reboot(void) { memset(s_p, 0, sizeof s_p); memset(s_f, 0x55, sizeof s_f); pets_init(); }
 static pets_sort_t g_s[PETS_SORTS];
 static int sorts(void) { return pets_sorts_get(g_s); }
 static void fresh(void) { g_now_us += 61000000; }   // the summary cache times out after 60 s
+
+// the keys of 1.6.0, as 1.6.0 writes and reads them
+static sort_v16_t o16[PETS_SORTS];
+static void put_old_sorts(const char *const *names, const uint16_t *kcal, int n)
+{
+    memset(o16, 0, sizeof o16);
+    for (int i = 0; i < n; i++) { o16[i].kcal10 = kcal[i]; strcpy(o16[i].name, names[i]); }
+    nvs_set_blob(0, "sorts", o16, sizeof o16);
+}
+static int old_sorts(sort_v16_t o[PETS_SORTS])   // number of sorts 1.6.0 sees, -1 = none
+{
+    size_t n = sizeof(sort_v16_t) * PETS_SORTS;
+    if (nvs_get_blob(0, "sorts", o, &n) || n != sizeof(sort_v16_t) * PETS_SORTS) return -1;
+    int k = 0;
+    while (k < PETS_SORTS && o[k].name[0]) k++;
+    return k;
+}
+static bool old_food(int d, feeder_v16_t o)
+{
+    char k[3] = {'f', (char)('0' + d), 0};
+    size_t n = sizeof(feeder_v16_t);
+    return !nvs_get_blob(0, k, o, &n) && n == sizeof(feeder_v16_t);
+}
+static void add(pets_sort_t *s, int i, const char *n, uint32_t v100, int u)
+{
+    memset(&s->add[i], 0, sizeof s->add[i]);
+    strcpy(s->add[i].n, n);
+    s->add[i].v100 = v100;
+    s->add[i].u = (uint8_t)u;
+}
 
 int main(void)
 {
@@ -197,7 +236,7 @@ int main(void)
           sorts() == 2 && !strcmp(g_s[0].name, "Huhn") && g_s[0].kcal10 == 3900, "Sorte gespeichert; gleicher Name: neue kcal statt Doppel");
     CHECK(!pets_sort_save("", 3000) && !pets_sort_save("x", 0) && !pets_sort_save("x", 9001) && !pets_sort_save("a\nb", 3000) &&
           !pets_sort_save("0123456789012345678901234567890123456789", 3000) && sorts() == 2, "ungueltige Sorte abgelehnt");
-    char nm[8];
+    char nm[16];
     for (int i = 2; i < PETS_SORTS; i++) { snprintf(nm, sizeof nm, "S%d", i); pets_sort_save(nm, 1000); }
     CHECK(sorts() == PETS_SORTS && !pets_sort_save("zu viel", 1000) && pets_sort_save("Lachs", 950), "Liste voll: neue Sorte abgelehnt, vorhandene aenderbar");
     reboot();
@@ -206,7 +245,8 @@ int main(void)
     while (sorts()) pets_sort_delete(g_s[0].name);
     reboot();
     CHECK(sorts() == 0, "leere Liste bleibt leer (keine neue Uebernahme aus den Naepfen)");
-    nvs_erase_key(0, "sorts");
+    nvs_erase_key(0, "sorts");   // first start of 1.6.0: neither "sorts" nor "sorts2"
+    store2_erase("sorts2");
     for (int d = 0; d < PETS_FEEDERS; d++) pets_food_clear(d);
     pets_set_food(3, 0, 5000, 3750, "Richtwert trocken");
     pets_set_food(3, 0, 9000, 2000, "Mix: Huhn 50 % + Lachs 50 %");
@@ -219,6 +259,163 @@ int main(void)
     for (int i = 0; i < sorts(); i++) clean = clean && strncmp(g_s[i].name, "Richtwert", 9) && strncmp(g_s[i].name, "Mix", 3) && strcmp(g_s[i].name, "ohne kcal");
     CHECK(clean, "Uebernahme ohne Richtwerte, Mischungen und Futter ohne kcal");
     pets_food_clear(3);
+
+    // ---- 1.7.0: own sorts with id and pack data (nvs2 "sorts2"), the 1.6.0 list "sorts" is kept up to date
+    const char *nm3[] = {"Huhn", "Lachs", "Rind"};
+    const uint16_t kc3[] = {3900, 950, 1100};
+    store2_erase("sorts2");
+    put_old_sorts(nm3, kc3, 3);   // as 1.6.0 left it
+    reboot();
+    CHECK(sorts() == 3 && g_s[0].id == 1 && g_s[1].id == 2 && g_s[2].id == 3 && !strcmp(g_s[1].name, "Lachs") &&
+          g_s[1].kcal10 == 950 && g_s[0].nutr[PETS_P] == PETS_NUTR_UNKNOWN && g_s[2].nutr[PETS_M] == PETS_NUTR_UNKNOWN &&
+          !g_s[0].add[0].n[0], "1.7.0 erster Start: Sorten aus \"sorts\" uebernommen, ids 1..n, Packungsangaben unbekannt");
+    CHECK(host_blob("~sorts2", 0) >= 0 && old_sorts(o16) == 3, "sorts2 geschrieben, \"sorts\" bleibt fuer 1.6.0");
+    pets_sort_t so, r;
+    sort_blank(&so);
+    so.id = 1; so.kcal10 = 3900; strcpy(so.name, "Huhn");
+    const uint16_t nu[PETS_NUTR] = {320, 150, 25, 75, 100};
+    memcpy(so.nutr, nu, sizeof nu);
+    add(&so, 0, "Taurin", 150000, PETS_U_MG_KG);
+    add(&so, 1, "Vitamin D3", 80000, PETS_U_IE_KG);
+    add(&so, 2, "Biotin", 25, PETS_U_G_KG);           // 0.25 g/kg
+    add(&so, 3, "Kupfer \xc2\xb5", 1234567, PETS_U_UG_KG);
+    uint8_t id = 0;
+    CHECK(pets_sort_put(&so, &id) && id == 1, "Sorte mit Bestandteilen und 4 Zusatzstoffen gespeichert");
+    reboot();
+    CHECK(pets_sort_find(1, NULL, &r) && !memcmp(&r, &so, sizeof r), "nach Neustart: Bestandteile und Zusatzstoffe unveraendert (Rundweg)");
+    so.add[1].n[0] = 0; so.add[1].v100 = 0; so.add[1].u = 0;   // gap in the middle: the rest moves up
+    CHECK(pets_sort_put(&so, NULL) && pets_sort_find(1, NULL, &r) && !strcmp(r.add[1].n, "Biotin") && !strcmp(r.add[2].n, "Kupfer \xc2\xb5") &&
+          !r.add[3].n[0], "Luecke in den Zusatzstoffen: die folgenden ruecken auf");
+    // renaming by id keeps the id; another sort's name or an unknown id is refused
+    sort_blank(&so); so.id = 2; so.kcal10 = 960; strcpy(so.name, "Wildlachs");
+    CHECK(pets_sort_put(&so, &id) && id == 2 && sorts() == 3 && g_s[1].id == 2 && !strcmp(g_s[1].name, "Wildlachs") && !pets_sort_find(0, "Lachs", &r),
+          "Umbenennen mit id: id und Platz bleiben");
+    strcpy(so.name, "Huhn");
+    CHECK(!pets_sort_put(&so, NULL) && (so.id = 99, strcpy(so.name, "Neu"), !pets_sort_put(&so, NULL)) && sorts() == 3,
+          "Umbenennen auf den Namen einer anderen Sorte und unbekannte id abgelehnt");
+    CHECK(old_sorts(o16) == 3 && !strcmp(o16[1].name, "Wildlachs") && o16[1].kcal10 == 960, "\"sorts\" (1.6.0) nach dem Speichern aktuell");
+    // ids: a new sort gets the smallest free one
+    CHECK(pets_sort_save("Pute", 3700) && pets_sort_find(0, "Pute", &r) && r.id == 4, "neue Sorte: id 4");
+    CHECK(pets_sort_delete_id(2) && !pets_sort_delete_id(2) && !pets_sort_delete_id(77) && pets_sort_save("Ente", 3600) &&
+          pets_sort_find(0, "Ente", &r) && r.id == 2 && sorts() == 4 && !strcmp(g_s[3].name, "Ente"),
+          "nach Loeschen von id 2 bekommt die naechste neue Sorte id 2 (kleinste freie)");
+    CHECK(pets_sort_delete("Ente") && old_sorts(o16) == 3 && !strcmp(o16[2].name, "Pute"), "Loeschen nach Name (1.6.0) geht weiter, \"sorts\" folgt");
+    // the 1.6.0 call keeps the pack data of the sort
+    CHECK(pets_sort_save("Huhn", 4000) && pets_sort_find(0, "Huhn", &r) && r.id == 1 && r.kcal10 == 4000 && r.nutr[PETS_P] == 320 &&
+          !strcmp(r.add[0].n, "Taurin"), "pets_sort_save (gleicher Name): neue kcal, Packungsangaben bleiben");
+    // validation
+    sort_blank(&so); strcpy(so.name, "Test"); so.kcal10 = 3000;
+    CHECK(pets_sort_ok(&so), "gueltige Sorte ohne Angaben");
+    so.nutr[PETS_P] = 1001;
+    bool bad = !pets_sort_ok(&so);
+    memcpy(so.nutr, (uint16_t[]){300, 200, 100, 105, 301}, sizeof so.nutr);    // 100.6 %
+    bad = bad && !pets_sort_ok(&so);
+    so.nutr[PETS_M] = 300;                                                  // 100.5 %
+    bool good = pets_sort_ok(&so);
+    memcpy(so.nutr, (uint16_t[]){600, 500, PETS_NUTR_UNKNOWN, PETS_NUTR_UNKNOWN, PETS_NUTR_UNKNOWN}, sizeof so.nutr);
+    good = good && pets_sort_ok(&so);                                       // the sum counts only when all five are known
+    for (int i = 0; i < PETS_NUTR; i++) so.nutr[i] = PETS_NUTR_UNKNOWN;
+    add(&so, 0, "123456789012345", 1, PETS_U_PCT);                          // 15 bytes
+    good = good && pets_sort_ok(&so);
+    memset(so.add[0].n, 'x', PETS_ADD_NAME);                                // 16 bytes, no end
+    bad = bad && !pets_sort_ok(&so);
+    add(&so, 0, "", 5, PETS_U_MG_KG);                                       // amount without a name
+    bad = bad && !pets_sort_ok(&so);
+    add(&so, 0, "a\tb", 5, PETS_U_MG_KG);
+    bad = bad && !pets_sort_ok(&so);
+    add(&so, 0, "Zink", 5, PETS_UNITS);
+    bad = bad && !pets_sort_ok(&so);
+    add(&so, 0, "Zink", PETS_ADD_MAX100 + 1, PETS_U_MG_KG);
+    bad = bad && !pets_sort_ok(&so) && !pets_sort_put(&so, NULL);
+    add(&so, 0, "Zink", PETS_ADD_MAX100, PETS_U_MG_KG);
+    good = good && pets_sort_ok(&so);
+    so.kcal10 = 0;
+    bad = bad && !pets_sort_ok(&so);
+    CHECK(good && bad && sorts() == 3, "Pruefung: Bestandteile 0..100 %, Summe <= 100,5 % wenn alle bekannt, Zusatzstoff-Name 1..15 Byte, Einheit, Menge");
+    CHECK(pets_unit_parse("\xc2\xb5g/kg") == PETS_U_UG_KG && pets_unit_parse("\xce\xbcg/kg") == PETS_U_UG_KG && pets_unit_parse("%") == PETS_U_PCT &&
+          pets_unit_parse("mg") < 0 && !strcmp(pets_unit_name(PETS_U_IE_KG), "IE/kg") && !pets_unit_name(PETS_UNITS), "Einheiten");
+    // rollback to 1.6.0, which changes "sorts" (energy, deletes, adds); the next 1.7.0 start takes that over and keeps
+    // the ids and pack data of the sorts that stayed
+    int before_w = old_sorts(o16);
+    o16[0].kcal10 = 4100;                               // Huhn
+    memmove(&o16[1], &o16[2], sizeof o16[0]);            // Wildlachs deleted (Pute moves up)
+    memset(&o16[2], 0, sizeof o16[2]);
+    strcpy(o16[2].name, "Neu unter 1.6"); o16[2].kcal10 = 800;
+    nvs_set_blob(0, "sorts", o16, sizeof o16);
+    reboot();
+    CHECK(before_w == 3 && sorts() == 3 && g_s[0].id == 1 && g_s[0].kcal10 == 4100 && g_s[0].nutr[PETS_F] == 150 && !strcmp(g_s[0].add[0].n, "Taurin") &&
+          !strcmp(g_s[1].name, "Pute") && g_s[1].id == 4 && !strcmp(g_s[2].name, "Neu unter 1.6") && g_s[2].id == 2 &&
+          g_s[2].nutr[PETS_P] == PETS_NUTR_UNKNOWN, "nach Rueckfall unter 1.6.0 geaendert: uebernommen, ids und Packungsangaben bleiben");
+    int w0 = g_nvs_writes;
+    reboot();
+    CHECK(g_nvs_writes == w0 && sorts() == 3 && g_s[0].nutr[PETS_P] == 320, "danach keine weitere Uebernahme (nichts geschrieben)");
+    // nvs2 not usable: the list still works with name and energy (as 1.6.0); afterwards the pack data is back
+    g_store2 = false;
+    reboot();
+    CHECK(sorts() == 3 && g_s[0].nutr[PETS_P] == PETS_NUTR_UNKNOWN && pets_sort_save("Ohne nvs2", 500) && sorts() == 4,
+          "nvs2 nicht nutzbar: Sorten mit Name und kcal weiter nutzbar");
+    g_store2 = true;
+    reboot();
+    CHECK(sorts() == 4 && g_s[0].nutr[PETS_P] == 320 && g_s[0].id == 1 && !strcmp(g_s[3].name, "Ohne nvs2") && g_s[3].id == 3,
+          "nvs2 wieder da: neue Sorte uebernommen, Packungsangaben der anderen sind wieder da");
+
+    // ---- 1.7.0: food entries with constituents and mix parts (nvs2 "fd<N>"), "f<N>" (1.6.0) is kept up to date
+    feeder_v16_t of;
+    memset(of, 0, sizeof of);
+    of[0][0] = (food_v16_t){.since = 10000, .kcal10 = 3800, .name = "Trocken"};
+    of[0][1] = (food_v16_t){.since = 20000, .kcal10 = 3900, .name = "Trocken neu"};
+    of[1][0] = (food_v16_t){.since = 15000, .kcal10 = 850, .name = "Pastete"};
+    nvs_set_blob(0, "f1", of, sizeof of);
+    store2_erase("fd1");
+    reboot();
+    pets_food_get(1, &f);
+    CHECK(f.food[0][1].since == 20000 && f.food[0][1].kcal10 == 3900 && !strcmp(f.food[0][1].name, "Trocken neu") && !f.food[0][2].since &&
+          !strcmp(f.food[1][0].name, "Pastete") && f.food[0][0].nutr[PETS_P] == PETS_NUTR_UNKNOWN && !f.food[0][0].parts[0].id &&
+          host_blob("~fd1", 0) >= 0, "1.7.0 erster Start: Futterverlauf aus \"f1\" uebernommen (Bestandteile unbekannt), fd1 geschrieben");
+    const uint16_t mixn[PETS_NUTR] = {280, 120, 30, 70, 220};
+    const pets_part_t mixp[PETS_PARTS] = {{0, 0}, {1, 60}, {0, 0}, {4, 40}};   // gaps: used parts move to the front
+    CHECK(pets_set_food_ex(1, 0, 30000, 3500, "Mix: Huhn 60 % + Pute 40 %", mixn, mixp), "Mischung mit Bestandteilen und Anteilen eingefuellt");
+    reboot();
+    pets_food_get(1, &f);
+    const pet_food_t *fe = &f.food[0][2];
+    CHECK(fe->since == 30000 && fe->kcal10 == 3500 && !memcmp(fe->nutr, mixn, sizeof mixn) && fe->parts[0].id == 1 && fe->parts[0].pct == 60 &&
+          fe->parts[1].id == 4 && fe->parts[1].pct == 40 && !fe->parts[2].id && f.food[0][1].nutr[PETS_A] == PETS_NUTR_UNKNOWN,
+          "nach Neustart: Bestandteile und Anteile des Eintrags da (Rundweg)");
+    CHECK(old_food(1, of) && of[0][2].since == 30000 && of[0][2].kcal10 == 3500 && !strcmp(of[0][2].name, "Mix: Huhn 60 % + Pute 40 %") &&
+          of[0][0].since == 10000, "\"f1\" (1.6.0) nach dem Speichern aktuell");
+    const uint16_t onen[PETS_NUTR] = {300, PETS_NUTR_UNKNOWN, PETS_NUTR_UNKNOWN, PETS_NUTR_UNKNOWN, 100};
+    CHECK(pets_set_food_ex(1, 0, 30000 + 120, 3600, "Huhn", onen, NULL) && (pets_food_get(1, &f), f.food[0][2].kcal10 == 3600 &&
+          f.food[0][2].nutr[PETS_P] == 300 && f.food[0][2].nutr[PETS_F] == PETS_NUTR_UNKNOWN && !f.food[0][2].parts[0].id && !f.food[0][3].since),
+          "Korrektur innerhalb von 10 min ersetzt auch Bestandteile und Anteile");
+    CHECK(pets_set_food(1, 1, 40000, 900, "alt") && (pets_food_get(1, &f), f.food[1][1].nutr[PETS_M] == PETS_NUTR_UNKNOWN && !f.food[1][1].parts[0].id),
+          "pets_set_food (alter Aufruf): Bestandteile unbekannt, keine Anteile");
+    const pets_part_t p99[PETS_PARTS] = {{1, 50}, {2, 49}}, p0[PETS_PARTS] = {{1, 100}, {2, 0}}, p101[PETS_PARTS] = {{1, 101}},
+                      pid0[PETS_PARTS] = {{1, 90}, {0, 10}}, p100[PETS_PARTS] = {{7, 25}, {8, 25}, {9, 25}, {10, 25}};
+    const uint16_t n1001[PETS_NUTR] = {1001, 0, 0, 0, 0}, n1006[PETS_NUTR] = {500, 200, 100, 100, 106};
+    int nf = 0;
+    pets_food_get(1, &f);
+    while (nf < PETS_FOOD_HIST && f.food[0][nf].since) nf++;
+    CHECK(!pets_set_food_ex(1, 0, 50000, 3000, "x", NULL, p99) && !pets_set_food_ex(1, 0, 50000, 3000, "x", NULL, p0) &&
+          !pets_set_food_ex(1, 0, 50000, 3000, "x", NULL, p101) && !pets_set_food_ex(1, 0, 50000, 3000, "x", NULL, pid0) &&
+          !pets_set_food_ex(1, 0, 50000, 3000, "x", n1001, NULL) && !pets_set_food_ex(1, 0, 50000, 3000, "x", n1006, NULL) &&
+          (pets_food_get(1, &f), !f.food[0][nf].since), "ungueltige Anteile (Summe 99, 0 %, 101 %, ohne id) und Bestandteile abgelehnt");
+    CHECK(pets_set_food_ex(1, 0, 50000, 3000, "Mix 4", NULL, p100) && (pets_food_get(1, &f), f.food[0][nf].parts[3].id == 10 &&
+          f.food[0][nf].nutr[PETS_P] == PETS_NUTR_UNKNOWN), "vier Anteile zu 25 % angenommen");
+    // rollback to 1.6.0, which adds food to "f1"; the next 1.7.0 start takes it over, the other entries keep their data
+    old_food(1, of);
+    of[0][nf + 1] = (food_v16_t){.since = 60000, .kcal10 = 3300, .name = "unter 1.6 eingefuellt"};
+    of[1][0].kcal10 = 860;                               // corrected under 1.6.0: its pack data is no longer sure
+    nvs_set_blob(0, "f1", of, sizeof of);
+    reboot();
+    pets_food_get(1, &f);
+    CHECK(f.food[0][nf + 1].since == 60000 && !strcmp(f.food[0][nf + 1].name, "unter 1.6 eingefuellt") &&
+          f.food[0][nf + 1].nutr[PETS_P] == PETS_NUTR_UNKNOWN && f.food[0][2].nutr[PETS_P] == 300 && f.food[0][nf].parts[3].id == 10 &&
+          f.food[1][0].kcal10 == 860, "nach Rueckfall unter 1.6.0 eingefuellt: uebernommen, die anderen Eintraege behalten ihre Angaben");
+    w0 = g_nvs_writes;
+    reboot();
+    CHECK(g_nvs_writes == w0 && (pets_food_get(1, &f), f.food[0][2].nutr[PETS_P] == 300), "danach keine weitere Uebernahme");
+    pets_food_clear(1);
+    while (sorts()) pets_sort_delete_id(g_s[0].id);
 
     // profiles
     CHECK(pets_set_profile(1, PET_DOG, 18000, 160, 0) && pets_goal(1) == kcal_goal(18000, 160) &&
