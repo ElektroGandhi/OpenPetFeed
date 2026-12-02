@@ -124,8 +124,8 @@ Countdown der Display-Sperre. Alle Display-Bilder stammen aus dem Simulator mit 
 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
-- ✅ **Firmware 1.5.1 (2.1.1) läuft auf dem echten Board** seit 02.12.2026, per WLAN: 74 KB Arbeitsspeicher frei
-  (1.5.0: 30 KB, Tiefstwert 3,4 KB). Mit 1.5.0 (2.1.0) wurden Milow, sein Chip, Gewicht, Futter, Einstellungen und alle
+- ✅ **Firmware 1.6.0 (2.2.0) läuft auf dem echten Board** seit 02.12.2026, per WLAN: „Meine Sorten“ aus dem
+  eingetragenen Futter übernommen, gut 72 KB Arbeitsspeicher frei (seit 1.5.1; 1.5.0: 30 KB, Tiefstwert 3,4 KB). Mit 1.5.0 (2.1.0) wurden Milow, sein Chip, Gewicht, Futter, Einstellungen und alle
   235 Verlaufseinträge übernommen. Der erste Bau blieb beim Start hängen (LVGL-Speicher, siehe docs/LEARNINGS.md); seitdem startet das Board
   in so einem Fall neu und fällt von selbst auf die alte Version zurück.
 - ✅ **Firmware 1.4.0 (2.0.0)** lief vorher auf dem Board; Verlauf, Kopplung und Name

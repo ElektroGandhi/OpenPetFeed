@@ -121,8 +121,8 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- ✅ **Firmware 1.5.1 (2.1.1) runs on the real board** since 2026-12-02, installed over Wi-Fi: 74 KB of RAM free
-  (1.5.0: 30 KB, lowest 3.4 KB). With 1.5.0 (2.1.0) Milow, his chip, weight, food, settings and all 235 history
+- ✅ **Firmware 1.6.0 (2.2.0) runs on the real board** since 2026-12-02, installed over Wi-Fi: own sorts taken over
+  from the food already entered, about 72 KB of RAM free (since 1.5.1; 1.5.0: 30 KB, lowest 3.4 KB). With 1.5.0 (2.1.0) Milow, his chip, weight, food, settings and all 235 history
   entries were taken over. The first
   build froze at start-up (LVGL memory, see docs/LEARNINGS.md); since then the board restarts in such a case and
   rolls back to the previous version by itself.
