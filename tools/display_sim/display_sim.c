@@ -38,7 +38,9 @@ static char g_name[CATINFO_NAME_MAX] = "";
 static uint32_t g_cat_ver = 1;
 static uint8_t *g_thumb;
 static catstats_t g_stats;
-static settings_t g_set = {.brightness = 80};
+static settings_t g_set = {.brightness = 80, .kcal_on = true};
+static bool g_pet2;                // animal 2 (Ayla) exists
+static bool g_ayla_at1;            // Ayla also eats at feeder 1
 
 bool hub_get_dev(int idx, hub_dev_info_t *out) {
     if (idx == 0 && g_have) { *out = g_dev; return true; }
@@ -81,10 +83,20 @@ bool catinfo_set_name(int pet, const char *name) { if (pet == 0) snprintf(g_name
 bool catinfo_photo_clear(int pet) { if (pet == 0) g_thumb = NULL; return true; }
 uint32_t catinfo_version(void) { return g_cat_ver; }
 const uint8_t *catinfo_thumb(int pet) { return pet == 0 ? g_thumb : NULL; }
+bool catinfo_pet_exists(int pet) { return pet == 0 ? g_name[0] != 0 : pet == 1 && g_pet2; }
 void catlog_stats(int dev, catstats_t *out) { if (dev == 0) *out = g_stats; else memset(out, 0, sizeof *out); }
-int32_t pets_kcal_today10(int pet, bool *known) { *known = pet == 0 ? g_kcal_known : false; return pet == 0 ? g_kcal10 : 0; }
-uint32_t pets_goal(int pet) { return pet == 0 ? g_goal : 0; }
-void pets_clear(int pet) { (void)pet; }
+uint32_t pets_goal(int pet) { return pet == 0 ? g_goal : pet == 1 ? 979 : 0; }
+void pets_food_clear(int dev) { (void)dev; }
+// today: Milow (animal 1) at feeder 1, Ayla (animal 2) at feeder 2 and sometimes at feeder 1
+void pets_summary(pets_summary_t *o) {
+    memset(o, 0, sizeof *o);
+    o->pets = (g_name[0] ? 1 : 0) | (g_pet2 ? 2 : 0);
+    o->pet[0] = (pets_day_t){.kcal10 = g_kcal10, .g10 = 486, .meals = 4, .known = g_kcal_known, .last_t = 1795000000, .last_dev = 0};
+    o->pet[1] = (pets_day_t){.kcal10 = 6120, .g10 = 1750, .meals = 2, .known = true, .last_t = 1795003600, .last_dev = 1};
+    o->dev[0].pets = 1 | (g_ayla_at1 ? 2 : 0);
+    o->dev[0].kcal10 = g_kcal10 + (g_ayla_at1 ? 700 : 0); o->dev[0].g10 = 486 + (g_ayla_at1 ? 200 : 0);
+    o->dev[0].meals = 4 + g_ayla_at1; o->dev[0].known = g_kcal_known;
+    o->dev[1].pets = 2; o->dev[1].kcal10 = 5420; o->dev[1].g10 = 1550; o->dev[1].meals = 1; o->dev[1].known = true; }
 
 // ---------------------------------------------------------------- the real UI
 #include "../../main/ui_hub.c"
@@ -372,23 +384,23 @@ int main(int argc, char **argv)
     lv_obj_scroll_to_y(lv_tileview_get_tile_act(s_tv), 200, LV_ANIM_OFF);
     scene("08_statistik_unten", 3, false);
     lv_obj_scroll_to_y(lv_tileview_get_tile_act(s_tv), 0, LV_ANIM_OFF);
-    scene("09_hub", 4, false);
+    scene("09_hub", 5, false);
     lv_obj_scroll_to_y(lv_tileview_get_tile_act(s_tv), 400, LV_ANIM_OFF);
-    scene("09b_hub_unten", 4, false);
+    scene("09b_hub_unten", 5, false);
     lv_obj_scroll_to_y(lv_tileview_get_tile_act(s_tv), 0, LV_ANIM_OFF);
     g_pair_rem = 117;
-    scene("10_hub_koppeln", 4, false);
+    scene("10_hub_koppeln", 5, false);
     g_pair_rem = 0;
     g_net = NET_SETUP;
-    scene("11_hub_wlan_einrichten", 4, false);
+    scene("11_hub_wlan_einrichten", 5, false);
     g_net = NET_CONNECTING;
     snprintf(g_ssid, sizeof g_ssid, "%s", "Sehr langer WLAN-Name 12345678");
-    scene("12_hub_verbinde_langer_name", 4, false);
+    scene("12_hub_verbinde_langer_name", 5, false);
     g_fail = 4;
-    scene("12b_hub_wlan_nicht_erreichbar", 4, false);
+    scene("12b_hub_wlan_nicht_erreichbar", 5, false);
     g_fail = 0;
     g_net = NET_OFF;
-    scene("12c_hub_ohne_wlan", 4, false);
+    scene("12c_hub_ohne_wlan", 5, false);
     g_net = NET_CONNECTED;
     // target page: no target set, "Ohne Ziel" asks first
     g_dev.target_l = 0;
@@ -421,7 +433,7 @@ int main(int argc, char **argv)
     scene("17_napf_offline", 0, false);
     g_have = false;
     scene("18_nicht_gekoppelt", 0, false);
-    scene("19_hub_ohne_napf", 4, false);
+    scene("19_hub_ohne_napf", 5, false);
     s_rot = 1; apply_rotation();
     g_have = true; g_dev.online = true; g_dev.decoded = true; g_dev.left_g = 31.4f;
     scene("20_gedreht_augen", 0, true);
@@ -442,14 +454,37 @@ int main(int argc, char **argv)
     g_kcal_known = false;
     scene("22b_statistik_futter_fehlt", 3, false);
     g_kcal_known = true;
+    scene("22c_heute_ein_tier", 4, false);                  // page "Heute" with one animal
     g_have2 = true;
+    g_pet2 = true;
     g_dev2 = g_dev; g_dev2.ext[0] = 0x51; g_dev2.left_g = 140; g_dev2.right_g = 0; g_dev2.target_l = 250; g_dev2.bowls = 1;
     select_feeder(1);                                       // swipe on the eyes: next feeder, its name for a moment
     scene("23_zweiter_napf_name", 0, true);
     run_ms(3000);                                           // the name disappears again
-    scene("24_zweiter_napf_hub", 4, false);
+    scene("24_zweiter_napf_hub", 5, false);
     select_feeder(1);
     scene("25_zurueck_napf_1", 0, true);
+
+    // since 1.5.0: animals by microchip, page "Heute", calorie switch
+    run_ms(3000);
+    scene("26_heute_zwei_tiere", 4, false);
+    g_kcal10 = 2900;                                        // Milow ate more than recommended: red bar
+    scene("26b_heute_ueber_ziel", 4, false);
+    g_kcal10 = 1834;
+    g_ayla_at1 = true;                                      // Ayla also eats at feeder 1
+    s_cat_ver = UINT32_MAX;
+    scene("27_statistik_zwei_tiere_am_napf", 3, false);
+    lock_apply(true);
+    select_feeder(1);
+    select_feeder(1);                                       // round trip: the name of feeder 1 with both animals
+    scene("28_napf1_zwei_tiere_name", 0, true);
+    run_ms(3000);
+    lock_apply(false);
+    g_set.kcal_on = false;                                  // calorie tracking off: grams and meals instead
+    s_stat_hash = UINT32_MAX;
+    scene("29_heute_ohne_kalorien", 4, false);
+    scene("29b_statistik_ohne_kalorien", 3, false);
+    g_set.kcal_on = true;
 
     printf("%d Bilder in %s, %d Textproblem(e), LVGL-Speicher Spitze %zu B (64-Bit-PC, auf dem C6 weniger)\n",
            s_shots, s_out, s_problems, s_mem_max);

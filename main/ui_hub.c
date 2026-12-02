@@ -76,7 +76,7 @@ static lv_obj_t *s_lbl_total, *s_lbl_total_cap, *s_list_hist;
 static lv_obj_t *s_btn_pair, *s_lbl_pair, *s_lbl_devs, *s_lbl_radio, *s_lbl_net;
 static lv_obj_t *s_lbl_devs_setup, *s_lbl_setup_pw, *s_lbl_setup_ip;
 static lv_obj_t *s_toast_obj, *s_toast_lbl;
-#define NPAGES 5   // eyes/bowls, tara/target, history, statistics, hub
+#define NPAGES 6   // eyes/bowls, tara/target, history, statistics, today (all animals), hub
 static lv_obj_t *s_dots[NPAGES];
 static lv_obj_t *s_hdr, *s_page0, *s_btn_rot;
 
@@ -90,7 +90,8 @@ static lv_obj_t *s_hdr, *s_page0, *s_btn_rot;
 #define EYE_SPACING 84
 #define EYE_CASE_SHIFT 8
 #define HAPPY_MS 3000      // content "^ ^" after a meal
-#define HUB_TILE 4         // page with pairing and Wi-Fi
+#define HUB_TILE 5         // page with pairing and Wi-Fi
+#define TODAY_TILE 4       // all animals today (since 1.5.0)
 #define IDLE_MS 15000      // normal view returns to the eyes after this long without touch
 #define TINT_NORMAL  90    // how dark the glasses are (0..250)
 #define TINT_EXCITED 60    // cat is eating: the glasses get lighter
@@ -354,10 +355,8 @@ static void on_forget(lv_event_t *e)
         toast("Zum Entkoppeln\nlange druecken");
         return;
     }
-    hub_forget(s_sel);   // only the shown feeder; its history stays
-    pets_clear(s_sel);
-    catinfo_set_name(s_sel, "");
-    catinfo_photo_clear(s_sel);
+    hub_forget(s_sel);   // only the shown feeder; its history and the animals stay
+    pets_food_clear(s_sel);
     toast("Napf entkoppelt");
 }
 
@@ -600,7 +599,7 @@ static void build_page_hub(lv_obj_t *p)
 // Lifetime numbers from the log, same formulas as the web app's "Einblicke" (main/catstats.c).
 // The built-in fonts have no umlauts or "Ø", so the captions avoid them and the name is transliterated.
 #define NSTAT 12
-static lv_obj_t *s_stat_val[NSTAT];
+static lv_obj_t *s_stat_val[NSTAT], *s_stat_cap[2];
 static lv_obj_t *s_lbl_catname, *s_img_cat, *s_lbl_catinit;
 static lv_img_dsc_t s_cat_dsc;
 static uint32_t s_cat_ver = UINT32_MAX;
@@ -632,7 +631,86 @@ static void build_page_stats(lv_obj_t *p)
         lv_obj_align(s_stat_val[i], LV_ALIGN_TOP_LEFT, 0, -3);
         lv_obj_t *cap = label(k, &lv_font_montserrat_14, C_MUTED, caps[i]);
         lv_obj_align(cap, LV_ALIGN_BOTTOM_LEFT, 0, 3);
+        if (i < 2) s_stat_cap[i] = cap;
     }
+}
+
+// ---------------------------------------------------------------- today: all animals (since 1.5.0)
+// One row per animal: name, a bar (kcal of the goal with calorie tracking, else share of the grams) and the value.
+static void ascii_name(const char *in, char *out, size_t n);
+static lv_obj_t *s_today_title, *s_today_name[PETS_MAX], *s_today_bar[PETS_MAX], *s_today_val[PETS_MAX];
+static uint32_t s_today_hash = UINT32_MAX;
+
+static void build_page_today(lv_obj_t *p)
+{
+    s_today_title = label(p, &lv_font_montserrat_14, C_MUTED, "Heute");
+    lv_obj_set_pos(s_today_title, 12, 0);
+    for (int i = 0; i < PETS_MAX; i++) {
+        lv_obj_t *c = card(p, 6, 20 + i * 28, W - 12, 26);
+        lv_obj_clear_flag(c, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_pad_all(c, 2, 0);
+        s_today_name[i] = label(c, &lv_font_montserrat_14, C_TEXT, "");
+        lv_obj_set_pos(s_today_name[i], 6, 2);
+        lv_obj_set_width(s_today_name[i], 86);
+        lv_label_set_long_mode(s_today_name[i], LV_LABEL_LONG_DOT);
+        s_today_bar[i] = bar(c, C_ACCENT);
+        lv_obj_set_size(s_today_bar[i], 96, 10);
+        lv_obj_set_pos(s_today_bar[i], 96, 6);
+        s_today_val[i] = label(c, &lv_font_montserrat_14, C_TEXT, "");
+        lv_obj_set_pos(s_today_val[i], 200, 2);
+        lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void refresh_today(void)
+{
+    if (current_tile() != TODAY_TILE) return;
+    pets_summary_t sum;
+    pets_summary(&sum);
+    settings_t set;
+    settings_get(&set);
+    uint32_t goal[PETS_MAX] = {0};
+    int32_t gmax = 1;
+    uint32_t h = set.kcal_on ? 7u : 3u;
+    for (int i = 0; i < PETS_MAX; i++) {
+        if (!(sum.pets >> i & 1)) continue;
+        if (set.kcal_on) goal[i] = pets_goal(i);
+        if (sum.pet[i].g10 > gmax) gmax = sum.pet[i].g10;
+        h = h * 31u + (uint32_t)sum.pet[i].kcal10 * 7u + (uint32_t)sum.pet[i].g10 + goal[i] * 3u + sum.pet[i].meals + (uint32_t)i * 977u;
+    }
+    h += catinfo_version() * 13u;
+    if (h == s_today_hash) return;
+    s_today_hash = h;
+    int row = 0;
+    for (int i = 0; i < PETS_MAX; i++) {
+        if (!(sum.pets >> i & 1)) continue;
+        const pets_day_t *pd = &sum.pet[i];
+        char raw[CATINFO_NAME_MAX], name[CATINFO_NAME_MAX], v[32];
+        catinfo_get_name(i, raw, sizeof raw);
+        ascii_name(raw, name, sizeof name);
+        lv_label_set_text(s_today_name[row], name[0] ? name : "Tier");
+        int pct;
+        uint32_t col = C_ACCENT;
+        if (set.kcal_on && goal[i] && pd->known) {
+            pct = (int)(pd->kcal10 / 10 * 100 / (int32_t)goal[i]);
+            snprintf(v, sizeof v, "%ld kcal %d%%", (long)((pd->kcal10 + 5) / 10), pct);
+            if (pct > 110) col = C_BAD;   // more than recommended
+        } else if (set.kcal_on && !pd->known && pd->meals) {
+            pct = (int)(pd->g10 * 100 / gmax);
+            snprintf(v, sizeof v, "Futter fehlt");
+        } else {
+            pct = (int)(pd->g10 * 100 / gmax);
+            snprintf(v, sizeof v, "%ld g  %ux", (long)((pd->g10 + 5) / 10), (unsigned)pd->meals);
+        }
+        lv_bar_set_value(s_today_bar[row], pct > 100 ? 100 : pct, LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(s_today_bar[row], lv_color_hex(col), LV_PART_INDICATOR);
+        lv_label_set_text(s_today_val[row], v);
+        lv_obj_clear_flag(lv_obj_get_parent(s_today_name[row]), LV_OBJ_FLAG_HIDDEN);
+        row++;
+    }
+    for (int r = row; r < PETS_MAX; r++) lv_obj_add_flag(lv_obj_get_parent(s_today_name[r]), LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(s_today_title, row ? (set.kcal_on ? "Heute: Kalorien vom Tagesziel" : "Heute: gefuttert und Mahlzeiten")
+                                         : "Noch kein Tier eingetragen (App)");
 }
 
 // UTF-8 name -> ASCII for the built-in fonts (ä -> ae, ß -> ss, other non-ASCII dropped)
@@ -663,18 +741,23 @@ static void fmt_dur(char *b, size_t n, unsigned s)
     else snprintf(b, n, "%u min", s / 60);
 }
 
+static void pet_label(int dev, char *out, size_t n);
+
 static void refresh_stats(const hub_dev_info_t *d, bool have)
 {
     if (current_tile() != 3) return;
-    uint32_t v = catinfo_version() * 7u + (uint32_t)s_sel;
+    pets_summary_t sum;
+    pets_summary(&sum);
+    const uint8_t mask = sum.dev[s_sel].pets & sum.pets;
+    int first = -1, count = 0;
+    for (int i = 0; i < PETS_MAX; i++) if (mask >> i & 1) { if (first < 0) first = i; count++; }
+    uint32_t v = catinfo_version() * 7u + (uint32_t)s_sel + (uint32_t)mask * 131u;
     if (v != s_cat_ver) {
         s_cat_ver = v;
-        char raw[CATINFO_NAME_MAX], name[64];
-        catinfo_get_name(s_sel, raw, sizeof raw);
-        ascii_name(raw, name, sizeof name);
-        if (!name[0]) snprintf(name, sizeof name, s_sel ? "Napf %d" : "Meine Katze", s_sel + 1);   // no name, or no letter the font has
+        char name[64];
+        pet_label(s_sel, name, sizeof name);   // the animals that eat at this feeder
         lv_label_set_text(s_lbl_catname, name);
-        const uint8_t *th = catinfo_thumb(s_sel);
+        const uint8_t *th = first >= 0 ? catinfo_thumb(first) : NULL;
         if (th) {
             s_cat_dsc = (lv_img_dsc_t){.header.cf = LV_IMG_CF_TRUE_COLOR, .header.w = CATINFO_THUMB_W,
                                        .header.h = CATINFO_THUMB_H, .data_size = CATINFO_THUMB_BYTES, .data = th};
@@ -691,20 +774,31 @@ static void refresh_stats(const hub_dev_info_t *d, bool have)
     catstats_t st;
     catlog_stats(s_sel, &st);
     bool one = have && d->bowls == 1;
-    bool kknown;
-    int32_t k10 = pets_kcal_today10(s_sel, &kknown);
-    uint32_t goal = pets_goal(s_sel);
-    uint32_t h = (uint32_t)k10 * 131u + goal * 7u + (uint32_t)s_sel * 977u + st.visits * 31u + st.lid_cycles * 7u + (uint32_t)st.sum_l10 * 3u + (uint32_t)st.sum_r10 + (one ? 99u : 0u) +
+    settings_t set;
+    settings_get(&set);
+    const bool kon = set.kcal_on;
+    bool kknown = sum.dev[s_sel].known;
+    int32_t k10 = kon ? sum.dev[s_sel].kcal10 : sum.dev[s_sel].g10;
+    uint32_t goal = kon && count == 1 ? pets_goal(first) : 0;   // a goal belongs to one animal
+    uint32_t h = (uint32_t)k10 * 131u + (kon ? 1u : 2u) * 65537u + (uint32_t)count * 4099u + sum.dev[s_sel].meals * 13u + goal * 7u + (uint32_t)s_sel * 977u + st.visits * 31u + st.lid_cycles * 7u + (uint32_t)st.sum_l10 * 3u + (uint32_t)st.sum_r10 + (one ? 99u : 0u) +
                  st.empty_n[0] * 101u + st.empty_n[1] * 103u;
     if (h == s_stat_hash) return;   // relabel only when something changed
     s_stat_hash = h;
     char b[NSTAT][24];
     char (*sb)[24] = b + 2;   // the lifetime numbers follow the two kcal fields
-    if (kknown) snprintf(b[0], 24, "%ld kcal", (long)((k10 + 5) / 10));
-    else snprintf(b[0], 24, "Futter fehlt");          // food of a bowl not set in the app
-    if (goal && kknown) snprintf(b[1], 24, "%lu kcal %ld%%", (unsigned long)goal, (long)((k10 / 10) * 100 / (int32_t)goal));
-    else if (goal) snprintf(b[1], 24, "%lu kcal", (unsigned long)goal);
-    else snprintf(b[1], 24, "-");
+    lv_label_set_text(s_stat_cap[0], kon ? "Kalorien heute" : "Heute gefuttert");
+    lv_label_set_text(s_stat_cap[1], kon ? "Tagesziel" : "Mahlzeiten heute");
+    if (!kon) {   // calorie tracking off: grams and meals of today at this feeder
+        fmt_g(b[0], 24, k10 / 10.0);
+        snprintf(b[1], 24, "%u", (unsigned)sum.dev[s_sel].meals);
+    } else {
+        if (kknown) snprintf(b[0], 24, "%ld kcal", (long)((k10 + 5) / 10));
+        else snprintf(b[0], 24, "Futter fehlt");          // food of a bowl not set in the app
+        if (goal && kknown) snprintf(b[1], 24, "%lu kcal %ld%%", (unsigned long)goal, (long)((k10 / 10) * 100 / (int32_t)goal));
+        else if (goal) snprintf(b[1], 24, "%lu kcal", (unsigned long)goal);
+        else if (count > 1) snprintf(b[1], 24, "je Tier: Heute");   // several animals: see the page "Heute"
+        else snprintf(b[1], 24, "-");
+    }
     double tot = (st.sum_l10 + st.sum_r10) / 10.0;
     // favourite = eaten empty fastest after a refill; without such a cycle yet: the larger share
     uint32_t avg = 0;
@@ -983,11 +1077,21 @@ static void on_scroll(lv_event_t *e)
 }
 
 // ---------------------------------------------------------------- lock and feeder selection
+// Names of the animals that eat at a feeder ("Milow & Ayla"), else "Napf N"
 static void pet_label(int dev, char *out, size_t n)
 {
-    char raw[CATINFO_NAME_MAX];
-    catinfo_get_name(dev, raw, sizeof raw);
-    ascii_name(raw, out, n);
+    pets_summary_t sum;
+    pets_summary(&sum);
+    const uint8_t mask = sum.dev[dev < PETS_FEEDERS ? dev : 0].pets & sum.pets;
+    out[0] = 0;
+    for (int p = 0; p < PETS_MAX; p++) {
+        if (!(mask >> p & 1)) continue;
+        char raw[CATINFO_NAME_MAX], a[CATINFO_NAME_MAX];
+        catinfo_get_name(p, raw, sizeof raw);
+        ascii_name(raw, a, sizeof a);
+        size_t l = strlen(out);
+        if (a[0]) snprintf(out + l, n - l, "%s%s", l ? " & " : "", a);
+    }
     if (!out[0]) snprintf(out, n, "Napf %d", dev + 1);
 }
 
@@ -1382,6 +1486,7 @@ static void refresh_cb(lv_timer_t *t)
     refresh_eyes(&d, have);
     refresh_history();
     refresh_stats(&d, have);
+    refresh_today();
     refresh_hub_page(&d, have);
 
     char msg[48];
@@ -1439,14 +1544,15 @@ void ui_hub_init(void)
     lv_obj_t *p1 = lv_tileview_add_tile(s_tv, 1, 0, LV_DIR_LEFT | LV_DIR_RIGHT);
     lv_obj_t *p2 = lv_tileview_add_tile(s_tv, 2, 0, LV_DIR_LEFT | LV_DIR_RIGHT);
     lv_obj_t *p3 = lv_tileview_add_tile(s_tv, 3, 0, LV_DIR_LEFT | LV_DIR_RIGHT);
-    lv_obj_t *p4 = lv_tileview_add_tile(s_tv, 4, 0, LV_DIR_LEFT);
-    lv_obj_t *pages[] = {p0, p1, p2, p3, p4};
+    lv_obj_t *p4 = lv_tileview_add_tile(s_tv, 4, 0, LV_DIR_LEFT | LV_DIR_RIGHT);
+    lv_obj_t *p5 = lv_tileview_add_tile(s_tv, 5, 0, LV_DIR_LEFT);
+    lv_obj_t *pages[] = {p0, p1, p2, p3, p4, p5};
     for (int i = 0; i < NPAGES; i++) lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(p2, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(p3, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(p3, LV_DIR_VER);
-    lv_obj_add_flag(p4, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(p4, LV_DIR_VER);
+    lv_obj_add_flag(p5, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(p5, LV_DIR_VER);
     lv_obj_add_event_cb(s_tv, on_tile, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(s_tv, on_scroll, LV_EVENT_SCROLL_BEGIN, NULL);
     lv_obj_add_event_cb(s_tv, on_scroll, LV_EVENT_SCROLL_END, NULL);
@@ -1457,7 +1563,8 @@ void ui_hub_init(void)
     build_page_target(p1);
     build_page_history(p2);
     build_page_stats(p3);
-    build_page_hub(p4);
+    build_page_today(p4);
+    build_page_hub(p5);
 
     for (int i = 0; i < NPAGES; i++) {   // page dots
         s_dots[i] = lv_obj_create(scr);

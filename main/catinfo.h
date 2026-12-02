@@ -45,14 +45,25 @@ bool catinfo_photo_read(int pet, catinfo_kind_t kind, size_t off, void *buf, siz
 // The pointer stays valid until the next-but-one thumbnail upload.
 const uint8_t *catinfo_thumb(int pet);
 
-// Names for microchips (NVS "cat"/"chips"): the feeder reports the chip of every animal at the lid.
-// A chip without a name is shown as a strange cat once at least one chip has a name.
+// Microchips (NVS "cat"/"chips" + "chippet", since 1.5.0): the feeder reports the chip of every animal at the
+// lid. Each known chip belongs to one animal (pet 0..CATINFO_PETS-1); a meal counts for the animal of its chip at
+// whatever feeder it was. A chip that belongs to nobody is a strange animal once at least one chip is known.
+// The name of a chip is the name of its animal (kept in step when the animal is renamed).
 #define CATINFO_CHIPS 8
 #define CATINFO_CHIP_NAME_MAX 25      // 12 characters incl. umlauts + NUL
 typedef struct {
     uint8_t chip[7];                  // all 0 = free slot
     char name[CATINFO_CHIP_NAME_MAX];
+    int8_t pet;                       // animal of the chip (-1: none - only in old data before the migration)
 } catinfo_chip_t;
 
-int catinfo_chips(catinfo_chip_t out[CATINFO_CHIPS]);          // returns the number of named chips (packed)
-bool catinfo_chip_set(const uint8_t chip[7], const char *name); // "" removes the name
+int catinfo_chips(catinfo_chip_t out[CATINFO_CHIPS]);          // returns the number of known chips (packed)
+bool catinfo_chip_set(const uint8_t chip[7], const char *name); // old API (chip name only): "" removes the chip
+// Chip -> animal; pet < 0 removes the chip. Its name becomes the animal's name.
+bool catinfo_chip_assign(const uint8_t chip[7], int pet);
+int catinfo_chip_pet(const uint8_t chip[7]);    // animal of a chip, -1 = unknown chip (RAM cache, cheap)
+void catinfo_chips_of_pet_renamed(int pet);     // animal renamed: names of its chips follow
+void catinfo_chips_drop_pet(int pet);           // animal deleted: its chips are forgotten
+bool catinfo_pet_exists(int pet);               // an animal exists when it has a name
+uint32_t catinfo_chips_version(void);           // changes whenever chips change
+int catinfo_chips_assigned(void);               // chips that belong to an animal

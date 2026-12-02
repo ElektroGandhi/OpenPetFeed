@@ -49,6 +49,7 @@ typedef struct {
 } photo_t;
 
 static photo_t s_pp[CATINFO_PETS];
+static uint8_t s_pet_mask;          // animals with a name (bit = animal)
 static SemaphoreHandle_t s_lock;     // flash writes (upload, name)
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;   // hdr for readers in other tasks
 static uint32_t s_ver;               // NVS "cat"/"ver"
@@ -169,6 +170,8 @@ static void photo_init(int pet)
 }
 
 static void tell_catlog(void);
+static void chips_load(void);
+static void chip_name_of(int pet, char *out);
 
 void catinfo_init(void)
 {
@@ -179,7 +182,13 @@ void catinfo_init(void)
         nvs_close(nh);
     }
     for (int i = 0; i < CATINFO_PETS; i++) photo_init(i);
-    tell_catlog();   // which chips have a name
+    for (int i = 0; i < CATINFO_PETS; i++) {
+        char n[CATINFO_NAME_MAX];
+        catinfo_get_name(i, n, sizeof n);
+        if (n[0]) s_pet_mask |= 1u << i;
+    }
+    chips_load();
+    tell_catlog();   // which chips are known
 }
 
 size_t catinfo_jpg_max(int pet) { photo_t *P = pp(pet); return P ? P->jpg_area : 0; }
@@ -219,8 +228,12 @@ bool catinfo_set_name(int pet, const char *name)
         ok = (name[0] ? nvs_set_str(h, k, name) : (nvs_erase_key(h, k), ESP_OK)) == ESP_OK && nvs_commit(h) == ESP_OK;
         nvs_close(h);
     }
-    if (ok) bump_version();
+    if (ok) {
+        bump_version();
+        if (name[0]) s_pet_mask |= 1u << pet; else s_pet_mask &= ~(1u << pet);
+    }
     xSemaphoreGive(s_lock);
+    if (ok && name[0]) catinfo_chips_of_pet_renamed(pet);
     return ok;
 }
 
@@ -334,18 +347,14 @@ const uint8_t *catinfo_thumb(int pet)
     return P->map + slot_off(P, CATINFO_THUMB, h.thumb_slot);
 }
 
-// ---------------------------------------------------------------- chip names
-static bool chips_load(catinfo_chip_t c[CATINFO_CHIPS])
-{
-    memset(c, 0, sizeof(catinfo_chip_t) * CATINFO_CHIPS);
-    nvs_handle_t h;
-    if (nvs_open("cat", NVS_READONLY, &h) != ESP_OK) return false;
-    size_t sz = sizeof(catinfo_chip_t) * CATINFO_CHIPS;
-    bool ok = nvs_get_blob(h, "chips", c, &sz) == ESP_OK && sz == sizeof(catinfo_chip_t) * CATINFO_CHIPS;
-    nvs_close(h);
-    if (!ok) memset(c, 0, sizeof(catinfo_chip_t) * CATINFO_CHIPS);
-    return ok;
-}
+// ---------------------------------------------------------------- chips and their animals
+typedef struct {                      // stored blob "chips" (layout of the firmware before 1.5.0)
+    uint8_t chip[7];
+    char name[CATINFO_CHIP_NAME_MAX];
+} chip_rec_t;
+
+static chip_rec_t s_chip[CATINFO_CHIPS];   // RAM copy (meals look up their chip often)
+static int8_t s_chip_pet[CATINFO_CHIPS];   // NVS "chippet": animal per slot, -1 none
 
 static bool chip_empty(const uint8_t chip[7])
 {
@@ -353,50 +362,170 @@ static bool chip_empty(const uint8_t chip[7])
     return true;
 }
 
+static uint32_t s_chips_ver;
+uint32_t catinfo_chips_version(void) { return s_chips_ver; }
+
+static bool chips_save(void)
+{
+    s_chips_ver++;
+    nvs_handle_t h;
+    if (nvs_open("cat", NVS_READWRITE, &h) != ESP_OK) return false;
+    bool ok = nvs_set_blob(h, "chips", s_chip, sizeof s_chip) == ESP_OK &&
+              nvs_set_blob(h, "chippet", s_chip_pet, sizeof s_chip_pet) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
+bool catinfo_pet_exists(int pet) { return pet >= 0 && pet < CATINFO_PETS && (s_pet_mask >> pet) & 1; }
+
+// Load chips; firmware before 1.5.0 had names only: a chip whose name is the name of an animal belongs to it,
+// any other named chip to animal 1 when that is the only animal (one cat: her chip), else it stays unknown.
+static void chips_load(void)
+{
+    memset(s_chip, 0, sizeof s_chip);
+    memset(s_chip_pet, -1, sizeof s_chip_pet);
+    nvs_handle_t h;
+    bool have_pet = false;
+    if (nvs_open("cat", NVS_READONLY, &h) == ESP_OK) {
+        size_t sz = sizeof s_chip;
+        if (nvs_get_blob(h, "chips", s_chip, &sz) != ESP_OK || sz != sizeof s_chip) memset(s_chip, 0, sizeof s_chip);
+        sz = sizeof s_chip_pet;
+        have_pet = nvs_get_blob(h, "chippet", s_chip_pet, &sz) == ESP_OK && sz == sizeof s_chip_pet;
+        nvs_close(h);
+    }
+    for (int i = 0; i < CATINFO_CHIPS; i++) s_chip[i].name[CATINFO_CHIP_NAME_MAX - 1] = 0;
+    if (have_pet) return;
+    memset(s_chip_pet, -1, sizeof s_chip_pet);
+    int animals = 0, only = -1;
+    for (int p = 0; p < CATINFO_PETS; p++) if (catinfo_pet_exists(p)) { animals++; only = p; }
+    bool any = false;
+    for (int i = 0; i < CATINFO_CHIPS; i++) {
+        if (chip_empty(s_chip[i].chip) || !s_chip[i].name[0]) continue;
+        any = true;
+        for (int p = 0; p < CATINFO_PETS && s_chip_pet[i] < 0; p++) {
+            char n[CATINFO_CHIP_NAME_MAX];
+            if (!catinfo_pet_exists(p)) continue;
+            chip_name_of(p, n);   // the name as 1.4.x stored it for a chip (cut to 24 bytes)
+            if (!strcmp(n, s_chip[i].name)) s_chip_pet[i] = (int8_t)p;
+        }
+        if (s_chip_pet[i] < 0 && animals == 1) s_chip_pet[i] = (int8_t)only;
+    }
+    if (any) chips_save();
+}
+
 int catinfo_chips(catinfo_chip_t out[CATINFO_CHIPS])
 {
-    catinfo_chip_t c[CATINFO_CHIPS];
-    chips_load(c);
     int n = 0;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     for (int i = 0; i < CATINFO_CHIPS; i++)
-        if (!chip_empty(c[i].chip) && c[i].name[0]) out[n++] = c[i];
+        if (!chip_empty(s_chip[i].chip) && s_chip[i].name[0]) {
+            memcpy(out[n].chip, s_chip[i].chip, 7);
+            memcpy(out[n].name, s_chip[i].name, CATINFO_CHIP_NAME_MAX);
+            out[n++].pet = s_chip_pet[i];
+        }
+    xSemaphoreGive(s_lock);
     return n;
 }
 
-// The history needs to know which chips have a name (strange cats do not count, see catlog.h)
+int catinfo_chips_assigned(void)
+{
+    int n = 0;
+    for (int i = 0; i < CATINFO_CHIPS; i++) n += s_chip[i].name[0] && s_chip_pet[i] >= 0 && !chip_empty(s_chip[i].chip);
+    return n;
+}
+
+int catinfo_chip_pet(const uint8_t chip[7])
+{
+    if (chip_empty(chip)) return -1;
+    for (int i = 0; i < CATINFO_CHIPS; i++)
+        if (!memcmp(s_chip[i].chip, chip, 7) && s_chip[i].name[0]) return s_chip_pet[i];
+    return -1;
+}
+
+// The history needs to know which chips are known (strange animals do not count, see catlog.h)
 static void tell_catlog(void)
 {
     catinfo_chip_t c[CATINFO_CHIPS];
     uint8_t ids[CATINFO_CHIPS][7];
-    int n = catinfo_chips(c);
-    for (int i = 0; i < n; i++) memcpy(ids[i], c[i].chip, 7);
-    catlog_set_named_chips((const uint8_t (*)[7])ids, n);
+    int n = catinfo_chips(c), k = 0;
+    for (int i = 0; i < n; i++)
+        if (c[i].pet >= 0) memcpy(ids[k++], c[i].chip, 7);   // a chip without an animal is strange everywhere
+    catlog_set_named_chips((const uint8_t (*)[7])ids, k);
 }
 
-bool catinfo_chip_set(const uint8_t chip[7], const char *name)
+static bool chip_put(const uint8_t chip[7], const char *name, int pet)
 {
     if (chip_empty(chip) || !name || strlen(name) >= CATINFO_CHIP_NAME_MAX) return false;
-    catinfo_chip_t c[CATINFO_CHIPS];
-    chips_load(c);
+    xSemaphoreTake(s_lock, portMAX_DELAY);
     int slot = -1, free_slot = -1;
     for (int i = 0; i < CATINFO_CHIPS; i++) {
-        if (!chip_empty(c[i].chip) && !memcmp(c[i].chip, chip, 7)) slot = i;
-        if (free_slot < 0 && (chip_empty(c[i].chip) || !c[i].name[0])) free_slot = i;
+        if (!chip_empty(s_chip[i].chip) && !memcmp(s_chip[i].chip, chip, 7)) slot = i;
+        if (free_slot < 0 && (chip_empty(s_chip[i].chip) || !s_chip[i].name[0])) free_slot = i;
     }
+    bool ok = true;
     if (!name[0]) {
-        if (slot < 0) return true;
-        memset(&c[slot], 0, sizeof c[slot]);
+        if (slot >= 0) { memset(&s_chip[slot], 0, sizeof s_chip[slot]); s_chip_pet[slot] = -1; }
     } else {
         if (slot < 0) slot = free_slot;
-        if (slot < 0) return false;   // full
-        memcpy(c[slot].chip, chip, 7);
-        memset(c[slot].name, 0, sizeof c[slot].name);
-        strcpy(c[slot].name, name);
+        if (slot < 0) ok = false;   // full
+        else {
+            memcpy(s_chip[slot].chip, chip, 7);
+            memset(s_chip[slot].name, 0, sizeof s_chip[slot].name);
+            strcpy(s_chip[slot].name, name);
+            if (pet >= -1) s_chip_pet[slot] = (int8_t)pet;
+        }
     }
-    nvs_handle_t h;
-    if (nvs_open("cat", NVS_READWRITE, &h) != ESP_OK) return false;
-    bool ok = nvs_set_blob(h, "chips", c, sizeof c) == ESP_OK && nvs_commit(h) == ESP_OK;
-    nvs_close(h);
+    ok = ok && chips_save();
+    xSemaphoreGive(s_lock);
     if (ok) tell_catlog();
     return ok;
+}
+
+bool catinfo_chip_set(const uint8_t chip[7], const char *name) { return chip_put(chip, name, -2); }
+
+// chip name from an animal name: at most CATINFO_CHIP_NAME_MAX-1 bytes, not inside a UTF-8 character
+static void chip_name_of(int pet, char *out)
+{
+    char n[CATINFO_NAME_MAX];
+    catinfo_get_name(pet, n, sizeof n);
+    if (!n[0]) snprintf(n, sizeof n, "Tier %d", pet + 1);
+    size_t l = strlen(n);
+    if (l > CATINFO_CHIP_NAME_MAX - 1) {
+        l = CATINFO_CHIP_NAME_MAX - 1;
+        while (l && ((unsigned char)n[l] & 0xC0) == 0x80) l--;
+    }
+    memcpy(out, n, l);
+    out[l] = 0;
+}
+
+bool catinfo_chip_assign(const uint8_t chip[7], int pet)
+{
+    if (pet < 0) return chip_put(chip, "", -1);
+    if (pet >= CATINFO_PETS) return false;
+    char n[CATINFO_CHIP_NAME_MAX];
+    chip_name_of(pet, n);
+    return chip_put(chip, n, pet);
+}
+
+void catinfo_chips_of_pet_renamed(int pet)
+{
+    char n[CATINFO_CHIP_NAME_MAX];
+    chip_name_of(pet, n);
+    bool ch = false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    for (int i = 0; i < CATINFO_CHIPS; i++)
+        if (s_chip_pet[i] == pet && s_chip[i].name[0] && strcmp(s_chip[i].name, n)) { strcpy(s_chip[i].name, n); ch = true; }
+    if (ch) chips_save();
+    xSemaphoreGive(s_lock);
+}
+
+void catinfo_chips_drop_pet(int pet)
+{
+    bool ch = false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    for (int i = 0; i < CATINFO_CHIPS; i++)
+        if (s_chip_pet[i] == pet) { memset(&s_chip[i], 0, sizeof s_chip[i]); s_chip_pet[i] = -1; ch = true; }
+    if (ch) chips_save();
+    xSemaphoreGive(s_lock);
+    if (ch) tell_catlog();
 }

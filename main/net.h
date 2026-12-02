@@ -29,6 +29,7 @@ const char *net_setup_pass(void);           // per-device password of the setup 
 bool net_setup_active(void);                // the setup window is open
 uint8_t net_failed_attempts(void);          // failed connects to the home Wi-Fi in a row
 bool net_time_valid(void);
+bool net_time_synced(void);                 // the clock came from NTP (not just the build time)
 uint32_t net_setup_ip(void);                // IPv4 of the setup network (lwIP byte order), 0 when closed
 int net_scan_results(char (*out)[33], int max);   // Wi-Fi names seen at the start of the setup window
 

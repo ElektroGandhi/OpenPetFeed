@@ -1,10 +1,13 @@
-// Web-App-Test für 1.4.0: Tier je Napf (Katze/Hund), Futter aus der Datenbank oder von der Packung, Kalorien,
-// Tagesziel, Aussehen Katze/Hund/gemischt (Kontrast, Tippflächen), Napf-Auswahl. Läuft gegen den Board-Mock.
+// Web-App-Test für 1.5.0: Tiere getrennt von den Näpfen (anlegen, löschen, Chips zuordnen), Kalorien-Schalter,
+// Futter je Napf mit Verlauf (Wechsel mit Datum, falschen Eintrag löschen), kcal einer Mahlzeit mit dem Futter des
+// Napfs zur Mahlzeit-Zeit, Seite „Alle“ ab zwei Tieren mit Urteil, Aussehen Katze/Hund/gemischt (Kontrast,
+// Tippflächen, hell und dunkel). Läuft gegen den Board-Mock.
 import { createRequire } from 'module';
 const require = createRequire(process.env.OCF_NODE_MODULES ? process.env.OCF_NODE_MODULES + '/package.json' : import.meta.url);
 const { chromium } = require('playwright-core');
 const [, , base, chrome] = process.argv;
 const board = async () => (await fetch(base + '/__board')).json();
+const post = (path, body) => fetch(base + path, { method: 'POST', body: JSON.stringify(body) });
 const errors = [];
 let ok = true;
 const check = (cond, msg) => { console.log((cond ? 'OK   ' : 'FEHL ') + msg); if (!cond) ok = false; };
@@ -30,26 +33,52 @@ const AUDIT = () => {   // same rules as test_app.mjs: text contrast >= 4.5:1 (l
   }
   return { low, small, texts, overflow: document.documentElement.scrollWidth - innerWidth };
 };
+const audit = async (pg, label) => {
+  const a = await pg.evaluate(AUDIT);
+  check(!a.low.length && !a.small.length && a.overflow <= 0 && a.texts > 10,
+        `${label}: Kontrast >= 4,5:1 bei ${a.texts} Texten, Tippflächen >= 44 px, kein seitliches Scrollen${a.overflow > 0 ? ' (' + a.overflow + ' px)' : ''}` +
+        `${a.low.length ? ' ' + a.low.slice(0, 3).join('; ') : ''}${a.small.length ? ' ' + a.small.slice(0, 3).join('; ') : ''}`);
+};
+const pad = v => String(v).padStart(2, '0');
+const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-// 1) Katze am echten (Mock-)Board: Futter wählen, eigenes Futter, Gewicht, Faktor, Ziel
+// 1) Ein Napf, frisches Board: Tier anlegen, Kalorien-Schalter, Futter mit Verlauf, Tagesziel, Hund, zweites Tier
 {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errors.push(String(e)));
+  const tab = async t => { await pg.click(`nav button[data-tab="${t}"]`); await pg.waitForTimeout(350); };
+  const main = () => pg.textContent('main');
   await pg.goto(base + '/'); await pg.waitForTimeout(900);
-  await pg.click('nav button[data-tab="home"]'); await pg.waitForTimeout(200);
+  await tab('home');
+  check(!(await pg.$('[data-act="food-setup"]')) && !/kcal/.test(await main()), 'Kalorien aus (ab Werk): Startseite ohne Kalorien und ohne „Futter eintragen“');
+  await tab('feeder');
+  check(!(await pg.$('[data-food]')) && await pg.getAttribute('[data-toggle="kcal_on"]', 'aria-checked') === 'false', 'Kalorien aus: keine Futterauswahl, Schalter steht auf aus');
+  // Tier anlegen
+  await pg.click('[data-act="pet-new"]'); await pg.waitForTimeout(200);
+  await pg.fill('#nm', 'Mimi'); await pg.click('[data-act="save-name"]'); await pg.waitForTimeout(900);
+  let s = await board();
+  check(s.pets[0] && s.pets[0].name === 'Mimi' && s.pets[0].species === 'cat', `Tier angelegt: ${JSON.stringify(s.pets[0] && { name: s.pets[0].name, species: s.pets[0].species })}`);
+  check(await pg.isVisible('[data-petcard="0"]') && await pg.isVisible('[data-pet="weight"][data-p="0"]') && !(await pg.$('[data-pet="goal"]')),
+        'Tierkarte mit Gewicht, ohne Tagesziel (Kalorien aus)');
+  check(/frisst an: Napf 1/.test(await pg.textContent('[data-petcard="0"]')), 'Tierkarte: „frisst an: Napf 1“ (einziges Tier, Mahlzeiten ohne Chip)');
+  // Kalorien einschalten
+  await pg.click('[data-toggle="kcal_on"]'); await pg.waitForTimeout(900);
+  s = await board();
+  check(s.settings.kcal_on === true && await pg.isVisible('[data-food="0"]') && await pg.isVisible('[data-pet="goal"][data-p="0"]'),
+        'Kalorien an: Board-Schalter an, Futter je Schale und Tagesziel erscheinen');
+  await tab('home');
   check(await pg.isVisible('[data-act="food-setup"]'), 'ohne Futter: Startseite bittet um „Futter eintragen“');
   await pg.click('[data-act="food-setup"]'); await pg.waitForTimeout(400);
-  check(await pg.isVisible('[data-food="0"]') && await pg.isVisible('[data-species="dog"]'), 'Napf-Seite: Tier (Katze/Hund) und Futter je Schale');
   await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
   const n0 = await pg.$$eval('#fl [data-pick]', l => l.length);
   await pg.fill('#fq', 'royal'); await pg.waitForTimeout(200);
   const hits = await pg.$$eval('#fl [data-pick]', l => l.map(x => x.textContent));
   check(n0 > 3 && hits.length && hits.every(h => /royal/i.test(h)), `Datenbank: ${n0} Katzen-Trockenfutter, Suche „royal“ findet ${hits.length}`);
   await pg.fill('#fq', ''); await pg.waitForTimeout(150);
-  await pg.click('#fl [data-pick]'); await pg.waitForTimeout(600);
-  let s = await board();
-  check(s.food[0].length === 1 && s.food[0][0].kcal >= 280 && s.food[0][0].kcal <= 480, `Futter links am Board: ${JSON.stringify(s.food[0][0])}`);
+  await pg.click('#fl [data-pick]'); await pg.waitForTimeout(700);
+  s = await board();
+  check(s.food[0].length === 1 && s.food[0][0].kcal >= 280 && s.food[0][0].kcal <= 480, `Futter links an Napf 1: ${JSON.stringify(s.food[0][0])}`);
   await pg.click('[data-food="1"]'); await pg.waitForTimeout(300);
   await pg.click('details summary'); await pg.waitForTimeout(100);
   await pg.fill('#fn', 'Nassfutter Huhn');
@@ -57,58 +86,164 @@ const AUDIT = () => {   // same rules as test_app.mjs: text contrast >= 4.5:1 (l
   await pg.waitForTimeout(100);
   check(await pg.inputValue('#fk') === '86' && /86 kcal/.test(await pg.textContent('#fcalc')),
         'eigenes Futter: aus 11 % Protein, 5 % Fett, 0,5 % Faser, 2 % Asche, 80 % Feuchte -> 86 kcal/100 g (FEDIAF)');
-  await pg.click('[data-act="food-own"]'); await pg.waitForTimeout(600);
+  await pg.click('[data-act="food-own"]'); await pg.waitForTimeout(700);
   s = await board();
   check(s.food[1].length === 1 && s.food[1][0].kcal === 86 && s.food[1][0].name === 'Nassfutter Huhn', 'eigenes Futter rechts am Board gespeichert');
-  await pg.fill('[data-pet="weight"]', '4,5'); await pg.press('[data-pet="weight"]', 'Tab'); await pg.waitForTimeout(500);
-  await pg.selectOption('[data-pet="factor"]', '120'); await pg.waitForTimeout(600);
+  // Futterverlauf: Wechsel mit Datum in der Vergangenheit, dann den falschen Eintrag löschen (zweimal tippen)
+  const past = new Date(); past.setDate(past.getDate() - 3); past.setHours(8, 0, 0, 0);
+  await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
+  await pg.fill('#fsince', localInput(past));
+  await pg.click('#fl [data-pick] >> nth=1'); await pg.waitForTimeout(800);
   s = await board();
-  check(s.weight_g === 4500 && s.factor_pct === 120 && s.goal === 260, `Gewicht 4,5 kg, kastriert (× 1,2) -> Ziel ${s.goal} kcal (70 × 4,5^0,75 × 1,2 = 260)`);
-  check(/260 kcal/.test(await pg.textContent('main')), 'Napf-Seite zeigt das berechnete Ziel');
-  await pg.click('nav button[data-tab="home"]'); await pg.waitForTimeout(300);
-  const home = await pg.textContent('main');
-  // Mock-Verlauf: Mahlzeiten von heute mit 4 g links + 1 g rechts
-  check(/kcal/.test(home) && /von 260 kcal/.test(home), 'Startseite: Kalorien heute und Tagesziel');
-  await pg.click('nav button[data-tab="timeline"]'); await pg.waitForTimeout(300);
-  check(/· \d+ kcal/.test(await pg.textContent('main')), 'Verlauf: kcal je Mahlzeit');
-  // Hund: Aussehen und Wörter wechseln
-  await pg.click('nav button[data-tab="feeder"]'); await pg.waitForTimeout(300);
-  await pg.click('[data-species="dog"]'); await pg.waitForTimeout(900);
+  const since = Math.round(past.getTime() / 1000);
+  check(s.food[0].length === 2 && s.food[0][0].since === since && s.food[0][1].since > since,
+        `Futterwechsel mit Datum (vor 3 Tagen, 8 Uhr) einsortiert: ${s.food[0].map(f => f.since).join(', ')}`);
+  const rows = await pg.$$eval('[data-fdel^="0:"]', l => l.length);
+  const dstr = past.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' });
+  check(rows === 2 && (await main()).includes(`seit ${dstr}, 08:00 Uhr`) && /jetzt/.test(await main()), `Verlauf links zeigt 2 Einträge, einer „seit ${dstr}, 08:00 Uhr“`);
+  await pg.click(`[data-fdel="0:${since}"]`); await pg.waitForTimeout(400);
+  check((await board()).food[0].length === 2 && /Nochmal tippen/.test(await pg.textContent(`[data-fdel="0:${since}"]`)), 'Löschen: erster Tipp löscht noch nichts');
+  await pg.click(`[data-fdel="0:${since}"]`); await pg.waitForTimeout(800);
   s = await board();
-  check(s.species === 'dog' && await pg.getAttribute('html', 'data-look') === 'dog' && (await pg.title()) === 'OpenDogFeed', 'Hund gewählt: Board, Hunde-Look, Titel');
+  check(s.food[0].length === 1 && s.food[0][0].since !== since, 'Löschen: zweiter Tipp entfernt den Eintrag am Board');
+  // Tagesziel
+  await pg.fill('[data-pet="weight"][data-p="0"]', '4,5'); await pg.press('[data-pet="weight"][data-p="0"]', 'Tab'); await pg.waitForTimeout(600);
+  await pg.selectOption('[data-pet="factor"][data-p="0"]', '120'); await pg.waitForTimeout(700);
+  s = await board();
+  check(s.pets[0].weight_g === 4500 && s.pets[0].factor_pct === 120 && s.pets[0].goal === 260, `Gewicht 4,5 kg, × 1,2 -> Ziel ${s.pets[0].goal} kcal (70 × 4,5^0,75 × 1,2 = 260)`);
+  await tab('home');
+  check(/von 260 kcal/.test(await main()), 'Startseite: Kalorien heute und Tagesziel');
+  await tab('timeline');
+  check(/· \d+ kcal/.test(await main()), 'Verlauf: kcal je Mahlzeit');
+  await tab('insights');
+  check(/Ø Kalorien pro Tag/.test(await main()), 'Einblicke: Kalorien-Kachel');
+  // Hund: Aussehen und Futtersuche wechseln
+  await tab('feeder');
+  await pg.click('[data-species="dog"][data-p="0"]'); await pg.waitForTimeout(900);
+  s = await board();
+  check(s.pets[0].species === 'dog' && await pg.getAttribute('html', 'data-look') === 'dog' && (await pg.title()) === 'OpenDogFeed', 'Hund gewählt: Board, Hunde-Look, Titel');
   await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
   check(/Hundefutter wird angezeigt/.test(await pg.textContent('.sheet')), 'Futtersuche zeigt jetzt Hundefutter');
   await pg.click('.sheet [data-act="close"]'); await pg.waitForTimeout(150);
   await pg.click('[data-act="pair"]'); await pg.waitForTimeout(500);
-  check((await board()).log.includes('pair') && /Koppeln läuft/.test(await pg.textContent('main')), 'weiteren Napf koppeln: Board öffnet das Koppeln');
-  await pg.click('[data-species="cat"]'); await pg.waitForTimeout(700);
+  check((await board()).log.includes('pair') && /Koppeln läuft/.test(await main()), 'weiteren Napf koppeln: Board öffnet das Koppeln');
+  // zweites Tier (Katze): gemischter Look, Seite „Alle“ erscheint; löschen mit zwei Tipps
+  check(!(await pg.isVisible('nav button[data-tab="alle"]')), 'ein Tier: keine Seite „Alle“');
+  await pg.click('[data-act="pet-new"]'); await pg.waitForTimeout(200);
+  await pg.fill('#nm', 'Kira'); await pg.click('[data-newsp="cat"]'); await pg.click('[data-act="save-name"]'); await pg.waitForTimeout(900);
+  s = await board();
+  check(s.pets[1] && s.pets[1].name === 'Kira' && s.pets[1].species === 'cat' && await pg.getAttribute('html', 'data-look') === 'mix',
+        'zweites Tier Kira (Katze) angelegt: gemischter Look');
+  check(await pg.isVisible('nav button[data-tab="alle"]'), 'zwei Tiere: Seite „Alle“ in der Leiste');
+  await pg.click('[data-act="pet-del"][data-p="1"]'); await pg.waitForTimeout(400);
+  check((await board()).pets[1], 'Tier löschen: erster Tipp löscht noch nichts');
+  await pg.click('[data-act="pet-del"][data-p="1"]'); await pg.waitForTimeout(900);
+  s = await board();
+  check(!s.pets[1] && s.log.includes('pet_delete') && !(await pg.isVisible('nav button[data-tab="alle"]')) && await pg.getAttribute('html', 'data-look') === 'dog',
+        'zweiter Tipp: Kira gelöscht, „Alle“ wieder weg, Hunde-Look');
+  // Kalorien wieder aus: nirgends Kalorien oder Futterauswahl
+  await pg.click('[data-toggle="kcal_on"]'); await pg.waitForTimeout(900);
+  check((await board()).settings.kcal_on === false && !(await pg.$('[data-food]')) && !(await pg.$('[data-pet="goal"]')), 'Kalorien aus: Futter und Tagesziel verschwinden');
+  let none = true;
+  for (const t of ['home', 'timeline', 'insights']) { await tab(t); if (/kcal|Kalorien/.test(await main())) none = false; }
+  check(none, 'Kalorien aus: Startseite, Verlauf und Einblicke ohne kcal');
   await ctx.close();
 }
 
-// 2) Aussehen: Kontrast und Tippflächen in Hunde- und Misch-Look, hell und dunkel; Napf-Auswahl
-await fetch(base + '/__down');   // board off: ?demo=... shows the demo households (one dog / cat + dog)
-for (const mode of ['hund', 'mix']) for (const scheme of ['light', 'dark']) {
+// 2) Zwei Näpfe, Milow und Ayla (Mock-Szenario): Seite „Alle“, Urteil, kcal mit dem Futter des Napfs zur Mahlzeit-Zeit
+await fetch(base + '/__scenario');
+{
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errors.push(String(e)));
+  const tab = async t => { await pg.click(`nav button[data-tab="${t}"]`); await pg.waitForTimeout(400); };
+  await pg.goto(base + '/'); await pg.waitForTimeout(1000);
+  const labels = await pg.$$eval('.devsel button', l => l.map(x => x.textContent.trim()));
+  check(labels.join('|') === 'Milow & Ayla|Ayla', `Napf-Auswahl nach den Tieren dort: ${labels.join(' / ')}`);
+  check(await pg.getAttribute('html', 'data-look') === 'mix' && await pg.$$eval('.pet-head .avs .avatar', l => l.length) === 2,
+        'Katze + Hund: gemischter Look, Startseite von Napf 1 zeigt beide Tiere');
+  check(await pg.isVisible('nav button[data-tab="alle"]'), 'zwei Tiere: Seite „Alle“ in der Leiste');
+  await tab('alle');
+  const milow = await pg.textContent('[data-allpet="0"]'), ayla = await pg.textContent('[data-allpet="1"]'), all = await pg.textContent('main');
+  check(/110 kcal von 227 kcal/.test(milow) && /390 kcal von 979 kcal/.test(ayla), 'Alle: kcal heute je Tier (Milow 110 = 40 + 40 + 30, Ayla 390 = 40 an Napf 1 + 350)');
+  check(/im empfohlenen Bereich/.test(milow) && /frisst mehr als empfohlen/.test(ayla), 'Alle: Urteil 7 Tage (Milow 240 von 227 kcal im Bereich, Ayla 1260 von 979 mehr)');
+  check(/Ø am Tag60 g · 240 kcal/.test(milow.replace(/\s+/g, '')) || /60 g · 240 kcal/.test(milow), 'Alle: Ø g und kcal am Tag aus ganzen Tagen');
+  check(/Wer frisst mehr/.test(all) && /Ayla\s*\d+ %/.test(all) && /Fremde Tiere \(7 Tage\)\s*1×/.test(all), 'Alle: Anteil je Tier und ein fremder Besuch');
+  check(/Heute nacheinander/.test(all) && await pg.$$eval('main .ev', l => l.length) === 5, 'Alle: heutige Mahlzeiten aller Näpfe (5)');
+  check(/zuletzt um \d\d:\d\d Uhr an Napf 1/.test(milow) && /Frisst am liebsten/.test(milow), 'Alle: letzte Mahlzeit mit Napf, Lieblingszeit');
+  // kcal je Mahlzeit: Napf 1 links 400 kcal/100 g, ab 70 % von heute 300 -> 10 g = 40 bzw. 30 kcal; Napf 2: 350
+  await tab('timeline');
+  const today1 = await pg.$$eval('.day + section.card', l => [...l[0].querySelectorAll('.ev')].map(x => x.textContent.replace(/\s+/g, ' ')));
+  const k1 = today1.map(t => (t.match(/(Milow|Ayla) hat gefuttert/) || [])[1] + ' ' + (t.match(/· (\d+) kcal/) || [])[1]);
+  check(k1.join(', ') === 'Milow 30, Ayla 40, Milow 40, Milow 40', `Napf 1 heute: kcal mit dem Futter zur Mahlzeit-Zeit (${k1.join(', ')})`);
+  await pg.click('.devsel button[data-dev="1"]'); await pg.waitForTimeout(900);
+  const today2 = await pg.$$eval('.day + section.card', l => [...l[0].querySelectorAll('.ev')].map(x => x.textContent.replace(/\s+/g, ' ')));
+  check(today2.length === 1 && /Ayla hat gefuttert.*· 350 kcal/.test(today2[0]), `Napf 2: Ayla 100 g mit dem Futter von Napf 2 = 350 kcal (${today2[0]})`);
+  // Chip zuordnen und wieder entfernen
+  await tab('feeder');
+  check(/Chip …0C0C0C/.test(await pg.textContent('main')), 'unbekannter Chip steht unter „Chips ohne Tier“');
+  await pg.click('[data-assign="0c0c0c0c0c0c0c"][data-p="0"]'); await pg.waitForTimeout(900);
+  let s = await board();
+  check(s.chips.some(c => c.chip === '0c0c0c0c0c0c0c' && c.pet === 0) && /Chip …0C0C0C/.test(await pg.textContent('[data-petcard="0"]')), 'Chip Milow zugeordnet');
+  await pg.click('[data-chipdel="0c0c0c0c0c0c0c"]'); await pg.waitForTimeout(900);
+  s = await board();
+  check(!s.chips.some(c => c.chip === '0c0c0c0c0c0c0c') && await pg.isVisible('[data-assign="0c0c0c0c0c0c0c"][data-p="1"]'), 'Chip wieder entfernt: steht wieder unter „Chips ohne Tier“');
+  check(/frisst an: Napf 1, Napf 2/.test(await pg.textContent('[data-petcard="1"]')), 'Ayla: „frisst an: Napf 1, Napf 2“');
+  // Kalorien aus: die Seite „Alle“ bleibt, ohne kcal und Urteil
+  await post('/api/settings', { kcal_on: false });
+  await pg.evaluate(() => load()); await pg.waitForTimeout(600);
+  await tab('alle');
+  const off = await pg.textContent('main');
+  check(!/kcal|empfohlen/.test(off) && /Wer frisst mehr/.test(off), 'Kalorien aus: „Alle“ ohne kcal und Urteil');
+  await post('/api/settings', { kcal_on: true });
+  await ctx.close();
+}
+
+// 3) Kontrast und Tippflächen auf allen Seiten inkl. „Alle“: Katzen-, Hunde- und gemischter Look, hell und dunkel
+for (const [lk, sp0, sp1] of [['cat', 'cat', 'cat'], ['dog', 'dog', 'dog'], ['mix', 'cat', 'dog']]) {
+  await post('/api/cat?pet=0', { species: sp0 }); await post('/api/cat?pet=1', { species: sp1 });
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await b.newContext({ viewport: { width: lk === 'mix' && scheme === 'light' ? 320 : 360, height: 760 }, colorScheme: scheme });
+    const pg = await ctx.newPage();
+    pg.on('pageerror', e => errors.push(String(e)));
+    await pg.goto(base + '/'); await pg.waitForTimeout(900);
+    check(await pg.getAttribute('html', 'data-look') === lk, `Board ${lk} ${scheme}: Look „${lk}“`);
+    for (const t of ['home', 'timeline', 'insights', 'alle', 'feeder']) {
+      await pg.click(`nav button[data-tab="${t}"]`); await pg.waitForTimeout(300);
+      await audit(pg, `Board ${lk} ${scheme} ${t}`);
+    }
+    await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
+    await audit(pg, `Board ${lk} ${scheme} Futter-Auswahl`);
+    await ctx.close();
+  }
+}
+
+// 4) Demo-Haushalte ohne Board: Ayla allein, Milow + Ayla (Auswahl, Seite „Alle“, Futterverlauf)
+await fetch(base + '/__down');
+for (const mode of ['', 'hund', 'mix']) for (const scheme of ['light', 'dark']) {
   const ctx = await b.newContext({ viewport: { width: 360, height: 760 }, colorScheme: scheme });
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errors.push(String(e)));
-  await pg.goto(base + '/index.html?demo=' + mode); await pg.waitForTimeout(800);
-  const want = mode === 'hund' ? 'dog' : 'mix';
-  check(await pg.getAttribute('html', 'data-look') === want, `${mode} ${scheme}: Look „${want}“`);
-  for (const tab of ['home', 'timeline', 'insights', 'feeder']) {
-    await pg.click(`nav button[data-tab="${tab}"]`); await pg.waitForTimeout(250);
-    const a = await pg.evaluate(AUDIT);
-    check(!a.low.length && !a.small.length && a.overflow <= 0 && a.texts > 10,
-          `${mode} ${scheme} ${tab}: Kontrast >= 4,5:1 bei ${a.texts} Texten, Tippflächen >= 44 px${a.low.length ? ' ' + a.low.slice(0, 3).join('; ') : ''}${a.small.length ? ' ' + a.small.slice(0, 3).join('; ') : ''}`);
+  await pg.goto(base + '/index.html?demo' + (mode ? '=' + mode : '')); await pg.waitForTimeout(800);
+  const want = { '': 'cat', hund: 'dog', mix: 'mix' }[mode];
+  check(await pg.getAttribute('html', 'data-look') === want, `Demo ${mode || 'katze'} ${scheme}: Look „${want}“`);
+  for (const t of ['home', 'timeline', 'insights', 'alle', 'feeder']) {
+    if (!(await pg.isVisible(`nav button[data-tab="${t}"]`))) { check(mode !== 'mix', `Demo ${mode || 'katze'}: „${t}“ nur mit zwei Tieren`); continue; }
+    await pg.click(`nav button[data-tab="${t}"]`); await pg.waitForTimeout(250);
+    await audit(pg, `Demo ${mode || 'katze'} ${scheme} ${t}`);
   }
   if (mode === 'mix' && scheme === 'light') {
+    await pg.click('nav button[data-tab="feeder"]'); await pg.waitForTimeout(250);
+    check(await pg.$$eval('[data-fdel^="0:"]', l => l.length) === 2 && /Trockenfutter Huhn/.test(await pg.textContent('main')), 'Demo mix: Futterverlauf links mit einem Wechsel');
     await pg.click('nav button[data-tab="home"]'); await pg.waitForTimeout(200);
-    check(await pg.$$eval('.devsel button', l => l.length) === 2, 'zwei Näpfe: Auswahl oben mit zwei Tieren');
+    check(await pg.$$eval('.devsel button', l => l.length) === 2, 'zwei Näpfe: Auswahl oben');
     await pg.click('.devsel button[data-dev="1"]'); await pg.waitForTimeout(500);
-    const t = await pg.textContent('main');
-    check(/Ayla/.test(t) && await pg.getAttribute('.devsel button[data-dev="1"]', 'aria-selected') === 'true', 'Napf 2 gewählt: Ayla wird gezeigt');
-    await pg.click('[data-food="0"]').catch(() => {});
+    check(/Ayla/.test(await pg.textContent('.pet-name')) && await pg.getAttribute('.devsel button[data-dev="1"]', 'aria-selected') === 'true', 'Napf 2 gewählt: Ayla wird gezeigt');
     await pg.click('nav button[data-tab="feeder"]'); await pg.waitForTimeout(300);
-    check(await pg.getAttribute('[data-species="dog"]', 'class') === 'on', 'Napf 2 ist ein Hund');
+    check(await pg.getAttribute('[data-species="dog"][data-p="1"]', 'class') === 'on', 'Ayla ist ein Hund');
+    await pg.click('nav button[data-tab="alle"]'); await pg.waitForTimeout(300);
+    const t = await pg.textContent('main');
+    check(/im empfohlenen Bereich|frisst (mehr|weniger) als empfohlen/.test(t), 'Demo mix: „Alle“ mit Urteil');
   }
   await ctx.close();
 }

@@ -32,6 +32,7 @@
 #include "esp_app_desc.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "hub.h"
 #include "catlog.h"
@@ -103,6 +104,25 @@ static int query_dev(httpd_req_t *req)
     }
     int f = hub_dev_next(HUB_MAX_DEVS - 1, 1);
     return f < 0 ? 0 : f;
+}
+
+// Animal of a request: ?pet=N (0-based), else the first animal (0 if none)
+static int query_pet(httpd_req_t *req)
+{
+    char q[64], v[8];
+    if (httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK && httpd_query_key_value(q, "pet", v, sizeof v) == ESP_OK) {
+        int p = atoi(v);
+        if (p >= 0 && p < PETS_MAX) return p;
+    }
+    for (int i = 0; i < PETS_MAX; i++) if (catinfo_pet_exists(i)) return i;
+    return 0;
+}
+
+static bool kcal_on(void)
+{
+    settings_t s;
+    settings_get(&s);
+    return s.kcal_on;
 }
 
 // Feeder in a JSON body ("dev"), else as query_dev
@@ -182,21 +202,48 @@ static esp_err_t h_state(httpd_req_t *req)
     bool have = hub_get_dev(dev, &d);
     cJSON *j = cJSON_CreateObject();
     cJSON_AddNumberToObject(j, "dev", dev);
-    cJSON *list = cJSON_AddArrayToObject(j, "devs");   // all paired feeders with their animal
+    pets_summary_t sum;
+    pets_summary(&sum);
+    cJSON *list = cJSON_AddArrayToObject(j, "devs");   // all paired feeders with the animals that eat there
     for (int i = 0; i < HUB_MAX_DEVS; i++) {
         hub_dev_info_t x;
         if (!hub_get_dev(i, &x)) continue;
-        char name[CATINFO_NAME_MAX];
-        catinfo_get_name(i, name, sizeof name);
-        pet_t p;
-        pets_get(i, &p);
         cJSON *o = cJSON_CreateObject();
         cJSON_AddNumberToObject(o, "dev", i);
-        cJSON_AddStringToObject(o, "name", name);
-        cJSON_AddStringToObject(o, "species", species_name(p.species));
         cJSON_AddBoolToObject(o, "online", x.online);
+        cJSON *pa = cJSON_AddArrayToObject(o, "pets");   // animals that ate here in the last 14 days
+        for (int p = 0; p < PETS_MAX; p++)
+            if ((sum.dev[i].pets & sum.pets) >> p & 1) cJSON_AddItemToArray(pa, cJSON_CreateNumber(p));
         cJSON_AddItemToArray(list, o);
     }
+    cJSON *pl = cJSON_AddArrayToObject(j, "pets");   // all animals with today's figures
+    const bool kon = kcal_on();
+    for (int p = 0; p < PETS_MAX; p++) {
+        if (!(sum.pets >> p & 1)) continue;
+        char name[CATINFO_NAME_MAX];
+        catinfo_get_name(p, name, sizeof name);
+        pet_t pp;
+        pets_get(p, &pp);
+        const pets_day_t *pd = &sum.pet[p];
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddNumberToObject(o, "pet", p);
+        cJSON_AddStringToObject(o, "name", name);
+        cJSON_AddStringToObject(o, "species", species_name(pp.species));
+        cJSON_AddBoolToObject(o, "photo", catinfo_photo_len(p, CATINFO_JPG) > 0);
+        cJSON_AddNumberToObject(o, "g_today", pd->g10 / 10.0);
+        cJSON_AddNumberToObject(o, "meals_today", pd->meals);
+        cJSON_AddNumberToObject(o, "last_t", pd->last_t);
+        cJSON_AddNumberToObject(o, "last_dev", pd->last_dev);
+        if (kon) {
+            cJSON_AddNumberToObject(o, "kcal_today", pd->kcal10 / 10.0);
+            cJSON_AddBoolToObject(o, "kcal_known", pd->known);
+            cJSON_AddNumberToObject(o, "kcal_goal", pets_goal(p));
+        }
+        cJSON_AddItemToArray(pl, o);
+    }
+    cJSON_AddBoolToObject(j, "kcal_on", kon);
+    // changes with every change of names, photos, profiles, food or chips: the app reloads /api/cat and /api/food only then
+    cJSON_AddNumberToObject(j, "v", catinfo_version() + pets_version() + catinfo_chips_version());
     cJSON_AddBoolToObject(j, "paired", have);
     cJSON_AddBoolToObject(j, "online", have && d.online);
     cJSON_AddBoolToObject(j, "decoded", have && d.decoded);
@@ -214,11 +261,10 @@ static esp_err_t h_state(httpd_req_t *req)
     cJSON_AddStringToObject(j, "close_delay", have ? delay_name(d.close_delay_ms) : "unknown");
     cJSON_AddNumberToObject(j, "tare_acks", hub_tare_acks());
     cJSON_AddNumberToObject(j, "pairing", hub_pairing_remaining());
-    bool known;
-    int32_t k10 = pets_kcal_today10(dev, &known);
-    cJSON_AddNumberToObject(j, "kcal_today", k10 / 10.0);
-    cJSON_AddBoolToObject(j, "kcal_known", known);
-    cJSON_AddNumberToObject(j, "kcal_goal", pets_goal(dev));
+    if (kon) {   // this feeder: all own animals together
+        cJSON_AddNumberToObject(j, "kcal_today", sum.dev[dev].kcal10 / 10.0);
+        cJSON_AddBoolToObject(j, "kcal_known", sum.dev[dev].known);
+    }
     cJSON_AddNumberToObject(j, "now", (double)time(NULL));
     cJSON_AddStringToObject(j, "version", ota_version());   // firmware of the hub
     return send_json(req, j);
@@ -241,7 +287,7 @@ static esp_err_t h_events(httpd_req_t *req)
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     static catlog_entry_t batch[48];          // static: keep the httpd task stack small (RAM is tight)
-    static char out[48 * 180 + 8];
+    static char out[48 * 200 + 8];
     uint32_t skip = 0;
     bool first = true;
     httpd_resp_send_chunk(req, "[", 1);
@@ -262,8 +308,8 @@ static esp_err_t h_events(httpd_req_t *req)
                 snprintf(chip, sizeof chip, ",\"chip\":\"%02x%02x%02x%02x%02x%02x%02x\"", e->chip[0], e->chip[1],
                          e->chip[2], e->chip[3], e->chip[4], e->chip[5], e->chip[6]);
             pos += snprintf(out + pos, sizeof out - pos,
-                            "%s{\"t\":%lld,\"dev\":%d,\"action\":%u,\"secs\":%u,\"l_from\":%.1f,\"l_to\":%.1f,\"r_from\":%.1f,\"r_to\":%.1f%s%s}",
-                            first ? "" : ",", (long long)e->unix_t, di, e->action, e->secs, lf, lt, rf, rt,
+                            "%s{\"t\":%lld,\"dev\":%d,\"pet\":%d,\"action\":%u,\"secs\":%u,\"l_from\":%.1f,\"l_to\":%.1f,\"r_from\":%.1f,\"r_to\":%.1f%s%s}",
+                            first ? "" : ",", (long long)e->unix_t, di, pets_meal_pet(e), e->action, e->secs, lf, lt, rf, rt,
                             e->big_bowl ? ",\"big\":1" : "", chip);
             first = false;
         }
@@ -391,6 +437,7 @@ static esp_err_t send_settings(httpd_req_t *req)
     cJSON_AddBoolToObject(j, "wet_r", s.wet[1]);
     cJSON_AddBoolToObject(j, "sd_archive", s.sd_archive);
     cJSON_AddBoolToObject(j, "ota_allowed", s.ota_allowed);
+    cJSON_AddBoolToObject(j, "kcal_on", s.kcal_on);
     return send_json(req, j);
 }
 
@@ -411,6 +458,7 @@ static esp_err_t h_settings_set(httpd_req_t *req)
         get_bool(in, "wet_r", &s.wet[1]);
         get_bool(in, "sd_archive", &s.sd_archive);
         get_bool(in, "ota_allowed", &s.ota_allowed);
+        get_bool(in, "kcal_on", &s.kcal_on);
         settings_set(&s);
         storage_settings_changed();
         cJSON_Delete(in);
@@ -438,6 +486,8 @@ static esp_err_t h_storage(httpd_req_t *req)
     cJSON_AddNumberToObject(j, "flash_capacity", 1024 * 1024 / CATLOG_REC_SIZE - 4096 / CATLOG_REC_SIZE);
     cJSON_AddStringToObject(j, "version", ota_version());
     cJSON_AddStringToObject(j, "build", ota_build_id());
+    cJSON_AddNumberToObject(j, "heap_free", (double)esp_get_free_heap_size());       // diagnosis: RAM is tight
+    cJSON_AddNumberToObject(j, "heap_min", (double)esp_get_minimum_free_heap_size());
     cJSON_AddBoolToObject(j, "ota_allowed", s.ota_allowed);
     return send_json(req, j);
 }
@@ -476,74 +526,140 @@ static esp_err_t h_update(httpd_req_t *req)
     return r;
 }
 
-// ---------------------------------------------------------------- animal: name, photo, profile, food (one per feeder)
-static esp_err_t send_cat_dev(httpd_req_t *req, int dev)
+// ---------------------------------------------------------------- animals (name, photo, profile, chips) and food per feeder
+static void add_chip_hex(cJSON *arr, const uint8_t chip[7])
+{
+    char hex[15];
+    for (int b = 0; b < 7; b++) snprintf(hex + 2 * b, 3, "%02x", chip[b]);
+    cJSON_AddItemToArray(arr, cJSON_CreateString(hex));
+}
+
+static esp_err_t send_cat_pet(httpd_req_t *req, int pet)
 {
     char name[CATINFO_NAME_MAX];
-    catinfo_get_name(dev, name, sizeof name);
+    catinfo_get_name(pet, name, sizeof name);
     pet_t p;
-    pets_get(dev, &p);
+    pets_get(pet, &p);
     cJSON *j = cJSON_CreateObject();
-    cJSON_AddNumberToObject(j, "dev", dev);
+    cJSON_AddNumberToObject(j, "pet", pet);
     cJSON_AddStringToObject(j, "name", name);
-    cJSON_AddBoolToObject(j, "photo", catinfo_photo_len(dev, CATINFO_JPG) > 0);
-    cJSON_AddBoolToObject(j, "thumb", catinfo_photo_len(dev, CATINFO_THUMB) > 0);
-    cJSON_AddNumberToObject(j, "v", catinfo_version() + pets_version());
-    cJSON_AddNumberToObject(j, "jpg_max", (double)catinfo_jpg_max(dev));
+    cJSON_AddBoolToObject(j, "photo", catinfo_photo_len(pet, CATINFO_JPG) > 0);
+    cJSON_AddBoolToObject(j, "thumb", catinfo_photo_len(pet, CATINFO_THUMB) > 0);
+    cJSON_AddNumberToObject(j, "v", catinfo_version() + pets_version() + catinfo_chips_version());
+    cJSON_AddNumberToObject(j, "jpg_max", (double)catinfo_jpg_max(pet));
     cJSON_AddStringToObject(j, "species", species_name(p.species));
     cJSON_AddNumberToObject(j, "weight_g", p.weight_g);
     cJSON_AddNumberToObject(j, "factor_pct", p.factor_pct);
     cJSON_AddNumberToObject(j, "goal_set", p.goal_kcal);          // 0 = computed
-    cJSON_AddNumberToObject(j, "goal", pets_goal(dev));
-    cJSON *food = cJSON_AddArrayToObject(j, "food");              // per bowl: list of {since, kcal (per 100 g), name}, oldest first
-    for (int b = 0; b < 2; b++) {
-        cJSON *arr = cJSON_CreateArray();
-        for (int i = 0; i < PETS_FOOD_HIST && p.food[b][i].since; i++) {
-            cJSON *o = cJSON_CreateObject();
-            cJSON_AddNumberToObject(o, "since", p.food[b][i].since);
-            cJSON_AddNumberToObject(o, "kcal", p.food[b][i].kcal10 / 10.0);
-            cJSON_AddStringToObject(o, "name", p.food[b][i].name);
-            cJSON_AddItemToArray(arr, o);
-        }
-        cJSON_AddItemToArray(food, arr);
-    }
+    cJSON_AddNumberToObject(j, "goal", pets_goal(pet));
+    cJSON *ch = cJSON_AddArrayToObject(j, "chips");
+    catinfo_chip_t c[CATINFO_CHIPS];
+    int n = catinfo_chips(c);
+    for (int i = 0; i < n; i++) if (c[i].pet == pet) add_chip_hex(ch, c[i].chip);
     return send_json(req, j);
 }
 
-static esp_err_t send_cat(httpd_req_t *req) { return send_cat_dev(req, query_dev(req)); }
+static esp_err_t send_cat(httpd_req_t *req) { return send_cat_pet(req, query_pet(req)); }
 
 static esp_err_t h_cat_get(httpd_req_t *req) { return send_cat(req); }
 
-// POST /api/cat?dev=N  {name?, species? ("cat"/"dog"), weight_g?, factor_pct?, goal_set?, food?: {bowl, kcal, name, since?}}
+// POST /api/cat?pet=N  {pet? (-1 = new animal in the first free place), name?, species? ("cat"/"dog"), weight_g?,
+//                       factor_pct?, goal_set?}
 static esp_err_t h_cat_set(httpd_req_t *req)
 {
     cJSON *in = read_json(req);
-    const int dev = body_dev(req, in);
     bool ok = in != NULL;
+    cJSON *pj = in ? cJSON_GetObjectItem(in, "pet") : NULL;
+    int pet = query_pet(req);
     cJSON *n = in ? cJSON_GetObjectItem(in, "name") : NULL;
-    if (ok && n) ok = cJSON_IsString(n) && n->valuestring[0] && catinfo_set_name(dev, n->valuestring);
+    if (ok && cJSON_IsNumber(pj)) {
+        pet = pj->valueint;
+        if (pet == -1) {   // new animal: needs a name
+            pet = -2;
+            for (int i = 0; i < PETS_MAX && pet < 0; i++) if (!catinfo_pet_exists(i)) pet = i;
+            ok = pet >= 0 && cJSON_IsString(n) && n->valuestring[0];
+            if (ok) pets_clear(pet);
+        } else ok = pet >= 0 && pet < PETS_MAX;
+    }
+    if (ok && n) ok = cJSON_IsString(n) && n->valuestring[0] && catinfo_set_name(pet, n->valuestring);
     cJSON *sp = in ? cJSON_GetObjectItem(in, "species") : NULL, *w = in ? cJSON_GetObjectItem(in, "weight_g") : NULL;
     cJSON *fa = in ? cJSON_GetObjectItem(in, "factor_pct") : NULL, *go = in ? cJSON_GetObjectItem(in, "goal_set") : NULL;
     if (ok && (sp || w || fa || go)) {
         pet_t p;
-        pets_get(dev, &p);
+        pets_get(pet, &p);
         if (sp) { ok = cJSON_IsString(sp) && (!strcmp(sp->valuestring, "cat") || !strcmp(sp->valuestring, "dog")); if (ok) p.species = !strcmp(sp->valuestring, "dog") ? PET_DOG : PET_CAT; }
         if (ok && w) { ok = cJSON_IsNumber(w) && w->valuedouble >= 0 && w->valuedouble <= 65000; if (ok) p.weight_g = (uint16_t)w->valuedouble; }
         if (ok && fa) { ok = cJSON_IsNumber(fa); if (ok) p.factor_pct = (uint8_t)(fa->valuedouble < 0 ? 0 : fa->valuedouble > 255 ? 255 : fa->valuedouble); }
         if (ok && go) { ok = cJSON_IsNumber(go) && go->valuedouble >= 0 && go->valuedouble <= 9000; if (ok) p.goal_kcal = (uint16_t)go->valuedouble; }
-        ok = ok && pets_set_profile(dev, p.species, p.weight_g, p.factor_pct, p.goal_kcal);
+        ok = ok && pets_set_profile(pet, p.species, p.weight_g, p.factor_pct, p.goal_kcal);
     }
-    cJSON *f = in ? cJSON_GetObjectItem(in, "food") : NULL;
-    if (ok && f) {
-        cJSON *b = cJSON_GetObjectItem(f, "bowl"), *k = cJSON_GetObjectItem(f, "kcal"), *fn = cJSON_GetObjectItem(f, "name");
-        cJSON *si = cJSON_GetObjectItem(f, "since");
-        ok = cJSON_IsNumber(b) && cJSON_IsNumber(k) && k->valuedouble >= 0 && k->valuedouble <= 900 && cJSON_IsString(fn) &&
+    cJSON_Delete(in);
+    if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Angaben ungueltig");
+    return send_cat_pet(req, pet);
+}
+
+// Delete an animal: POST {"pet": N}. Name, photo, profile and its chips go; the history stays.
+static esp_err_t h_pet_delete(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *p = in ? cJSON_GetObjectItem(in, "pet") : NULL;
+    bool ok = cJSON_IsNumber(p) && p->valueint >= 0 && p->valueint < PETS_MAX;
+    if (ok) {
+        catinfo_chips_drop_pet(p->valueint);
+        pets_clear(p->valueint);
+        catinfo_photo_clear(p->valueint);
+        ok = catinfo_set_name(p->valueint, "");
+    }
+    cJSON_Delete(in);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "ok", ok);
+    return send_json(req, j);
+}
+
+static esp_err_t send_food(httpd_req_t *req, int dev)
+{
+    feeder_food_t *f = malloc(sizeof *f);
+    if (!f) return httpd_resp_send_500(req);
+    pets_food_get(dev, f);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "dev", dev);
+    cJSON_AddNumberToObject(j, "v", pets_version());
+    cJSON *food = cJSON_AddArrayToObject(j, "food");   // per bowl: list of {since, kcal (per 100 g), name}, oldest first
+    for (int b = 0; b < 2; b++) {
+        cJSON *arr = cJSON_CreateArray();
+        for (int i = 0; i < PETS_FOOD_HIST && f->food[b][i].since; i++) {
+            cJSON *o = cJSON_CreateObject();
+            cJSON_AddNumberToObject(o, "since", f->food[b][i].since);
+            cJSON_AddNumberToObject(o, "kcal", f->food[b][i].kcal10 / 10.0);
+            cJSON_AddStringToObject(o, "name", f->food[b][i].name);
+            cJSON_AddItemToArray(arr, o);
+        }
+        cJSON_AddItemToArray(food, arr);
+    }
+    free(f);
+    return send_json(req, j);
+}
+
+static esp_err_t h_food_get(httpd_req_t *req) { return send_food(req, query_dev(req)); }
+
+// POST /api/food?dev=N  {bowl, kcal, name, since?}  new food (or correction within 10 min of an entry)
+//                       {bowl, delete: since}        removes a wrong entry of the history
+static esp_err_t h_food_set(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    const int dev = body_dev(req, in);
+    cJSON *b = in ? cJSON_GetObjectItem(in, "bowl") : NULL, *del = in ? cJSON_GetObjectItem(in, "delete") : NULL;
+    bool ok = cJSON_IsNumber(b);
+    if (ok && del) ok = cJSON_IsNumber(del) && pets_food_delete(dev, b->valueint, (uint32_t)del->valuedouble);
+    else if (ok) {
+        cJSON *k = cJSON_GetObjectItem(in, "kcal"), *fn = cJSON_GetObjectItem(in, "name"), *si = cJSON_GetObjectItem(in, "since");
+        ok = cJSON_IsNumber(k) && k->valuedouble >= 0 && k->valuedouble <= 900 && cJSON_IsString(fn) &&
              pets_set_food(dev, b->valueint, cJSON_IsNumber(si) ? (uint32_t)si->valuedouble : 0,
                            (uint16_t)(k->valuedouble * 10 + 0.5), fn->valuestring);
     }
     cJSON_Delete(in);
-    if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Angaben ungueltig");
-    return send_cat_dev(req, dev);
+    if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Futter ungueltig");
+    return send_food(req, dev);
 }
 
 // Pairing a further feeder from the app: POST {"seconds": 120} (0 = close)
@@ -561,7 +677,7 @@ static esp_err_t h_pair(httpd_req_t *req)
     return send_json(req, j);
 }
 
-// Unpair one feeder: POST {"dev": N}. Its history stays; name, photo, profile and food are cleared.
+// Unpair one feeder: POST {"dev": N}. Its history stays; its food list is cleared (the animals stay).
 static esp_err_t h_forget(httpd_req_t *req)
 {
     cJSON *in = read_json(req);
@@ -569,9 +685,7 @@ static esp_err_t h_forget(httpd_req_t *req)
     bool ok = cJSON_IsNumber(d) && d->valueint >= 0 && d->valueint < HUB_MAX_DEVS;
     if (ok) {
         hub_forget(d->valueint);
-        pets_clear(d->valueint);
-        catinfo_set_name(d->valueint, "");
-        catinfo_photo_clear(d->valueint);
+        pets_food_clear(d->valueint);
     }
     cJSON_Delete(in);
     cJSON *j = cJSON_CreateObject();
@@ -579,7 +693,7 @@ static esp_err_t h_forget(httpd_req_t *req)
     return send_json(req, j);
 }
 
-// Chip names: GET -> [{chip, name}], POST {chip: "14 hex digits", name: ""=remove}
+// Chips: GET -> [{chip, name, pet}], POST {chip: "14 hex digits", pet: N (-1 = remove)} or {chip, name: ""=remove}
 static esp_err_t send_chips(httpd_req_t *req)
 {
     catinfo_chip_t c[CATINFO_CHIPS];
@@ -591,6 +705,7 @@ static esp_err_t send_chips(httpd_req_t *req)
         cJSON *o = cJSON_CreateObject();
         cJSON_AddStringToObject(o, "chip", hex);
         cJSON_AddStringToObject(o, "name", c[i].name);
+        cJSON_AddNumberToObject(o, "pet", c[i].pet);
         cJSON_AddItemToArray(j, o);
     }
     return send_json(req, j);
@@ -602,14 +717,18 @@ static esp_err_t h_chips_set(httpd_req_t *req)
 {
     cJSON *in = read_json(req);
     cJSON *c = in ? cJSON_GetObjectItem(in, "chip") : NULL, *n = in ? cJSON_GetObjectItem(in, "name") : NULL;
+    cJSON *pj = in ? cJSON_GetObjectItem(in, "pet") : NULL;
     uint8_t chip[7];
-    bool ok = cJSON_IsString(c) && strlen(c->valuestring) == 14 && cJSON_IsString(n);
+    bool ok = cJSON_IsString(c) && strlen(c->valuestring) == 14 && (cJSON_IsString(n) || cJSON_IsNumber(pj));
     for (int b = 0; ok && b < 7; b++) {
         unsigned v;
         ok = sscanf(c->valuestring + 2 * b, "%2x", &v) == 1;
         chip[b] = (uint8_t)v;
     }
-    ok = ok && catinfo_chip_set(chip, n->valuestring);
+    if (ok && cJSON_IsNumber(pj))
+        ok = pj->valueint < PETS_MAX && (pj->valueint < 0 || catinfo_pet_exists(pj->valueint)) &&
+             catinfo_chip_assign(chip, pj->valueint);
+    else ok = ok && catinfo_chip_set(chip, n->valuestring);
     cJSON_Delete(in);
     if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Chip/Name ungueltig");
     return send_chips(req);
@@ -617,7 +736,7 @@ static esp_err_t h_chips_set(httpd_req_t *req)
 
 static esp_err_t h_photo_get(httpd_req_t *req)
 {
-    const int dev = query_dev(req);
+    const int dev = query_pet(req);
     size_t len = catinfo_photo_len(dev, CATINFO_JPG);
     if (!len) return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "kein Foto");
     httpd_resp_set_type(req, "image/jpeg");
@@ -636,7 +755,7 @@ static esp_err_t h_photo_set(httpd_req_t *req)
 {
     char q[48], kind[8] = "jpg";
     if (httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK) httpd_query_key_value(q, "kind", kind, sizeof kind);
-    const int dev = query_dev(req);
+    const int dev = query_pet(req);
     catinfo_kind_t k = strcmp(kind, "thumb") == 0 ? CATINFO_THUMB : CATINFO_JPG;
     if (!catinfo_photo_begin(dev, k, req->content_len))
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Foto zu gross oder falsches Format");
@@ -659,7 +778,7 @@ static esp_err_t h_photo_set(httpd_req_t *req)
 
 static esp_err_t h_photo_delete(httpd_req_t *req)
 {
-    if (!catinfo_photo_clear(query_dev(req))) return httpd_resp_send_500(req);
+    if (!catinfo_photo_clear(query_pet(req))) return httpd_resp_send_500(req);
     return send_cat(req);
 }
 
@@ -859,7 +978,7 @@ static esp_err_t h_mqtt_save(httpd_req_t *req)
 void web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 32;
+    cfg.max_uri_handlers = 36;
     cfg.recv_wait_timeout = 15;   // firmware upload over a busy radio
     cfg.stack_size = 6144;
     cfg.lru_purge_enable = true;
@@ -895,13 +1014,16 @@ void web_start(void)
         {.uri = "/api/photo", .method = HTTP_DELETE, .handler = h_photo_delete},
         {.uri = "/api/pair", .method = HTTP_POST, .handler = h_pair},
         {.uri = "/api/forget", .method = HTTP_POST, .handler = h_forget},
+        {.uri = "/api/pet/delete", .method = HTTP_POST, .handler = h_pet_delete},
+        {.uri = "/api/food", .method = HTTP_GET, .handler = h_food_get},
+        {.uri = "/api/food", .method = HTTP_POST, .handler = h_food_set},
         {.uri = "/futter.json", .method = HTTP_GET, .handler = h_futter},
         {.uri = "/mqtt", .method = HTTP_GET, .handler = h_mqtt_page},
         {.uri = "/mqtt", .method = HTTP_POST, .handler = h_mqtt_save},
         {.uri = "/wifi", .method = HTTP_GET, .handler = h_setup_page},
         {.uri = "/wifi", .method = HTTP_POST, .handler = h_setup_save},
     };
-    _Static_assert(sizeof uris / sizeof uris[0] <= 32, "raise max_uri_handlers");
+    _Static_assert(sizeof uris / sizeof uris[0] <= 36, "raise max_uri_handlers");
     for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) httpd_register_uri_handler(srv, &uris[i]);
     ESP_LOGI(TAG, "http server running");
 }

@@ -3,6 +3,23 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 2.1.0 – 2026-12-02
+**Tiere nach Chipnummer, gemeinsame Seite, Kalorien-Schalter.** Firmware 1.5.0 (per WLAN installierbar, die
+Partitionstabelle bleibt gleich). Milow, ihr Chip, Profil, Futter und Verlauf werden beim ersten Start übernommen.
+- **Tier und Napf getrennt:** Ein Tier kann mehrere Näpfe haben, an einem Napf können mehrere Tiere fressen. Jede
+  Mahlzeit gehört dem Tier ihres Chips, egal an welchem Napf. Tiere anlegen, löschen und Chips zuordnen in der App.
+- **Gemeinsame Seite** ab zwei Tieren: wer heute wie viel frisst, wer wann an welchem Napf war, wer im Schnitt der
+  letzten 7 Tage mehr oder weniger als empfohlen frisst, gemeinsame Zahlen. Am Display die neue Seite „Heute“
+  (je Tier ein Balken, rot über 110 % des Ziels). In Home Assistant ist jedes Tier ein eigenes Gerät.
+- **Futterverlauf je Napf und Schale:** bis zu 10 Wechsel mit Datum, ein Wechsel lässt sich nachtragen (wird nach
+  Zeit einsortiert) oder löschen; jede Mahlzeit rechnet mit dem Futter, das damals in der Schale dieses Napfs war.
+- **Kalorien-Tracking ist ein Schalter** (Einstellungen, ab Werk aus). Aus: keine Futterauswahl, keine Kalorien in
+  App, Display und Home Assistant (die Entitäten verschwinden).
+- Home Assistant: das Tagesziel gehört jetzt zum Tier (Entität „Kalorienziel erreicht“ am Napf entfällt),
+  `meal` meldet `pet` und `pet_name`. `/api/storage` meldet den freien Arbeitsspeicher.
+- Tests: neu `tools/test_pets.sh` (Übernahme 1.4, Futterverlauf, kcal je Tier nach Chip), Chip-Zuordnung in
+  `tools/test_catinfo.sh`, Tiere und Schalter in `tools/test_mqtt_ha.sh`, Display-Szenen 22c und 26–29.
+
 ## 2.0.1 – 2026-12-02
 Firmware 1.4.1: nur die eingebettete Web-App ist neu, sonst wie 1.4.0 (per WLAN installierbar).
 - **Beispielhund Ayla:** Der Hund in Demo, Tests und Bildern heißt jetzt Ayla (vorher „Bello“) und ist einem echten Hund

@@ -18,7 +18,8 @@
 | Display-Oberfläche | `tools/display_sim` (echte `ui_hub.c` mit LVGL am PC): alle Seiten, keine abgeschnittenen Texte | Ablesbarkeit am echten Display, Touch |
 | Augen | `tools/eye_preview.c`: alle Zustände; Rechenzeit gemessen (≈ 1,7 Mio. Befehle je Auge am PC) | Bildrate am C6, Lage hinter der Brille (Vorzeichen in `eye_cx()`) |
 | Statistik, Lieblingsschale | `tools/test_catstats.sh`: Display = Formeln der Web-App, auch mit Zufallsverläufen aus `tools/gen_catstats_events.py` (große Schale, fremde Chips) | – |
-| Name/Foto-Speicher | `tools/test_catinfo.sh`: A/B-Plätze, Abbruch, Stromausfall an jeder Stelle, 128-KB- und 256-KB-Partition | – |
+| Name/Foto/Chip-Speicher | `tools/test_catinfo.sh`: A/B-Plätze, Abbruch, Stromausfall an jeder Stelle, 128-KB- und 256-KB-Partition, Chip → Tier, Übernahme aus 1.4 | – |
+| Tiere, Futterverlauf | `tools/test_pets.sh`: Übernahme aus 1.4, Futterverlauf sortiert/Korrektur/Löschen, kcal je Tier nach Chip an mehreren Näpfen, Cache | – |
 | MQTT | `tools/test_mqtt_ha.sh`: Discovery, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients | echter Broker, Home Assistant |
 | Web-App | `tools/webtest/run.sh`: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen; `test_neu.mjs`: Speicher, Firmware-Update, große Schale, Chips; `test_tiere.mjs`: Hund/Katze, Futter, Kalorien, Kontrast im Hunde- und Misch-Look hell/dunkel | Safari/iPhone als Home-Bildschirm-App |
 | Gehäuse (Steckteile) | Wandstärken (`wall_check.py`), Einsteck-Simulation + Dehnung, keine Überschneidung Steckteil/Grundkörper außer den gewollten Quetschrippen, Stützen nicht in Hohlräumen (`bambu/support_check.py`), Bambu Studio slict alle 4 P1S-Projekte | **gedruckt und zusammengebaut (30.11.2026, Fotos im README)** – Passungen im Einzelnen noch nicht ausgewertet |

@@ -11,6 +11,7 @@ typedef struct {
     bool wet[2];                     // wet-food bowl: once empty, its eye copies the other eye
     bool sd_archive;                 // copy the history to the SD card (nothing old gets overwritten)
     bool ota_allowed;                // accept firmware updates uploaded over Wi-Fi
+    bool kcal_on;                    // calorie tracking (since 1.5.0, default off): food choice, kcal everywhere
 } settings_t;
 
 void settings_init(void);

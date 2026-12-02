@@ -17,6 +17,7 @@
 #include "hub.h"
 #include "kcal.h"
 #include "pets.h"
+#include "settings.h"
 #include "mqtt_client.h"
 #include "nvs.h"
 
@@ -34,23 +35,49 @@ static char s_base[40];       // opencatfeed/xxxxxx
 static mqtt_cfg_t s_cfg;      // the client keeps pointers to these strings
 static char s_lwt[64];
 
-// publisher state (task), per feeder
-static char *s_last[HUB_MAX_DEVS];
-static TickType_t s_last_full[HUB_MAX_DEVS];
+// publisher state (task), per unit: feeders 0..3, animals PET_UNIT+0..3
+#define PET_UNIT 10
+#define UNITS (PET_UNIT + PETS_MAX)
+static char *s_last[UNITS];
+static TickType_t s_last_full[UNITS];
 static bool s_was_conn;
 static uint32_t s_meal_seq;   // newest log entry already looked at (0 = none yet)
-static uint32_t s_disco_key[HUB_MAX_DEVS];   // name/species/paired state the discovery was sent for (0 = none)
+static uint32_t s_disco_key[UNITS];   // state the discovery was sent for (0 = none)
 
-// Feeder 1 keeps the ids and topics of the single-feeder firmware; feeder N > 1 gets "_nN" / "/nN"
+// Feeder 1 keeps the ids and topics of the single-feeder firmware; feeder N > 1 gets "_nN" / "/nN";
+// animal N (since 1.5.0, own device) "_tierN" / "/tierN"
 static void dev_id(int dev, char *out, size_t n)
 {
-    if (dev == 0) snprintf(out, n, "%s", s_id);
+    if (dev >= PET_UNIT) snprintf(out, n, "%s_tier%d", s_id, dev - PET_UNIT + 1);
+    else if (dev == 0) snprintf(out, n, "%s", s_id);
     else snprintf(out, n, "%s_n%d", s_id, dev + 1);
 }
 static void dev_base(int dev, char *out, size_t n)
 {
-    if (dev == 0) snprintf(out, n, "%s", s_base);
+    if (dev >= PET_UNIT) snprintf(out, n, "%s/tier%d", s_base, dev - PET_UNIT + 1);
+    else if (dev == 0) snprintf(out, n, "%s", s_base);
     else snprintf(out, n, "%s/n%d", s_base, dev + 1);
+}
+
+static bool kcal_on(void)
+{
+    settings_t st;
+    settings_get(&st);
+    return st.kcal_on;
+}
+
+// "Milow & Ayla": names of the animals of a bit mask
+static void names_of(uint8_t mask, char *out, size_t n)
+{
+    out[0] = 0;
+    for (int p = 0; p < PETS_MAX; p++) {
+        if (!(mask >> p & 1)) continue;
+        char nm[CATINFO_NAME_MAX];
+        catinfo_get_name(p, nm, sizeof nm);
+        size_t l = strlen(out), need = strlen(nm) + (l ? 3 : 0);
+        if (l + need + 1 > n) break;   // no room: leave the name out rather than cut a character in half
+        snprintf(out + l, n - l, "%s%s", l ? " & " : "", nm);
+    }
 }
 
 // ---------------------------------------------------------------- config (NVS "mqtt")
@@ -104,7 +131,7 @@ static double r1(float v) { return roundf(v * 10.0f) / 10.0; }
 static void disco(esp_mqtt_client_handle_t c, int dev, const char *devname, const char *comp, const char *obj, const char *name,
                   const char *extra)
 {
-    char topic[128], *p, id[28];
+    char topic[128], *p, id[40];
     dev_id(dev, id, sizeof id);
     snprintf(topic, sizeof topic, "homeassistant/%s/%s/%s/config", comp, id, obj);
     if (!devname) {   // remove the entity (feeder forgotten)
@@ -112,7 +139,7 @@ static void disco(esp_mqtt_client_handle_t c, int dev, const char *devname, cons
         return;
     }
     cJSON *j = cJSON_CreateObject();
-    char uid[56];
+    char uid[80];
     snprintf(uid, sizeof uid, "%s_%s", id, obj);
     cJSON_AddStringToObject(j, "name", name);
     cJSON_AddStringToObject(j, "unique_id", uid);
@@ -124,7 +151,7 @@ static void disco(esp_mqtt_client_handle_t c, int dev, const char *devname, cons
     cJSON_AddItemToArray(ids, cJSON_CreateString(id));
     cJSON_AddStringToObject(dv, "name", devname);
     cJSON_AddStringToObject(dv, "manufacturer", "OpenCatFeed");
-    cJSON_AddStringToObject(dv, "model", "Hub für Feeder Connect (ESP32-C6)");
+    cJSON_AddStringToObject(dv, "model", dev >= PET_UNIT ? "Tier (OpenCatFeed)" : "Hub für Feeder Connect (ESP32-C6)");
     cJSON_AddStringToObject(dv, "configuration_url", "http://opencatfeed.local/");
     p = cJSON_PrintUnformatted(j);
     cJSON_Delete(j);
@@ -146,13 +173,17 @@ static void disco(esp_mqtt_client_handle_t c, int dev, const char *devname, cons
 // Discovery of one feeder; gone = remove its entities
 static void publish_discovery(esp_mqtt_client_handle_t c, int dev, bool gone)
 {
-    char st[80], x[420], b[48], dn[80], name[CATINFO_NAME_MAX];
+    char st[80], x[420], b[48], dn[160], name[120];
     dev_base(dev, b, sizeof b);
     snprintf(st, sizeof st, "%s/state", b);
-    catinfo_get_name(dev, name, sizeof name);
-    pet_t pt;
-    pets_get(dev, &pt);
-    const bool dog = pt.species == PET_DOG;
+    pets_summary_t sum;
+    pets_summary(&sum);
+    const uint8_t mask = sum.dev[dev].pets & sum.pets;
+    names_of(mask, name, sizeof name);
+    bool dog = mask != 0;   // "Hund am Napf" when only dogs eat here
+    for (int p = 0; p < PETS_MAX; p++)
+        if (mask >> p & 1) { pet_t pt; pets_get(p, &pt); dog &= pt.species == PET_DOG; }
+    const bool kon = kcal_on();
     if (dev == 0 && !name[0]) snprintf(dn, sizeof dn, "OpenCatFeed");
     else if (dev == 0) snprintf(dn, sizeof dn, "OpenCatFeed %s", name);
     else snprintf(dn, sizeof dn, "OpenCatFeed Napf %d%s%s", dev + 1, name[0] ? " " : "", name);
@@ -183,15 +214,23 @@ static void publish_discovery(esp_mqtt_client_handle_t c, int dev, bool gone)
     disco(c, "binary_sensor", "cat", dog ? "Hund am Napf" : "Katze am Napf",
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ 'ON' if value_json.cat_present else 'OFF' }}\",\"device_class\":\"occupancy\",\"icon\":\"%s\"",
             st, dog ? "mdi:dog" : "mdi:cat"));
-    disco(c, "sensor", "kcal_today", "Kalorien heute",
-          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_today | default(none) }}\",\"unit_of_measurement\":\"kcal\","
-            "\"state_class\":\"measurement\",\"icon\":\"mdi:fire\"", st));
-    disco(c, "sensor", "kcal_goal_pct", "Kalorienziel erreicht",
-          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_goal_pct | default(none) }}\",\"unit_of_measurement\":\"%%\","
-            "\"state_class\":\"measurement\",\"icon\":\"mdi:target\"", st));
-    disco(c, "sensor", "last_meal_kcal", "Kalorien letzte Mahlzeit",
-          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.last_meal_kcal | default(none) }}\",\"unit_of_measurement\":\"kcal\","
-            "\"icon\":\"mdi:food\"", st));
+    // calories (only with calorie tracking on): all own animals at this feeder together; the goal is per animal
+    {
+        const char *KN = kon ? DN : NULL;
+#undef disco
+#define disco(c, comp, obj, nm, extra) disco(c, dev, KN, comp, obj, nm, extra)
+        disco(c, "sensor", "kcal_today", "Kalorien heute",
+              S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_today | default(none) }}\",\"unit_of_measurement\":\"kcal\","
+                "\"state_class\":\"measurement\",\"icon\":\"mdi:fire\"", st));
+        disco(c, "sensor", "last_meal_kcal", "Kalorien letzte Mahlzeit",
+              S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.last_meal_kcal | default(none) }}\",\"unit_of_measurement\":\"kcal\","
+                "\"icon\":\"mdi:food\"", st));
+#undef disco
+#define disco(c, comp, obj, nm, extra) disco(c, dev, DN, comp, obj, nm, extra)
+    }
+#undef disco
+    disco(c, dev, NULL, "sensor", "kcal_goal_pct", "", "");   // 1.4.x: goal per feeder, now per animal
+#define disco(c, comp, obj, nm, extra) disco(c, dev, DN, comp, obj, nm, extra)
     disco(c, "binary_sensor", "online", "Napf verbunden",
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ 'ON' if value_json.online else 'OFF' }}\",\"device_class\":\"connectivity\","
             "\"entity_category\":\"diagnostic\"", st));
@@ -207,26 +246,84 @@ static void publish_discovery(esp_mqtt_client_handle_t c, int dev, bool gone)
 #undef disco
 }
 
-// Discovery for every feeder whose pairing, name or species changed (also removes forgotten ones)
+// Discovery of one animal (own device named like the animal); gone = remove its entities
+static void publish_discovery_pet(esp_mqtt_client_handle_t c, int pet, bool gone)
+{
+    char st[80], x[420], b[48], name[CATINFO_NAME_MAX];
+    const int u = PET_UNIT + pet;
+    dev_base(u, b, sizeof b);
+    snprintf(st, sizeof st, "%s/state", b);
+    catinfo_get_name(pet, name, sizeof name);
+    pet_t pt;
+    pets_get(pet, &pt);
+    const bool dog = pt.species == PET_DOG;
+    const char *DN = gone ? NULL : name, *KN = gone || !kcal_on() ? NULL : name;
+#define S(fmt, ...) (snprintf(x, sizeof x, fmt, __VA_ARGS__), x)
+    disco(c, u, DN, "sensor", "g_today", "Gefressen heute",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.g_today }}\",\"unit_of_measurement\":\"g\","
+            "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"%s\"", st, dog ? "mdi:dog" : "mdi:cat"));
+    disco(c, u, DN, "sensor", "meals_today", "Mahlzeiten heute",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.meals_today }}\",\"state_class\":\"measurement\","
+            "\"icon\":\"mdi:counter\"", st));
+    disco(c, u, DN, "sensor", "last_meal_time", "Letzte Mahlzeit",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.last_meal_iso | default(none) }}\",\"device_class\":\"timestamp\"", st));
+    disco(c, u, DN, "sensor", "last_feeder", "Letzter Napf",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.last_feeder | default(none) }}\",\"icon\":\"mdi:bowl\"", st));
+    disco(c, u, KN, "sensor", "kcal_today", "Kalorien heute",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_today | default(none) }}\",\"unit_of_measurement\":\"kcal\","
+            "\"state_class\":\"measurement\",\"icon\":\"mdi:fire\"", st));
+    disco(c, u, KN, "sensor", "kcal_goal", "Tagesziel",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_goal | default(none) }}\",\"unit_of_measurement\":\"kcal\","
+            "\"icon\":\"mdi:target\"", st));
+    disco(c, u, KN, "sensor", "kcal_goal_pct", "Kalorienziel erreicht",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_goal_pct | default(none) }}\",\"unit_of_measurement\":\"%%\","
+            "\"state_class\":\"measurement\",\"icon\":\"mdi:target\"", st));
+#undef S
+}
+
+static uint32_t hash_str(uint32_t h, const char *s)
+{
+    for (; *s; s++) h = (h ^ (uint8_t)*s) * 16777619u;
+    return h;
+}
+
+// Discovery for every feeder and animal whose state changed (also removes forgotten feeders and deleted animals)
 static void sync_discovery(esp_mqtt_client_handle_t c, bool all)
 {
+    pets_summary_t sum;
+    pets_summary(&sum);
+    const bool kon = kcal_on();
     for (int d = 0; d < HUB_MAX_DEVS; d++) {
         hub_dev_info_t x;
         bool used = hub_get_dev(d, &x);
-        char name[CATINFO_NAME_MAX];
-        catinfo_get_name(d, name, sizeof name);
-        pet_t p;
-        pets_get(d, &p);
         uint32_t key = 0;
         if (used) {
-            key = 2166136261u ^ p.species;
-            for (const char *s = name; *s; s++) key = (key ^ (uint8_t)*s) * 16777619u;
-            key |= 1;
+            const uint8_t mask = sum.dev[d].pets & sum.pets;
+            char name[120];
+            names_of(mask, name, sizeof name);
+            key = 2166136261u ^ mask ^ (kon ? 0x100u : 0);
+            for (int p = 0; p < PETS_MAX; p++) if (mask >> p & 1) { pet_t pt; pets_get(p, &pt); key = (key ^ pt.species) * 16777619u; }
+            key = hash_str(key, name) | 1;
         }
         if (!all && key == s_disco_key[d]) continue;
         if (used) publish_discovery(c, d, false);
         else if (s_disco_key[d] || all) { if (d) publish_discovery(c, d, true); }   // feeder 1 keeps its entities
         s_disco_key[d] = key;
+    }
+    for (int p = 0; p < PETS_MAX; p++) {
+        const int u = PET_UNIT + p;
+        uint32_t key = 0;
+        if (sum.pets >> p & 1) {
+            char name[CATINFO_NAME_MAX];
+            catinfo_get_name(p, name, sizeof name);
+            pet_t pt;
+            pets_get(p, &pt);
+            key = hash_str((2166136261u ^ pt.species ^ (kon ? 0x100u : 0)) * 16777619u, name) | 1;
+        }
+        if (!all && key == s_disco_key[u]) continue;
+        if (key) publish_discovery_pet(c, p, false);
+        else if (s_disco_key[u] || all) publish_discovery_pet(c, p, true);
+        s_disco_key[u] = key;
     }
 }
 
@@ -240,16 +337,50 @@ static int32_t entry_eaten10(const catlog_entry_t *e, int32_t *l10, int32_t *r10
 
 static int32_t entry_kcal10(const catlog_entry_t *e, int32_t l10, int32_t r10, bool *known)
 {
-    pet_t p;
-    pets_get(e->dev, &p);
-    uint16_t kl = pets_kcal10_at(&p, 0, (uint32_t)e->unix_t), kr = pets_kcal10_at(&p, 1, (uint32_t)e->unix_t);
+    uint16_t kl = pets_food_kcal10(e->dev, 0, (uint32_t)e->unix_t), kr = pets_food_kcal10(e->dev, 1, (uint32_t)e->unix_t);
     *known = !((l10 && !kl) || (r10 && !kr));
     return kcal_meal10(l10, r10, kl, kr);
 }
 
 // State as JSON; returns a malloc'ed string
+static void add_iso(cJSON *j, const char *k, int64_t t)
+{
+    if (t <= 1600000000) return;
+    char iso[32];
+    time_t tt = (time_t)t;
+    struct tm tm;
+    gmtime_r(&tt, &tm);
+    strftime(iso, sizeof iso, "%Y-%m-%dT%H:%M:%S+00:00", &tm);
+    cJSON_AddStringToObject(j, k, iso);
+}
+
+// State of an animal: today and its last meal
+static char *pet_state_json(int pet)
+{
+    pets_summary_t sum;
+    pets_summary(&sum);
+    const pets_day_t *pd = &sum.pet[pet];
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "g_today", pd->g10 / 10.0);
+    cJSON_AddNumberToObject(j, "meals_today", pd->meals);
+    add_iso(j, "last_meal_iso", pd->last_t);
+    if (pd->last_t && pd->last_dev >= 0) cJSON_AddNumberToObject(j, "last_feeder", pd->last_dev + 1);
+    if (kcal_on()) {
+        const uint32_t goal = pets_goal(pet);
+        if (goal) cJSON_AddNumberToObject(j, "kcal_goal", goal);
+        if (pd->known) {
+            cJSON_AddNumberToObject(j, "kcal_today", pd->kcal10 / 10.0);
+            if (goal) cJSON_AddNumberToObject(j, "kcal_goal_pct", (double)lroundf(pd->kcal10 / 10.0f * 100.0f / goal));
+        }
+    }
+    char *s = cJSON_PrintUnformatted(j);
+    cJSON_Delete(j);
+    return s;
+}
+
 static char *state_json(int dev)
 {
+    if (dev >= PET_UNIT) return pet_state_json(dev - PET_UNIT);
     hub_dev_info_t d;
     bool have = hub_get_dev(dev, &d);
     catlog_entry_t m;
@@ -268,23 +399,14 @@ static char *state_json(int dev)
         cJSON_AddNumberToObject(j, "last_meal_g", entry_eaten10(&m, &l10, &r10) / 10.0);
         bool kk;
         int32_t k10 = entry_kcal10(&m, l10, r10, &kk);
-        if (kk) cJSON_AddNumberToObject(j, "last_meal_kcal", k10 / 10.0);
+        if (kk && kcal_on()) cJSON_AddNumberToObject(j, "last_meal_kcal", k10 / 10.0);
         cJSON_AddNumberToObject(j, "last_meal_secs", m.secs);
-        if (m.unix_t > 1600000000) {
-            char iso[32];
-            time_t t = (time_t)m.unix_t;
-            struct tm tm;
-            gmtime_r(&t, &tm);
-            strftime(iso, sizeof iso, "%Y-%m-%dT%H:%M:%S+00:00", &tm);
-            cJSON_AddStringToObject(j, "last_meal_iso", iso);
-        }
+        add_iso(j, "last_meal_iso", m.unix_t);
     }
-    bool known;
-    int32_t today10 = pets_kcal_today10(dev, &known);
-    uint32_t goal = pets_goal(dev);
-    if (known) {
-        cJSON_AddNumberToObject(j, "kcal_today", today10 / 10.0);
-        if (goal) cJSON_AddNumberToObject(j, "kcal_goal_pct", (double)lroundf(today10 / 10.0f * 100.0f / goal));
+    if (kcal_on()) {   // all own animals at this feeder together
+        pets_summary_t sum;
+        pets_summary(&sum);
+        if (sum.dev[dev].known) cJSON_AddNumberToObject(j, "kcal_today", sum.dev[dev].kcal10 / 10.0);
     }
     char *s = cJSON_PrintUnformatted(j);
     cJSON_Delete(j);
@@ -312,7 +434,14 @@ static void publish_meals(void)
         cJSON_AddNumberToObject(j, "eaten_r", r10 / 10.0);
         bool kk;
         int32_t k10 = entry_kcal10(&e[i], l10, r10, &kk);
-        if (kk) cJSON_AddNumberToObject(j, "kcal", k10 / 10.0);
+        if (kk && kcal_on()) cJSON_AddNumberToObject(j, "kcal", k10 / 10.0);
+        const int pet = pets_meal_pet(&e[i]);
+        if (pet >= 0) {   // the animal of the meal (by its chip)
+            char nm[CATINFO_NAME_MAX];
+            catinfo_get_name(pet, nm, sizeof nm);
+            cJSON_AddNumberToObject(j, "pet", pet + 1);
+            cJSON_AddStringToObject(j, "pet_name", nm);
+        }
         static const uint8_t no_chip[7];
         if (memcmp(e[i].chip, no_chip, 7)) {   // the feeder reported the animal's microchip
             char hex[15];
@@ -436,15 +565,19 @@ static void tick(void)
     if (!s_cli || !s_conn) { s_was_conn = false; return; }
     bool fresh = !s_was_conn;
     if (fresh) {   // (re)connected: everything again
-        for (int d = 0; d < HUB_MAX_DEVS; d++) { free(s_last[d]); s_last[d] = NULL; }
+        for (int d = 0; d < UNITS; d++) { free(s_last[d]); s_last[d] = NULL; }
         s_was_conn = true;
     }
     sync_discovery(s_cli, fresh);
     publish_meals();
     TickType_t now = xTaskGetTickCount();
-    for (int d = 0; d < HUB_MAX_DEVS; d++) {
+    pets_summary_t sum;
+    pets_summary(&sum);
+    for (int d = 0; d < UNITS; d++) {
         hub_dev_info_t x;
-        if (d && !hub_get_dev(d, &x)) continue;   // feeder 1 always (as before), the others when paired
+        if (d >= HUB_MAX_DEVS && d < PET_UNIT) continue;
+        if (d >= PET_UNIT && !(sum.pets >> (d - PET_UNIT) & 1)) continue;
+        if (d > 0 && d < HUB_MAX_DEVS && !hub_get_dev(d, &x)) continue;   // feeder 1 always (as before), the others when paired
         char *s = state_json(d);
         if (!s) continue;
         if (!s_last[d] || strcmp(s, s_last[d]) || now - s_last_full[d] > pdMS_TO_TICKS(300000)) {

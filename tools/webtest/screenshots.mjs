@@ -39,13 +39,20 @@ await new Promise(res => srv.once('listening', res));
 const web = `http://127.0.0.1:${srv.address().port}/index.html?demo`;
 for (const [mode, file] of [['hund', 'hund-home'], ['mix', 'mix-home']]) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: 'light' });
+  if (mode === 'mix') await ctx.addInitScript(([p]) => { localStorage.setItem('ocf.photo', JSON.stringify(p)); }, [photo]);
   await ctx.clock.install({ time: new Date('2026-11-22T19:40:00') });
   const pg = await ctx.newPage();
   await pg.goto(web + '=' + mode); await pg.waitForTimeout(900);
   await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
   await pg.screenshot({ path: `${outdir}/${file}.png` });
   if (mode === 'mix') {
+    // since 1.5.0: the shared page of all animals, the food history of a feeder (one change five days ago)
+    await pg.click('nav button[data-tab="alle"]'); await pg.waitForTimeout(300);
+    await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
+    await pg.screenshot({ path: `${outdir}/mix-alle.png` });
     await pg.click('nav button[data-tab="feeder"]'); await pg.waitForTimeout(250);
+    await pg.evaluate(() => { document.getElementById('demo').hidden = true; document.getElementById('futter').scrollIntoView({ block: 'start' }); window.scrollBy(0, -10); });
+    await pg.screenshot({ path: `${outdir}/mix-futterverlauf.png` });
     await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
     await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
     await pg.screenshot({ path: `${outdir}/light-futter.png` });

@@ -70,6 +70,10 @@ bool net_setup_active(void) { return s_state == NET_SETUP; }
 uint8_t net_failed_attempts(void) { return s_retry; }
 bool net_time_valid(void) { return time(NULL) > 1735689600; }   // after 2025-01-01
 
+static volatile bool s_time_synced;
+static void on_time_sync(struct timeval *tv) { (void)tv; s_time_synced = true; }
+bool net_time_synced(void) { return s_time_synced; }
+
 int net_scan_results(char (*out)[33], int max)
 {
     int n = s_scan_n < max ? s_scan_n : max;
@@ -291,6 +295,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         if (!s_sntp_started) {
             s_sntp_started = true;
             esp_sntp_config_t c = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+            c.sync_cb = on_time_sync;
             esp_netif_sntp_init(&c);
         }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_START) {

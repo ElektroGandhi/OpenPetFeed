@@ -224,6 +224,7 @@ nav button { background: none; color: var(--muted); display: flex; flex-directio
   font-size: .78rem; font-weight: 650; padding: 6px 0; }
 nav button svg { width: 28px; height: 28px; }
 nav button.on { color: var(--ink); }
+nav button[hidden] { display: none; }
 
 /* sheet + toast */
 .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 8; }
@@ -255,6 +256,24 @@ h1 .catlogo { width: 40px; height: 40px; flex: none; }
 .empty svg { width: 120px; height: 80px; display: block; margin: 0 auto 10px; }
 .tile .ti { width: 26px; height: 26px; color: var(--ink); }
 nav button svg { width: 30px; height: 30px; }
+/* animals: small avatars side by side, food history, chips, shared page */
+.avatar.sm { width: 48px; height: 48px; font-size: 1.4rem; }
+.avatar.sm::before, .avatar.sm::after { top: -7px; border-left-width: 10px; border-right-width: 10px; border-bottom-width: 16px; }
+.avs { display: flex; flex: none; padding-top: 6px; }
+.avs .avatar + .avatar { margin-left: -10px; }
+.avs .avatar .face { box-shadow: 0 0 0 3px var(--card); }
+.foodhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 4px; }
+.foodhead b.l { color: var(--left-ink); } .foodhead b.r { color: var(--right-ink); }
+.chiprow { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.chiprow:last-child { border-bottom: 0; }
+.wk { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wk .kv { padding: 8px 0; }
+.verdict { margin: 8px 0 4px; }
+.verdict .pill { font-size: 1rem; }
+.share { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--line); margin: 10px 0 8px; }
+.share i { display: block; height: 100%; }
+.sharelg { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.sharelg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 </style>
 </head>
@@ -265,6 +284,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
   <button data-tab="home"><svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><circle cx="6" cy="10.5" r="2.1"/><circle cx="10" cy="6.5" r="2.1"/><circle cx="14" cy="6.5" r="2.1"/><circle cx="18" cy="10.5" r="2.1"/></svg>Heute</button>
   <button data-tab="timeline"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h15M7 8v8M11 8v8M15 8v8M18 12l4-4M18 12l4 4"/><circle cx="3" cy="12" r="1.5"/></svg>Verlauf</button>
   <button data-tab="insights"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="12" r="8"/><path d="M4 9c4 1 10 1 14-3M3.5 14c5 1 11 0 15-5M7 19c3-2 8-4 11-9"/><path d="M18 18c2 1 3 2 3 3"/></svg>Einblicke</button>
+  <button data-tab="alle" hidden><svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="7.5" cy="16.5" rx="3.4" ry="2.9"/><circle cx="3.6" cy="12.6" r="1.5"/><circle cx="6.3" cy="10.1" r="1.5"/><circle cx="9.2" cy="10.1" r="1.5"/><circle cx="11.6" cy="12.6" r="1.5"/><ellipse cx="17" cy="10" rx="3.4" ry="2.9"/><circle cx="13.1" cy="6.1" r="1.5"/><circle cx="15.8" cy="3.6" r="1.5"/><circle cx="18.7" cy="3.6" r="1.5"/><circle cx="21.1" cy="6.1" r="1.5"/></svg>Alle</button>
   <button data-tab="feeder"><svg class="i" viewBox="0 0 24 24"><path d="M3 11h18l-2 7a2 2 0 0 1-2 1.5H7A2 2 0 0 1 5 18z"/><path d="M6 11 L7 6 L10 9 M18 11 L17 6 L14 9"/></svg>Napf</button>
 </nav>
 <div id="overlay"></div>
@@ -283,66 +303,123 @@ const store = {
 let demo = false;
 const DEMO_OK = location.protocol === 'file:' || /[?&]demo\b/.test(location.search);
 let offline = false, lastOk = 0;                            // board not reachable / last successful load
-let cat = { name: '', photo: false, thumb: false, v: 0, species: 'cat', food: [[], []] };   // animal of the shown feeder (board)
-let curDev = store.get('dev', 0);   // shown feeder (since 1.4.0 up to 4 feeders, one animal each)
-let devs = [];                      // paired feeders [{dev, name, species, online}]
+let curDev = store.get('dev', 0);   // shown feeder (up to 4 feeders)
+let devs = [];                      // paired feeders [{dev, online, pets: [animals that ate there in the last 14 days]}]
+let pets = [];                      // all animals (since 1.5.0 independent of the feeders): state.pets + profile from /api/cat
+let foods = {};                     // food history per feeder: {dev: [[left], [right]]}, only loaded with calorie tracking
 let allEvents = [];                 // history of all feeders; `events` = the shown feeder only
 const withDev = (p, d = curDev) => p + (p.includes('?') ? '&' : '?') + 'dev=' + d;
 const TARGET_MAX = 500;                                      // grams, same limit as the board
 const NAME_MAX_BYTES = 48;                                   // UTF-8 bytes the board stores
-const CHIP_NAME_MAX_BYTES = 24;                              // same for a chip name
 let state = null;
 let events = [];
-let chips = [];   // [{chip, name}] names for microchips, stored on the board
+let chips = [];   // [{chip, name, pet}] known microchips and their animal, stored on the board
 
-// Who was at the bowl: the chip's name; a chip without a name is a strange cat once any chip has a name.
-// Records without chip (before 2026-11-23) and boards without names count as the own cat.
-function chipName(e) {
-  if (!e.chip || !chips.length) return petName();
-  const c = chips.find(c => c.chip === e.chip);
-  return c ? c.name : null;
+// Who was at the bowl: the board puts the animal into every entry (`pet`, -1 = strange or unknown) by its rules
+// (chip -> its animal; no chip -> the only animal, if there is exactly one). Without any animal yet every visit
+// counts as "my animal", so a new board shows its figures before the animal has a name.
+const petOf = e => (e.pet == null ? -1 : e.pet);
+const isMine = e => !pets.length || !!petById(petOf(e));
+function whoAte(e) {
+  if (!pets.length) return WORD.mine();
+  const p = petById(petOf(e));
+  return p ? p.name : null;
 }
-const isMine = e => chipName(e) !== null;
 const chipShort = c => c ? '…' + c.slice(-6).toUpperCase() : '';
 
+// Demo households (screenshots, trying the app without a board): ?demo Milow (cat), ?demo=hund Ayla (dog),
+// ?demo=mix Milow at feeder 1, Ayla at feeder 2 and now and then at feeder 1. 30 days of plausible behaviour.
 function demoData() {
-  // 30 days of plausible cat behaviour: 5-9 visits a day, mostly from the left bowl
+  const mode = (location.search.match(/demo=(\w+)/) || [])[1] || '';
   const now = Date.now() / 1000, ev = [];
-  let seed = 7;
+  const MILOW = '0102030405e8c1', AYLA = '0a1b2c3d4e5f60', STRANGE = '0a0b0c0d0e9f21';
+  const hasCat = mode !== 'hund', hasDog = mode === 'hund' || mode === 'mix', dogDev = mode === 'mix' ? 1 : 0;
+  let seed = 7, seed2 = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd2 = () => (seed2 = (seed2 * 16807) % 2147483647) / 2147483647;
   for (let d = 29; d >= 0; d--) {
     const day0 = Math.floor((now - d * 86400) / 86400) * 86400;
-    const visits = 5 + Math.floor(rnd() * 5);
-    for (let v = 0; v < visits; v++) {
-      const hours = [6.5, 7.2, 9, 12.5, 16, 18.5, 20, 22.5, 2.5];
-      const t = day0 + (hours[v % hours.length] + rnd() * 1.2) * 3600 - 3600;
-      if (t > now) continue;
-      const ate = rnd() > .18;
-      const fromL = 30 + rnd() * 40, fromR = 15 + rnd() * 25;
-      const eatL = ate ? 3 + rnd() * 12 : rnd() * .6, eatR = ate && rnd() > .55 ? 1 + rnd() * 6 : rnd() * .4;
-      ev.push({ t, action: ACT.ANIMAL_CLOSED, secs: Math.round(ate ? 40 + rnd() * 200 : 5 + rnd() * 15),
-        l_from: fromL, l_to: fromL - eatL, r_from: fromR, r_to: fromR - eatR, chip: rnd() > .04 ? '0102030405e8c1' : '0a0b0c0d0e9f21' });
+    if (hasCat) {   // the cat: 5-9 visits a day, mostly from the left bowl
+      const visits = 5 + Math.floor(rnd() * 5);
+      for (let v = 0; v < visits; v++) {
+        const hours = [6.5, 7.2, 9, 12.5, 16, 18.5, 20, 22.5, 2.5];
+        const t = day0 + (hours[v % hours.length] + rnd() * 1.2) * 3600 - 3600;
+        if (t > now) continue;
+        const ate = rnd() > .18;
+        const fromL = 30 + rnd() * 40, fromR = 15 + rnd() * 25;
+        const eatL = ate ? 3 + rnd() * 12 : rnd() * .6, eatR = ate && rnd() > .55 ? 1 + rnd() * 6 : rnd() * .4;
+        ev.push({ t, dev: 0, action: ACT.ANIMAL_CLOSED, secs: Math.round(ate ? 40 + rnd() * 200 : 5 + rnd() * 15),
+          l_from: fromL, l_to: fromL - eatL, r_from: fromR, r_to: fromR - eatR, chip: rnd() > .04 ? MILOW : STRANGE });
+      }
+      if (d % 2 === 0 && day0 + 6.8 * 3600 < now) ev.push({ t: day0 + 6.8 * 3600, dev: 0, action: ACT.MANUAL_CLOSED, secs: 12, l_from: 8, l_to: 60, r_from: 4, r_to: 35 });
     }
-    if (d % 2 === 0) ev.push({ t: day0 + 7.8 * 3600, action: ACT.MANUAL_CLOSED, secs: 12, l_from: 8, l_to: 60, r_from: 4, r_to: 35 });
+    if (hasDog) {   // the dog: refilled in the morning, two big meals; in the mix household now and then a raid on the cat's bowl
+      if (day0 + 5.5 * 3600 < now) ev.push({ t: day0 + 5.5 * 3600, dev: dogDev, action: ACT.MANUAL_CLOSED, secs: 15, l_from: 12, l_to: 310, r_from: 6, r_to: 280 });
+      let l = 310, r = 280;
+      for (const h of [6.2, 16.8]) {
+        const t = day0 + (h + rnd2()) * 3600;
+        if (t > now) continue;
+        const eatL = 118 + rnd2() * 36, eatR = 104 + rnd2() * 36;
+        ev.push({ t, dev: dogDev, action: ACT.ANIMAL_CLOSED, secs: Math.round(70 + rnd2() * 120), l_from: l, l_to: l - eatL, r_from: r, r_to: r - eatR, chip: AYLA });
+        l -= eatL; r -= eatR;
+      }
+      if (mode === 'mix' && d % 3 === 1) {
+        const t = day0 + (13 + rnd2() * 2) * 3600, fromL = 40 + rnd2() * 20, eatL = 6 + rnd2() * 8;
+        if (t < now) ev.push({ t, dev: 0, action: ACT.ANIMAL_CLOSED, secs: Math.round(20 + rnd2() * 40), l_from: fromL, l_to: fromL - eatL, r_from: 20, r_to: 20, chip: AYLA });
+      }
+    }
   }
   ev.sort((a, b) => b.t - a.t);
-  const last = ev.find(e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.MANUAL_CLOSED);
-  // ?demo=hund: a dog; ?demo=mix: the cat at feeder 1 and a dog at feeder 2 (screenshots, tests of the looks)
-  const mode = (location.search.match(/demo=(\w+)/) || [])[1] || '';
-  const dog = { dev: 1, name: 'Ayla', species: 'dog', online: true };
-  const list = mode === 'hund' ? [{ dev: 0, name: 'Ayla', species: 'dog', online: true }]
-    : mode === 'mix' ? [{ dev: 0, name: 'Milow', species: 'cat', online: true }, dog] : [{ dev: 0, name: 'Milow', species: 'cat', online: true }];
-  ev.forEach(e => { e.dev = 0; });
-  const day0 = Math.floor(Date.now() / 86400000) * 86400 - 40 * 86400;
-  return {
-    state: { online: true, battery_v: 6.2, fw: 406, bowls: 2, left_g: last.l_to, right_g: last.r_to,
-      target_l: 60, target_r: 35, lid_open: false, close_delay: 'normal', version: 'Demo', devs: list, dev: 0 },
-    events: ev,
-    cats: list.map(d => ({ dev: d.dev, name: d.name, species: d.species, photo: false, v: 1, weight_g: d.species === 'dog' ? 18000 : 4800,
-      factor_pct: d.species === 'dog' ? 160 : 120, goal_set: 0,
-      food: d.species === 'dog' ? [[{ since: day0, kcal: 347, name: 'Richtwert trocken (13 Sorten)' }], [{ since: day0, kcal: 90, name: 'Richtwert nass (6 Sorten)' }]]
-        : [[{ since: day0, kcal: 375, name: 'Richtwert trocken (17 Sorten)' }], [{ since: day0, kcal: 77, name: 'Richtwert nass (50 Sorten)' }]] }))
+  const t40 = startOfDay(now - 40 * 86400), change = startOfDay(now) - 5 * 86400 + 8 * 3600;
+  const list = [], foods = {}, states = {}, chips = [], pets = [];
+  const st = (dev, tl, tr) => {
+    const last = ev.find(e => e.dev === dev && (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.MANUAL_CLOSED));
+    list.push({ dev, online: true, pets: [] });
+    states[dev] = { dev, paired: true, online: true, battery_v: 6.2, fw: 406, bowls: 2, left_g: last ? last.l_to : 0, right_g: last ? last.r_to : 0,
+      target_l: tl, target_r: tr, lid_open: false, close_delay: 'normal', version: 'Demo', pairing: 0 };
   };
+  if (hasCat) {
+    pets.push({ pet: 0, name: 'Milow', species: 'cat', photo: false, v: 1, weight_g: 4800, factor_pct: 100, goal_set: 0 });
+    chips.push({ chip: MILOW, name: 'Milow', pet: 0 });
+    st(0, 60, 35);
+    // the dry food changed five days ago: the history shows both, older meals keep the old food
+    foods[0] = [[{ since: t40, kcal: 375, name: 'Richtwert trocken (17 Sorten)' }, { since: change, kcal: 390, name: 'Trockenfutter Huhn' }],
+      [{ since: t40, kcal: 77, name: 'Richtwert nass (50 Sorten)' }]];
+  }
+  if (hasDog) {
+    const p = hasCat ? 1 : 0;
+    pets.push({ pet: p, name: 'Ayla', species: 'dog', photo: false, v: 1, weight_g: 18000, factor_pct: 160, goal_set: 0 });
+    chips.push({ chip: AYLA, name: 'Ayla', pet: p });
+    st(dogDev, 300, 280);
+    foods[dogDev] = [[{ since: t40, kcal: 347, name: 'Richtwert trocken (13 Sorten)' }], [{ since: t40, kcal: 90, name: 'Richtwert nass (6 Sorten)' }]];
+  }
+  pets.forEach(p => { p.chips = chips.filter(c => c.pet === p.pet).map(c => c.chip); });
+  return { events: ev, devs: list, states, pets, foods, chips };
+}
+// demo only: what the board works out (main/pets.c pets_meal_pet, pets_summary): the animal of every entry, which
+// animals eat at which feeder (14 days), today's figures per animal
+let demoD = null;
+function demoRefresh() {
+  const known = new Map(chips.filter(c => c.pet >= 0 && petById(c.pet)).map(c => [c.chip, c.pet]));
+  allEvents.forEach(e => { e.pet = e.chip ? (known.has(e.chip) ? known.get(e.chip) : -1) : pets.length === 1 ? pets[0].pet : -1; });
+  const T0 = today0(), from = Date.now() / 1000 - 14 * 86400;
+  devs.forEach(d => { d.pets = []; });
+  pets.forEach(p => Object.assign(p, { g_today: 0, meals_today: 0, last_t: 0, last_dev: -1, kcal_today: 0, kcal_known: true,
+    goal: p.goal_set || kcalGoal(p.weight_g, p.factor_pct), chips: chips.filter(c => c.pet === p.pet).map(c => c.chip) }));
+  for (const e of allEvents) {
+    if (e.t < from) break;
+    const p = petById(petOf(e));
+    if (!p || !isVisit(e) || !isMeal(e)) continue;
+    const d = devs.find(x => x.dev === e.dev);
+    if (d && !d.pets.includes(p.pet)) d.pets.push(p.pet);
+    if (!p.last_t) { p.last_t = e.t; p.last_dev = e.dev; }
+    if (e.t < T0) continue;
+    p.g_today += eaten(e); p.meals_today++;
+    const k = mealKcal(e);
+    if (k === null) p.kcal_known = false; else p.kcal_today += k;
+  }
+  devs.forEach(d => d.pets.sort());
+  pets.forEach(p => { p.g_today = Math.round(p.g_today * 10) / 10; p.kcal_goal = p.goal; });
 }
 
 async function api(path, body) {
@@ -353,9 +430,9 @@ async function api(path, body) {
 }
 
 let settings = { brightness: 80, night_on: false, night_from: '22:00', night_to: '06:30',
-  wet_l: false, wet_r: false, sd_archive: false, ota_allowed: true };
+  wet_l: false, wet_r: false, sd_archive: false, ota_allowed: true, kcal_on: false };
 let storage = null;   // SD card / firmware info, loaded on the Napf page
-let demoCats = null;
+let profV, foodV;   // state.v of the profiles and food lists loaded last
 async function load() {
   try {
     [state, allEvents] = await Promise.all([api(withDev('/api/state')), api('/api/events')]);
@@ -363,27 +440,45 @@ async function load() {
     if (devs.length && !devs.some(d => d.dev === curDev)) {   // shown feeder was removed: the first one
       curDev = devs[0].dev; store.set('dev', curDev);
       state = await api(withDev('/api/state'));
+      devs = state.devs || [];
     }
     allEvents.sort((a, b) => b.t - a.t);   // entries from before the first NTP sync can be out of order
     events = allEvents.filter(e => (e.dev || 0) === curDev);
     demo = false; offline = false; lastOk = Date.now();
-    try { settings = Object.assign({}, settings, await api('/api/settings')); } catch (e) { }
-    try { cat = await api(withDev('/api/cat')); if (curDev === 0) migrateCat(); } catch (e) { }
+    try { settings = Object.assign({}, settings, await api('/api/settings')); } catch (e) { if ('kcal_on' in state) settings.kcal_on = state.kcal_on; }
     try { chips = await api('/api/chips'); } catch (e) { }
+    // animals: today's figures from /api/state, profile (weight, goal, chips, photo version) from /api/cat
+    // only when something changed on the board (state.v) - the board answers one request at a time
+    const list = state.pets || [];
+    const fresh = state.v === undefined || state.v !== profV || list.some(p => !petById(p.pet) || petById(p.pet).goal === undefined);
+    if (fresh) {
+      const prof = await Promise.all(list.map(p => api('/api/cat?pet=' + p.pet).catch(() => null)));
+      pets = list.map((p, i) => Object.assign({}, petById(p.pet) || {}, prof[i] || {}, p));
+      if (prof.every(Boolean)) profV = state.v;
+    } else pets = list.map(p => Object.assign({}, petById(p.pet), p));
+    if (kcalOn() && (state.v === undefined || state.v !== foodV || devs.some(d => !foods[d.dev]))) {
+      const fl = await Promise.all(devs.map(d => api('/api/food?dev=' + d.dev).catch(() => null)));
+      fl.forEach((f, i) => { if (f) foods[devs[i].dev] = f.food; });
+      if (fl.every(Boolean)) foodV = state.v;
+    }
+    migrateCat();
     if (tab === 'feeder') try { storage = await api('/api/storage'); } catch (e) { }
   } catch (e) {
-    if (DEMO_OK) {
-      if (!state) { const d = demoData(); state = d.state; allEvents = d.events; demoCats = d.cats; demo = true; chips = store.get('chips', []); }
-      devs = state.devs;
+    if (DEMO_OK && (demoD || !state)) {
+      if (!demoD) {
+        demoD = demoData(); demo = true;
+        allEvents = demoD.events; pets = demoD.pets; foods = demoD.foods; chips = demoD.chips; settings.kcal_on = true;
+      }
+      devs = demoD.devs;
       if (!devs.some(d => d.dev === curDev)) curDev = devs[0].dev;
+      demoRefresh();
+      state = Object.assign(demoD.states[curDev], { devs, pets, kcal_on: settings.kcal_on });
       events = allEvents.filter(e => (e.dev || 0) === curDev);
-      cat = demoCats.find(c => c.dev === curDev) || demoCats[0];
-      cat.goal = cat.goal_set || kcalGoal(cat.weight_g, cat.factor_pct);
     }
     else offline = true;   // keep showing the last values, with a hint
   }
   if (demo && !storage) storage = { sd: true, sd_total_mb: 15193, sd_free_mb: 15104, sd_error: '', archive_on: false,
-    archive_active: false, archived: 0, pending: 0, flash_records: events.length, flash_capacity: 32640, version: 'Demo', ota_allowed: true };
+    archive_active: false, archived: 0, pending: 0, flash_records: allEvents.length, flash_capacity: 32640, version: 'Demo', ota_allowed: true };
   document.getElementById('demo').hidden = !demo;
   applyLook();
   if (!foodDb) loadFood();
@@ -563,22 +658,23 @@ const icon = {
 };
 
 /* ------------------------------------------------------------------ animal, look, food, calories
-   KCAL-BEGIN  Same formulas as the board (main/kcal.c, main/pets.c): a meal counts with the food that was in the
-   bowl at that time; daily need = 70 × kg^0.75 × factor (NRC 2006). Energy of a food from its analytical
+   KCAL-BEGIN  Same formulas as the board (main/kcal.c, main/pets.c): the food hangs on a feeder's bowl and has a
+   history; a meal counts with the food that was in that bowl of THAT feeder at the meal's time (before the first
+   entry: the first food). Daily need = 70 × kg^0.75 × factor (NRC 2006). Energy of a food from its analytical
    constituents (modified Atwater factors, FEDIAF): ME = 3.5 P + 8.5 F + 3.5 NfE, NfE = 100 − P − F − fibre − ash − water. */
 function kcalGoal(weightG, factorPct) {
   if (!weightG || !factorPct) return 0;
   return Math.round(70 * Math.pow(weightG / 1000, 0.75) * factorPct / 100);
 }
-function kcalAt(c, bowl, t) {        // kcal per 100 g in a bowl at time t (0 = unknown)
-  const list = (c.food && c.food[bowl]) || [];
+function kcalAt(food, bowl, t) {     // kcal per 100 g in a bowl at time t (0 = unknown); food = [[left], [right]] of one feeder
+  const list = (food && food[bowl]) || [];
   let k = 0;
   for (let i = 0; i < list.length; i++) { if (i === 0 || list[i].since <= t) k = list[i].kcal; else break; }
   return k;
 }
-function kcalOf(e, c = cat) {        // kcal of a meal, null = food of a bowl unknown
+function kcalOf(e, food) {           // kcal of a meal with the food history of its feeder, null = food of a bowl unknown
   const l = e.big ? eaten(e) : eatenL(e), r = e.big ? 0 : eatenR(e);
-  const kl = kcalAt(c, 0, e.t), kr = kcalAt(c, 1, e.t);
+  const kl = kcalAt(food, 0, e.t), kr = kcalAt(food, 1, e.t);
   if ((l > 0 && !kl) || (r > 0 && !kr)) return null;
   return Math.round((l * kl + r * kr) / 10) / 10;
 }
@@ -588,12 +684,9 @@ function energyME(p, f, fi, a, w) {  // kcal/100 g from the label (all in %), nu
   return Math.round(3.5 * p + 8.5 * f + 3.5 * Math.max(0, nfe));
 }
 /* KCAL-END */
-function kcalDay(evs, t0) {          // [kcal, all known] of the meals since t0
-  let sum = 0, known = true;
-  for (const e of evs) { if (e.t < t0) break; if (!isMine(e) || !isMeal(e) || (e.action !== ACT.ANIMAL_CLOSED && e.action !== ACT.INTRUDER)) continue;
-    const k = kcalOf(e); if (k === null) known = false; else sum += k; }
-  return [Math.round(sum), known];
-}
+const foodOf = dev => foods[dev] || [[], []];
+const mealKcal = e => kcalOf(e, foodOf(e.dev || 0));
+const kcalOn = () => !!settings.kcal_on;
 const kc = v => Math.round(v).toLocaleString('de-DE') + ' kcal';
 let foodDb = null;
 function loadFood() {
@@ -601,10 +694,20 @@ function loadFood() {
   fetch('futter.json', { cache: 'force-cache' }).then(r => r.json()).then(d => { foodDb = d.futter || []; foodDb.quelle = d.quelle; })
     .catch(() => { foodDb = null; });
 }
-// look of the app: all animals cats -> cat look, all dogs -> dog look, mixed -> neutral
-const species = () => cat.species === 'dog' ? 'dog' : 'cat';
+// animals (since 1.5.0 independent of the feeders)
+const petById = p => pets.find(x => x.pet === p);
+const speciesOf = p => p && p.species === 'dog' ? 'dog' : 'cat';
+const feederPets = dev => (((devs.find(x => x.dev === dev) || {}).pets) || []).map(petById).filter(Boolean);
+// animals shown for a feeder: those that ate there in the last 14 days; the only animal if there is just one
+function petsAt(dev = curDev) {
+  const l = feederPets(dev);
+  return l.length ? l : pets.length === 1 ? [pets[0]] : [];
+}
+// species of the shown feeder's (first) animal; without one: from the look
+const species = () => { const a = petsAt(); return a.length ? speciesOf(a[0]) : look() === 'dog' ? 'dog' : 'cat'; };
+// look of the app: all animals cats -> cat look, all dogs -> dog look, mixed -> neutral; no animals -> cat
 function look() {
-  const s = new Set((devs.length ? devs : [{ species: cat.species }]).map(d => d.species === 'dog' ? 'dog' : 'cat'));
+  const s = new Set(pets.map(speciesOf));
   return s.size > 1 ? 'mix' : s.has('dog') ? 'dog' : 'cat';
 }
 function applyLook() {
@@ -615,7 +718,7 @@ function applyLook() {
 const WORD = {                        // words that depend on the animal
   noun: () => species() === 'dog' ? 'Hund' : 'Katze',
   mine: () => species() === 'dog' ? 'Mein Hund' : 'Meine Katze',
-  stranger: () => species() === 'dog' ? 'Fremder Hund' : 'Fremde Katze',
+  stranger: () => look() === 'mix' ? 'Fremdes Tier' : species() === 'dog' ? 'Fremder Hund' : 'Fremde Katze',
   sound: () => species() === 'dog' ? 'Wuff!' : 'Miau!',
   happy: () => species() === 'dog' ? 'Wuff!' : 'Schnurr!',
   ask: () => species() === 'dog' ? 'Wuff?' : 'Miau?',
@@ -624,8 +727,13 @@ const WORD = {                        // words that depend on the animal
 };
 
 /* ------------------------------------------------------------------ views */
-const petName = () => (!demo && cat.name) || (demo && cat.name) || (curDev === 0 && store.get('name', null)) || WORD.mine();
-const petPhoto = () => (!demo && cat.photo) ? withDev('/api/photo?v=' + cat.v) : curDev === 0 ? store.get('photo', null) : null;
+const petPhoto = p => !p ? null : demo ? (p.pet === 0 ? store.get('photo', null) : null) : p.photo ? `/api/photo?pet=${p.pet}&v=${p.v || 0}` : null;
+// round picture of an animal (photo or initial); act = data-act when it is a button
+function avatar(p, cls = '', act = '', n = '') {
+  const photo = petPhoto(p), inner = `<div class="face">${photo ? `<img src="${photo}" alt="">` : esc((p.name || '?')[0])}</div>`;
+  return act ? `<button class="avatar who ${speciesOf(p)} ${cls}" data-act="${act}" data-p="${n}" aria-label="Name und Foto von ${esc(p.name)} ändern">${inner}</button>`
+    : `<div class="avatar ${speciesOf(p)} ${cls}" aria-hidden="true">${inner}</div>`;
+}
 
 function moodOf(lastMeal) {
   if (!lastMeal) return [2, 'Noch nichts gefuttert', 'Der Napf wartet schon.'];
@@ -636,25 +744,28 @@ function moodOf(lastMeal) {
 }
 
 function viewHome() {
-  const s = state, all = meals();
+  const s = state, all = meals(), here = petsAt();
   const todays = all.filter(e => e.t >= today0());
   const todayG = todays.reduce((a, e) => a + eaten(e), 0);
   const lastMeal = all.find(isMeal);
-  const photo = petPhoto();
   const [mood, moodTitle, moodText] = moodOf(lastMeal);
   const lid = !s.online ? ['Napf schläft (offline)', 'off'] : s.lid_open ? ['Klappe offen', 'warm'] : ['Klappe zu', ''];
   const tl = s.target_l > 0 ? s.target_l : 60, tr = s.target_r > 0 ? s.target_r : 60;
+  const names = here.map(p => p.name).join(' & ') || WORD.mine();
+  const avs = here.length > 1 ? `<div class="avs">${here.slice(0, 3).map(p => avatar(p, 'sm', 'profile', p.pet)).join('')}</div>`
+    : here.length ? avatar(here[0], '', 'profile', here[0].pet)
+    : `<button class="avatar who ${species()}" data-act="profile" aria-label="Tier anlegen"><div class="face">?</div></button>`;
   return `<h1>${logo()}Heute</h1>
   <section class="card">
-    <div class="pet-head">
-      <button class="avatar who ${species()}" data-act="profile" aria-label="Name und Foto ändern"><div class="face">${photo ? `<img src="${photo}" alt="">` : esc(petName()[0] || '?')}</div></button>
+    <div class="pet-head">${avs}
       <button class="grow who" data-act="profile">
-        <div class="pet-name">${esc(petName())}</div>
-        <div class="muted">${lastMeal ? 'gefuttert ' + ago(lastMeal.t) : 'noch nichts gefuttert'}</div>
+        <div class="pet-name">${esc(names)}</div>
+        <div class="muted">${lastMeal ? 'gefuttert ' + ago(lastMeal.t) : 'noch nichts gefuttert'}${devs.length > 1 ? ' · Napf ' + (curDev + 1) : ''}</div>
       </button>
       <button class="kebab" data-act="quick" aria-label="Schnellaktionen">⋯</button>
     </div>
-    ${!demo && !cat.name && !store.get('name', null) ? `<button class="hint" data-act="profile">Tipp: Hier Name und Foto ${species() === 'dog' ? 'deines Hundes' : 'deiner Katze'} eintragen.</button>` : ''}
+    ${!demo && !pets.length ? `<button class="hint" data-act="profile">Tipp: Hier Name und Foto ${species() === 'dog' ? 'deines Hundes' : 'deiner Katze'} eintragen.</button>`
+      : pets.length && !chips.some(c => c.pet >= 0) && unknownChips().size ? `<button class="hint" data-act="chips">Tipp: Der Napf hat einen Chip gelesen, der noch keinem Tier gehört. Bis er zugeordnet ist, zählt jeder Besuch als fremdes Tier – hier zuordnen.</button>` : ''}
     <div class="mood">${face(mood)}<div><b>${moodTitle}</b><span class="muted">${moodText}</span></div></div>
     <div class="stats3">
       <div class="stat"><b>${g(todayG)}</b><span>heute gefuttert</span></div>
@@ -677,26 +788,27 @@ function viewHome() {
     : `<section class="card empty">${sleepPic()}Noch keine Mahlzeit heute.<br>Zzz …</section>`}`;
 }
 
-function eventRow(e) {
+// one history entry; withDev: say at which feeder (shared page)
+function eventRow(e, withDev) {
   let ico, cls, title, sub;
-  const eat = eaten(e);
+  const eat = eaten(e), at = withDev && devs.length > 1 ? `Napf ${(e.dev || 0) + 1} · ` : '';
   if (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) {
     const meal = eat >= EAT_MIN;
     ico = icon.cat; cls = meal ? '' : 'off';
     if (!meal) ico = icon.sniff;
-    const who = chipName(e);
+    const who = whoAte(e);
     title = meal ? `${esc(who)} hat gefuttert` : `${esc(who)} hat nur geschnuppert`;
-    sub = fmtDur(e.secs) + (meal && state.bowls !== 1 && !e.big
+    sub = at + fmtDur(e.secs) + (meal && state.bowls !== 1 && !e.big
       ? ` · L ${g(Math.max(0, e.l_from - e.l_to))} · R ${g(Math.max(0, e.r_from - e.r_to))}` : '');
-    const kk = meal ? kcalOf(e) : null;
+    const kk = meal && kcalOn() ? mealKcal(e) : null;
     if (kk !== null && who !== null) sub += ' · ' + kc(kk);
-    if (e.action === ACT.INTRUDER || who === null) {
+    if (who === null) {
       title = meal ? `${WORD.stranger()} hat gefuttert!` : `${WORD.stranger()} am Napf!`; cls = 'warm';
       if (e.chip) sub += ` · Chip ${chipShort(e.chip)}`;
     }
   } else if (e.action === ACT.MANUAL_CLOSED) {
     ico = icon.hand; cls = 'warm'; title = 'Napf aufgefüllt';
-    sub = state.bowls === 1 || e.big ? g(e.l_to) : `L ${g(e.l_to)} · R ${g(e.r_to)}`;
+    sub = at + (state.bowls === 1 || e.big ? g(e.l_to) : `L ${g(e.l_to)} · R ${g(e.r_to)}`);
   } else if (e.action === ACT.TARE) {
     ico = icon.scale; cls = 'off'; title = 'Waage auf null'; sub = '';
   } else {
@@ -755,10 +867,10 @@ function viewInsights() {
     : fv.avg ? `${side}<small>leer in Ø ${fmtSpan(fv.avg)}</small>`
     : `${side}<small>${Math.round(100 * (fv.bowl ? sumR : sumL) / (total || 1))} % der Menge</small>`;
   let kSum = 0, kKnown = true;
-  for (const e of eatenRange) { const k = kcalOf(e); if (k === null) kKnown = false; else kSum += k; }
+  if (kcalOn()) for (const e of eatenRange) { const k = mealKcal(e); if (k === null) kKnown = false; else kSum += k; }
   const tiles = [
     ['Ø pro Tag', g(days.reduce((a, b) => a + b, 0) / range)],
-    ['Ø Kalorien pro Tag', kKnown || kSum ? kc(kSum / range) + (kKnown ? '' : '<small>Futter fehlt teils</small>') : '–'],
+    ...(kcalOn() ? [['Ø Kalorien pro Tag', kKnown || kSum ? kc(kSum / range) + (kKnown ? '' : '<small>Futter fehlt teils</small>') : '–']] : []),
     ['Lieblingsschale', fav],
     ['Ø pro Mahlzeit', amounts.length ? g(amounts.reduce((a, b) => a + b, 0) / amounts.length) : '–'],
     ['Größte Mahlzeit', amounts.length ? g(Math.max(...amounts)) : '–'],
@@ -829,10 +941,12 @@ function viewFeeder() {
   if (editVal === null) editVal = Math.round(editBowl === 'l' ? s.target_l : s.target_r);
   const batt = s.battery_v ? Math.max(0, Math.min(100, Math.round((s.battery_v - 4.8) / (6.4 - 4.8) * 100))) : null;
   return `<h1>${logo()}Napf</h1>
-  ${viewPet()}
-  <h2>Futterstation</h2>
+  ${viewAnimals()}
+  ${viewKcal()}
+  ${kcalOn() ? viewFood() : ''}
+  <h2>Futterstation${devs.length > 1 ? ' ' + (curDev + 1) : ''}</h2>
   <section class="card">
-    <div class="row"><div class="grow"><div class="pet-name">Futterstation</div>
+    <div class="row"><div class="grow"><div class="pet-name">Napf ${curDev + 1}</div>
       <div class="muted">Napf-Firmware ${s.fw || '–'}${s.version ? ' · Hub ' + esc(s.version) : ''}</div></div>
       <span class="pill ${s.online ? '' : 'off'}"><span class="dot" style="background:${s.online ? 'var(--ok)' : 'var(--bad)'}"></span>${s.online ? 'Verbunden' : 'Offline'}</span></div>
     <div style="margin-top:10px">
@@ -886,10 +1000,8 @@ function viewFeeder() {
       return `<div class="kv"><span>${n} ist Nassfutter</span><button class="switch" role="switch" aria-checked="${!!on}" data-toggle="wet_${k}" aria-label="${n} ist Nassfutter"></button></div>`;
     }).join('')}
   </section>`}
-  ${viewChips()}
-  <h2>Profil</h2>
+  <h2>App</h2>
   <section class="card">
-    <div class="kv"><span>Name und Foto</span><button class="chip" data-act="profile">${esc(petName())}</button></div>
     <div class="kv"><span>Darstellung</span><button class="chip" data-act="theme">${{ auto: 'Automatisch', light: 'Hell', dark: 'Dunkel' }[store.get('theme', 'auto')]}</button></div>
   </section>
   ${demo ? '' : viewDevs()}
@@ -901,35 +1013,7 @@ function viewFeeder() {
   </section>`}`;
 }
 
-// Microchips seen at the bowl (from the history) with their names
-function viewChips() {
-  const seen = new Map();
-  for (const e of events) {
-    if (!e.chip || (e.action !== ACT.ANIMAL_CLOSED && e.action !== ACT.INTRUDER)) continue;
-    const s = seen.get(e.chip) || { n: 0, t: 0 };
-    s.n++; s.t = Math.max(s.t, e.t || 0); seen.set(e.chip, s);
-  }
-  for (const c of chips) if (!seen.has(c.chip)) seen.set(c.chip, { n: 0, t: 0 });
-  const rows = [...seen.entries()].sort((a, b) => b[1].n - a[1].n).map(([chip, s]) => {
-    const c = chips.find(c => c.chip === chip);
-    return `<div class="kv"><span>${c ? esc(c.name) : (chips.length ? WORD.stranger() : 'Unbenannt')}
-        <span class="muted" style="display:block;font-size:.85em">Chip ${chipShort(chip)} · ${s.n}× am Napf${s.t ? ' · ' + ago(s.t) : ''}</span></span>
-      <button class="chip ${c ? 'on' : ''}" data-chip="${chip}">${c ? 'Ändern' : 'Benennen'}</button></div>`;
-  }).join('');
-  return `<h2>${species() === 'dog' ? 'Hunde' : 'Katzen'} am Napf</h2>
-  <section class="card">
-    ${rows || '<div class="muted">Noch kein Chip gesehen. Der Napf meldet den Chip ab jetzt bei jedem Besuch.</div>'}
-    ${rows && !chips.length ? `<div class="muted" style="margin-top:8px">Gib dem Chip von ${esc(petName())} einen Namen. Danach werden andere Chips als fremde Katze angezeigt und nicht mitgezählt.</div>` : ''}
-  </section>`;
-}
 
-async function saveChip(chip, name) {
-  if (demo) {
-    chips = chips.filter(c => c.chip !== chip);
-    if (name) chips.push({ chip, name });
-    store.set('chips', chips);
-  } else chips = await api('/api/chips', { chip, name });
-}
 
 // SD card archive and firmware updates (data from /api/storage, loaded on the Napf page)
 function viewStorage() {
@@ -993,69 +1077,158 @@ function uploadFirmware(file) {
   x.send(file);
 }
 
-// more than one feeder: one button per animal at the top of every page
+// more than one feeder: one button per feeder at the top of every page, named after the animals eating there
+function feederLabel(dev) {
+  const n = feederPets(dev).map(p => p.name).join(' & ');
+  if (!n) return 'Napf ' + (dev + 1);
+  const twin = devs.some(x => x.dev !== dev && feederPets(x.dev).map(p => p.name).join(' & ') === n);
+  return twin ? `${n} (Napf ${dev + 1})` : n;
+}
 function devSelector() {
   if (devs.length < 2) return '';
-  return `<div class="devsel" role="tablist" aria-label="Napf wählen">${devs.map(d =>
-    `<button role="tab" aria-selected="${d.dev === curDev}" class="${d.dev === curDev ? 'on' : ''}" data-dev="${d.dev}">${d.species === 'dog' ? DOGLOGO : CATLOGO}${esc(d.name || 'Napf ' + (d.dev + 1))}</button>`).join('')}</div>`;
+  return `<div class="devsel" role="tablist" aria-label="Napf wählen">${devs.map(d => {
+    const s = new Set(feederPets(d.dev).map(speciesOf)), pic = s.size === 1 ? (s.has('dog') ? DOGLOGO : CATLOGO) : PAWLOGO;
+    return `<button role="tab" aria-selected="${d.dev === curDev}" class="${d.dev === curDev ? 'on' : ''}" data-dev="${d.dev}">${pic}${esc(feederLabel(d.dev))}</button>`;
+  }).join('')}</div>`;
 }
+const petGoal = p => (p && (p.goal || p.kcal_goal)) || 0;
+const pctOf = (k, goal) => goal ? Math.round(k * 100 / goal) : 0;
+function kcalBar(k, goal, label) {
+  const pct = pctOf(k, goal);
+  return `<div class="kcalbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(label)}"><i style="width:${Math.min(100, pct)}%"></i></div>`;
+}
+// home page, only with calorie tracking: today's kcal of the animals at this feeder (all feeders counted)
 function kcalCard() {
-  const noFood = !(cat.food && (cat.food[0] || []).length) && !(cat.food && (cat.food[1] || []).length);
-  if (noFood) return `<section class="card"><b>Kalorien</b><div class="muted" style="margin:6px 0 12px">Trag ein, welches Futter in den Schalen ist – dann rechnet der Napf die Kalorien jeder Mahlzeit aus.</div>
+  if (!kcalOn()) return '';
+  const f = foodOf(curDev);
+  if (!f[0].length && !f[1].length) return `<section class="card"><b>Kalorien</b><div class="muted" style="margin:6px 0 12px">Trag ein, welches Futter in den Schalen dieses Napfs ist – dann rechnet der Napf die Kalorien jeder Mahlzeit aus.</div>
     <button class="btn" data-act="food-setup">Futter eintragen</button></section>`;
-  const [k, known] = kcalDay(events, today0()), goal = cat.goal || 0, pct = goal ? Math.min(100, Math.round(k * 100 / goal)) : 0;
-  return `<section class="card"><div class="row"><div class="grow"><b style="font-size:1.6rem">${kc(k)}</b><div class="muted">heute${goal ? ` von ${kc(goal)} (${pct} %)` : ''}</div></div>
-    ${goal ? '' : '<button class="chip" data-act="food-setup">Ziel setzen</button>'}</div>
-    ${goal ? `<div class="kcalbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Tagesziel"><i style="width:${pct}%"></i></div>` : ''}
-    ${known ? '' : '<div class="muted" style="margin-top:8px">Eine Mahlzeit war in einer Schale ohne eingetragenes Futter.</div>'}</section>`;
+  const here = petsAt();
+  if (!here.length) return `<section class="card"><b style="font-size:1.6rem">${kc(state.kcal_today || 0)}</b><div class="muted">heute an diesem Napf</div></section>`;
+  return `<section class="card">${here.map((p, i) => {
+    const k = p.kcal_today || 0, goal = petGoal(p), pct = pctOf(k, goal);
+    return `<div${i ? ' style="margin-top:16px"' : ''}><div class="row"><div class="grow"><b style="font-size:1.6rem">${kc(k)}</b>
+      <div class="muted">${here.length > 1 ? esc(p.name) + ' · ' : ''}heute${goal ? ` von ${kc(goal)} (${pct} %)` : ''}</div></div>
+      ${goal ? '' : `<button class="chip" data-act="food-setup">Ziel setzen</button>`}</div>
+      ${goal ? kcalBar(k, goal, 'Tagesziel ' + p.name) : ''}
+      ${p.kcal_known === false ? '<div class="muted" style="margin-top:8px">Eine Mahlzeit war in einer Schale ohne eingetragenes Futter.</div>' : ''}</div>`;
+  }).join('')}${devs.length > 1 ? '<div class="muted" style="margin-top:10px">Zählt alle Näpfe zusammen.</div>' : ''}</section>`;
 }
 const FACTORS = {
   cat: [[80, 'Abnehmen'], [100, 'Wenig aktiv'], [120, 'Kastriert, Wohnung'], [140, 'Unkastriert, Freigang']],
   dog: [[100, 'Abnehmen'], [140, 'Wenig aktiv'], [160, 'Kastriert'], [180, 'Unkastriert'], [220, 'Sehr aktiv']]
 };
-function viewPet() {
-  const sp = species(), fs = FACTORS[sp];
-  const calc = kcalGoal(cat.weight_g, cat.factor_pct);
-  const food = b => { const l = (cat.food && cat.food[b]) || []; return l.length ? l[l.length - 1] : null; };
-  const foodRow = (b, label) => { const f = food(b);
-    return `<button class="kv" data-food="${b}" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left">
-      <span><b class="${b ? 'r' : 'l'}">${label}</b><br><small class="muted">${f ? esc(f.name) : 'noch kein Futter eingetragen'}</small></span><b>${f ? f.kcal.toLocaleString('de-DE') + ' kcal/100 g ›' : 'wählen ›'}</b></button>`; };
-  return `<h2>${esc(petName())}</h2>
-  <section class="card">
-    <div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
-      <button class="${sp === 'cat' ? 'on' : ''}" data-species="cat">Katze</button><button class="${sp === 'dog' ? 'on' : ''}" data-species="dog">Hund</button></div>
+// Animals (since 1.5.0 independent of the feeders): profile, chips, where it eats
+function viewAnimals() {
+  const k = kcalOn();
+  return `<h2>Tiere</h2>
+  ${pets.map(p => petCard(p, k)).join('') || `<section class="card"><div class="muted">Noch kein Tier angelegt. Mit Namen zählt der Napf seine Mahlzeiten.</div></section>`}
+  ${pets.length < 4 ? `<button class="btn" data-act="pet-new" style="margin-bottom:14px">Tier hinzufügen</button>` : ''}
+  ${viewChips()}`;
+}
+function petCard(p, k) {
+  const sp = speciesOf(p), fs = FACTORS[sp], calc = kcalGoal(p.weight_g, p.factor_pct), n = p.pet;
+  const at = devs.filter(d => (d.pets || []).includes(n)).map(d => 'Napf ' + (d.dev + 1));
+  const own = chips.filter(c => c.pet === n).map(c => c.chip);
+  return `<section class="card" data-petcard="${n}">
+    <div class="pet-head">${avatar(p, '', 'profile', n)}
+      <button class="grow who" data-act="profile" data-p="${n}"><div class="pet-name">${esc(p.name)}</div>
+        <div class="muted">${at.length ? 'frisst an: ' + at.join(', ') : 'noch an keinem Napf gesehen'}</div></button></div>
+    <div class="seg" style="grid-template-columns:1fr 1fr;margin:14px 0 12px" role="group" aria-label="Tierart von ${esc(p.name)}">
+      <button class="${sp === 'cat' ? 'on' : ''}" data-species="cat" data-p="${n}">Katze</button><button class="${sp === 'dog' ? 'on' : ''}" data-species="dog" data-p="${n}">Hund</button></div>
     <div class="grid3in">
-      <label>Gewicht (kg)<input class="field" type="text" inputmode="decimal" pattern="[0-9]+([,.][0-9]+)?" data-pet="weight" value="${cat.weight_g ? (cat.weight_g / 1000).toLocaleString('de-DE') : ''}" placeholder="z. B. ${sp === 'dog' ? '12' : '4,5'}"></label>
-      <label>Tagesziel (kcal)<input class="field" type="number" inputmode="numeric" min="0" max="9000" step="1" data-pet="goal" value="${cat.goal_set || ''}" placeholder="${calc || 'berechnet'}"></label>
+      <label>Gewicht (kg)<input class="field" type="text" inputmode="decimal" pattern="[0-9]+([,.][0-9]+)?" data-pet="weight" data-p="${n}" value="${p.weight_g ? (p.weight_g / 1000).toLocaleString('de-DE') : ''}" placeholder="z. B. ${sp === 'dog' ? '12' : '4,5'}"></label>
+      ${k ? `<label>Tagesziel (kcal)<input class="field" type="number" inputmode="numeric" min="0" max="9000" step="1" data-pet="goal" data-p="${n}" value="${p.goal_set || ''}" placeholder="${calc || 'berechnet'}"></label>` : ''}
     </div>
-    <label for="fac" style="display:block;margin-top:12px;font-weight:650">Aktivität</label>
-    <select id="fac" class="field" data-pet="factor">${fs.map(([v, l]) => `<option value="${v}" ${cat.factor_pct === v ? 'selected' : ''}>${l} (× ${(v / 100).toLocaleString('de-DE')})</option>`).join('')}
-      ${fs.some(([v]) => v === cat.factor_pct) ? '' : `<option value="${cat.factor_pct}" selected>eigener Faktor (× ${(cat.factor_pct / 100).toLocaleString('de-DE')})</option>`}</select>
-    <div class="muted" style="margin-top:8px">${cat.goal_set ? `Ziel von Hand: ${kc(cat.goal_set)}. Feld leeren für den berechneten Wert.`
-      : calc ? `Berechnet: ${kc(calc)} am Tag (Ruhebedarf 70 × kg<sup>0,75</sup> × Faktor). Richtwert – die Tierärztin weiß es genauer.` : 'Mit dem Gewicht rechnet der Napf das Tagesziel aus.'}</div>
-  </section>
-  <h2>Futter</h2>
-  <section class="card" style="padding-top:6px;padding-bottom:6px">
-    ${state.bowls === 1 ? foodRow(0, 'Schale') : foodRow(0, 'Links') + foodRow(1, 'Rechts')}
-    <div class="muted" style="margin:10px 0 6px">Ein Futterwechsel gilt ab jetzt; frühere Mahlzeiten behalten ihr Futter.</div>
+    ${k ? `<label for="fac${n}" style="display:block;margin-top:12px;font-weight:650">Aktivität</label>
+    <select id="fac${n}" class="field" data-pet="factor" data-p="${n}">${fs.map(([v, l]) => `<option value="${v}" ${p.factor_pct === v ? 'selected' : ''}>${l} (× ${(v / 100).toLocaleString('de-DE')})</option>`).join('')}
+      ${fs.some(([v]) => v === p.factor_pct) ? '' : `<option value="${p.factor_pct}" selected>eigener Faktor (× ${(p.factor_pct / 100).toLocaleString('de-DE')})</option>`}</select>
+    <div class="muted" style="margin-top:8px">${p.goal_set ? `Ziel von Hand: ${kc(p.goal_set)}. Feld leeren für den berechneten Wert.`
+      : calc ? `Berechnet: ${kc(calc)} am Tag (Ruhebedarf 70 × kg<sup>0,75</sup> × Faktor). Richtwert – die Tierärztin weiß es genauer.` : 'Mit dem Gewicht rechnet der Napf das Tagesziel aus.'}</div>` : ''}
+    <div style="margin-top:12px">${own.map(c => `<div class="kv"><span>Chip ${chipShort(c)}</span>
+      <button class="chip" data-chipdel="${c}" aria-label="Chip ${chipShort(c)} von ${esc(p.name)} entfernen">Entfernen</button></div>`).join('')
+      || '<div class="muted">Noch kein Chip zugeordnet.</div>'}</div>
+    <button class="btn ghost" data-act="pet-del" data-p="${n}">${esc(p.name)} löschen</button>
+  </section>`;
+}
+// Chips the feeders have read that belong to no animal yet: assign them with one tap
+function unknownChips() {
+  const seen = new Map();
+  for (const e of allEvents) {
+    if (!e.chip || (e.action !== ACT.ANIMAL_CLOSED && e.action !== ACT.INTRUDER)) continue;
+    if (chips.some(c => c.chip === e.chip && c.pet >= 0)) continue;
+    const s = seen.get(e.chip) || { n: 0, t: 0 };
+    s.n++; s.t = Math.max(s.t, e.t || 0); seen.set(e.chip, s);
+  }
+  return seen;
+}
+function viewChips() {
+  if (!pets.length) return '';
+  const rows = [...unknownChips().entries()].sort((a, b) => b[1].n - a[1].n).map(([chip, s]) => `<div class="chiprow">
+      <div><b>Chip ${chipShort(chip)}</b><span class="muted"> · ${s.n}× am Napf${s.t ? ' · ' + ago(s.t) : ''}</span></div>
+      <div class="chips" style="padding:8px 0 0">${pets.map(p => `<button class="chip" data-assign="${chip}" data-p="${p.pet}" aria-label="Chip ${chipShort(chip)} gehört ${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></div>`).join('');
+  return `<h2 id="chips">Chips ohne Tier</h2>
+  <section class="card">
+    ${rows ? `<div class="muted" style="margin-bottom:4px">Tippe auf das Tier, dem der Chip gehört. Ein Chip ohne Tier zählt als fremdes Tier.</div>${rows}`
+      : `<div class="muted">${allEvents.some(e => e.chip) ? 'Alle gesehenen Chips gehören einem Tier.' : 'Noch kein Chip gesehen. Der Napf meldet den Chip bei jedem Besuch.'}</div>`}
+  </section>`;
+}
+async function saveChip(chip, pet) {
+  if (demo) {
+    chips = chips.filter(c => c.chip !== chip);
+    if (pet >= 0) chips.push({ chip, pet, name: petById(pet).name });
+    demoRefresh();
+  } else { chips = await api('/api/chips', { chip, pet }); await load(); }
+}
+function viewKcal() {
+  const on = kcalOn();
+  return `<h2>Kalorien</h2>
+  <section class="card">
+    <div class="kv" style="border:0;padding-top:0"><span>Kalorien zählen</span><button class="switch" role="switch" aria-checked="${on}" data-toggle="kcal_on" aria-label="Kalorien zählen"></button></div>
+    <div class="muted">${on ? 'Trag je Napf ein, welches Futter in den Schalen ist. Jede Mahlzeit zählt mit dem Futter, das damals drin war.'
+      : 'Aus: keine Futterauswahl und keine Kalorien. Eingetragenes Futter und Tagesziele bleiben gespeichert.'}</div>
+  </section>`;
+}
+const fmtSince = t => { const d = new Date(t * 1000);
+  return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) + (d.getHours() || d.getMinutes() ? ', ' + fmtTime(t) + ' Uhr' : ''); };
+// food history of this feeder, per bowl, newest first; only with calorie tracking
+function viewFood() {
+  const f = foodOf(curDev), now = Date.now() / 1000;
+  const bowl = (b, label) => {
+    const list = (f[b] || []).slice().reverse();
+    const cur = list.find(x => x.since <= now) || list[list.length - 1];
+    const rows = list.map(x => `<div class="kv"><span>${esc(x.name)}<small class="muted" style="display:block">${x === cur ? '<b>jetzt</b> · ' : ''}${x.since > now ? 'ab' : 'seit'} ${fmtSince(x.since)} · ${x.kcal.toLocaleString('de-DE')} kcal/100 g</small></span>
+      <button class="chip" data-fdel="${b}:${x.since}" aria-label="Eintrag ${esc(x.name)} vom ${fmtSince(x.since)} löschen">Löschen</button></div>`).join('');
+    return `<div class="foodhead"><b class="${b ? 'r' : 'l'}">${label}</b><button class="chip on" data-food="${b}">${list.length ? 'Futter wechseln' : 'Futter wählen'}</button></div>
+      ${rows || '<div class="muted" style="padding:6px 0 12px">noch kein Futter eingetragen</div>'}`;
+  };
+  return `<h2 id="futter">Futter in Napf ${curDev + 1}</h2>
+  <section class="card">
+    ${state.bowls === 1 ? bowl(0, 'Schale') : bowl(0, 'Links') + bowl(1, 'Rechts')}
+    <div class="muted" style="margin-top:10px">Ein Futterwechsel gilt ab dem eingetragenen Zeitpunkt, Mahlzeiten davor behalten ihr Futter. Vor dem ersten Eintrag gilt das erste Futter. Einen falschen Eintrag löschen: zweimal tippen.</div>
   </section>`;
 }
 function viewDevs() {
   const pairing = state.pairing > 0;
   return `<h2>Näpfe</h2>
   <section class="card">
-    ${devs.map(d => `<div class="kv"><span>Napf ${d.dev + 1}: ${esc(d.name || '–')} · ${d.species === 'dog' ? 'Hund' : 'Katze'}</span><b>${d.online ? 'verbunden' : 'offline'}</b></div>`).join('')}
-    <div class="muted" style="margin:10px 0">Bis zu 4 Näpfe, je einer pro Tier. Zum Koppeln eines weiteren Napfs hier tippen und am Napf die Connect-Taste drücken.</div>
+    ${devs.map(d => { const n = feederPets(d.dev).map(p => p.name).join(' & ');
+      return `<div class="kv"><span>Napf ${d.dev + 1}${n ? ': ' + esc(n) : ''}</span><b>${d.online ? 'verbunden' : 'offline'}</b></div>`; }).join('')}
+    <div class="muted" style="margin:10px 0">Bis zu 4 Näpfe. Ein Tier darf an mehreren Näpfen fressen, an einem Napf mehrere Tiere. Zum Koppeln eines weiteren Napfs hier tippen und am Napf die Connect-Taste drücken.</div>
     <button class="btn" data-act="pair" ${pairing ? 'disabled' : ''}>${pairing ? `Koppeln läuft … ${state.pairing} s` : 'Weiteren Napf koppeln'}</button>
-    ${devs.length ? `<button class="btn ghost" data-act="forget">Napf ${curDev + 1} (${esc(petName())}) entfernen</button>` : ''}
+    ${devs.length ? `<button class="btn ghost" data-act="forget">Napf ${curDev + 1} entfernen</button>` : ''}
   </section>`;
 }
 let foodBowl = 0, foodType = '', foodQuery = '';
 function foodSheet(bowl) {
   foodBowl = bowl; foodQuery = '';
-  const sp = species();
+  const sp = species(), d = new Date(), pad = v => String(v).padStart(2, '0');
+  const max = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   if (!foodType) foodType = bowl === 1 && state.bowls !== 1 ? 'nass' : 'trocken';
-  sheet(`<h3>Futter ${state.bowls === 1 ? 'in der Schale' : bowl ? 'rechts' : 'links'}</h3>
+  sheet(`<h3>Futter ${state.bowls === 1 ? 'in der Schale' : bowl ? 'rechts' : 'links'} · Napf ${curDev + 1}</h3>
+    <label for="fsince" style="font-weight:650">Gilt ab</label>
+    <input id="fsince" class="field" type="datetime-local" max="${max}" aria-describedby="fsinceh">
+    <div id="fsinceh" class="muted" style="margin:4px 0 12px">Leer lassen = ab jetzt. Ein früherer Zeitpunkt, wenn das Futter schon vorher gewechselt wurde.</div>
     <input id="fq" class="field" type="search" placeholder="Marke oder Sorte suchen" autocomplete="off" enterkeyhint="search" aria-label="Futter suchen">
     <div class="chips" style="margin-top:8px">${[['trocken', 'Trocken'], ['nass', 'Nass'], ['snack', 'Snack']].map(([k, l]) =>
       `<button class="chip ${foodType === k ? 'on' : ''}" data-ftype="${k}">${l}</button>`).join('')}</div>
@@ -1084,20 +1257,160 @@ function foodListHtml() {
   if (!list.length) return '<div class="muted" style="padding:10px">Nichts gefunden – unten „Eigenes Futter“ eintragen.</div>';
   return list.map(f => `<button data-pick="${f.i}"><b>${f.k} kcal</b>${esc(f.n)}<small>${esc(f.m || '')}${f.s === 'richtwert' ? 'Durchschnitt der geprüften Sorten' : f.s === 'geprüft' ? ' · Herstellerangabe, geprüft' : ' · aus den Bestandteilen berechnet'}</small></button>`).join('');
 }
+// at most `max` UTF-8 bytes, cut at a character boundary (the board stores 39 bytes)
+function cutBytes(s, max) { const enc = new TextEncoder(); while (enc.encode(s).length > max) s = s.slice(0, -1); return s; }
+// demo only: the board's rules for a new food entry (main/pets.c pets_set_food)
+function foodInsert(food, bowl, since, kcal, name) {
+  const out = [food[0].slice(), food[1].slice()];
+  let l = out[bowl].filter(x => Math.abs(x.since - since) >= 600);   // within 10 min: a correction
+  if (l.length >= 10) l = l.slice(1);                                   // full: the oldest goes
+  l.push({ since, kcal, name }); l.sort((a, b) => a.since - b.since);
+  out[bowl] = l;
+  return out;
+}
 async function saveFood(name, kcal) {
-  const body = { dev: curDev, food: { bowl: foodBowl, kcal, name: name.slice(0, 38) } };
+  const sv = (document.getElementById('fsince') || {}).value;
+  let since = 0;
+  if (sv) {
+    since = Math.round(new Date(sv).getTime() / 1000);
+    if (!(since > 0)) { toast('Der Zeitpunkt ist ungültig'); return; }
+    if (since > Date.now() / 1000 + 60) { toast('Der Zeitpunkt liegt in der Zukunft'); return; }
+  }
+  const body = { dev: curDev, bowl: foodBowl, kcal, name: cutBytes(name, 39) };
+  if (since) body.since = since;
   try {
-    if (demo) { const l = cat.food[foodBowl]; l.push({ since: Date.now() / 1000, kcal, name }); }
-    else cat = await api('/api/cat', body);
-    toast(`✓ ${name}: ${kcal} kcal/100 g`); closeSheet(); render();
+    if (demo) { foods[curDev] = foodInsert(foodOf(curDev), foodBowl, since || Math.floor(Date.now() / 1000), kcal, body.name); demoRefresh(); }
+    else { foods[curDev] = (await api('/api/food?dev=' + curDev, body)).food; load(); }
+    toast(`✓ ${name}: ${kcal} kcal/100 g${since ? ' ab ' + fmtSince(since) : ''}`); closeSheet(); render();
   } catch (e) { toast('Senden fehlgeschlagen'); }
 }
-async function savePet(patch) {
+async function deleteFood(bowl, since) {
   try {
-    if (demo) { Object.assign(cat, patch); if (patch.species) { const d = devs.find(x => x.dev === curDev); if (d) d.species = patch.species; } cat.goal = cat.goal_set || kcalGoal(cat.weight_g, cat.factor_pct); }
-    else { cat = await api('/api/cat', Object.assign({ dev: curDev }, patch)); if (patch.species) await load(); }
+    if (demo) { const f = foodOf(curDev); foods[curDev] = [0, 1].map(b => b === bowl ? f[b].filter(x => x.since !== since) : f[b]); demoRefresh(); }
+    else { foods[curDev] = (await api('/api/food?dev=' + curDev, { dev: curDev, bowl, delete: since })).food; load(); }
+    toast('✓ Eintrag gelöscht'); render();
+  } catch (e) { toast('Senden fehlgeschlagen'); }
+}
+// profile from /api/cat merged into the animal list
+function mergePet(c) {
+  let a = petById(c.pet);
+  if (a) Object.assign(a, c); else { a = Object.assign({}, c); pets.push(a); pets.sort((x, y) => x.pet - y.pet); }
+  return a;
+}
+async function savePet(pet, patch) {
+  try {
+    if (demo) { const a = petById(pet); Object.assign(a, patch); a.goal = a.goal_set || kcalGoal(a.weight_g, a.factor_pct); demoRefresh(); }
+    else { mergePet(await api('/api/cat?pet=' + pet, Object.assign({ pet }, patch))); if (patch.species || patch.name) load(); }
     applyLook(); toast('✓ Gespeichert'); render();
   } catch (e) { toast('Senden fehlgeschlagen'); }
+}
+async function createPet(name, sp) {
+  try {
+    if (pets.length >= 4) throw new Error('full');
+    if (demo) {
+      const free = [0, 1, 2, 3].find(i => !petById(i));
+      mergePet({ pet: free, name, species: sp, photo: false, v: 1, weight_g: 0, factor_pct: sp === 'dog' ? 160 : 120, goal_set: 0, goal: 0, chips: [] });
+      demoRefresh();
+    } else { mergePet(await api('/api/cat', { pet: -1, name, species: sp })); await load(); }
+    toast(`✓ ${name} angelegt`); applyLook(); render();
+  } catch (e) { toast(pets.length >= 4 ? 'Es gibt schon 4 Tiere' : 'Senden fehlgeschlagen'); }
+}
+async function deletePet(pet) {
+  const name = (petById(pet) || {}).name || '';
+  try {
+    if (demo) { pets = pets.filter(p => p.pet !== pet); chips = chips.filter(c => c.pet !== pet); demoRefresh(); }
+    else { const r = await api('/api/pet/delete', { pet }); if (!r.ok) throw new Error('refused'); pets = pets.filter(p => p.pet !== pet); await load(); }
+    toast(`✓ ${name} gelöscht`); applyLook(); render();
+  } catch (e) { toast('Senden fehlgeschlagen'); }
+}
+
+/* ------------------------------------------------------------------ shared page ("Alle", two or more animals) */
+const DAYPARTS = [[5, 11, 'morgens'], [11, 14, 'mittags'], [14, 18, 'nachmittags'], [18, 23, 'abends']];
+const partOf = t => { const h = new Date(t * 1000).getHours(), p = DAYPARTS.find(([a, b]) => h >= a && h < b); return p ? p[2] : 'nachts'; };
+const isVisit = e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER;
+// figures per animal: complete days (at most the last 7) for averages, the last 7 days incl. today for totals
+function sharedStats() {
+  const T0 = today0(), oldest = allEvents.length ? allEvents[allEvents.length - 1].t : T0;
+  const days = Math.max(0, Math.min(7, Math.round((T0 - startOfDay(oldest)) / 86400) - 1));
+  const W0 = T0 - days * 86400, S0 = T0 - 6 * 86400, k = kcalOn();
+  const st = {}, sum = { g: 0, k: 0, unknown: 0 };
+  let strange = 0;
+  const strangeDev = {};
+  pets.forEach(p => { st[p.pet] = { g: 0, k: 0, unknown: 0, unknownDev: new Set(), meals: 0, parts: {}, devs: {}, g7: 0 }; });
+  for (const e of allEvents) {
+    if (e.t < Math.min(W0, S0)) break;
+    if (!isVisit(e)) continue;
+    const s = st[petOf(e)], dv = e.dev || 0;
+    if (!s) { if (e.t >= S0) { strange++; strangeDev[dv] = (strangeDev[dv] || 0) + 1; } continue; }
+    if (!isMeal(e)) continue;
+    const kk = k ? mealKcal(e) : 0;
+    if (e.t >= S0) { s.g7 += eaten(e); sum.g += eaten(e); if (kk === null) sum.unknown++; else sum.k += kk; }
+    if (e.t >= W0 && e.t < T0) {
+      s.g += eaten(e); s.meals++; s.devs[dv] = (s.devs[dv] || 0) + 1;
+      s.parts[partOf(e.t)] = (s.parts[partOf(e.t)] || 0) + eaten(e);
+      if (kk === null) { s.unknown++; s.unknownDev.add(dv); } else s.k += kk;
+    }
+  }
+  return { days, st, sum, strange, strangeDev };
+}
+// verdict on the average kcal of the complete days against the daily goal; says what is missing
+function verdict(p, s, days) {
+  if (!days) return ['off', 'Noch kein ganzer Tag aufgezeichnet'];
+  if (s.unknown) return ['off', `Futter fehlt für ${s.unknown} ${s.unknown === 1 ? 'Mahlzeit' : 'Mahlzeiten'} – unter „Napf“ für ${[...s.unknownDev].map(d => 'Napf ' + (d + 1)).join(', ')} eintragen`];
+  const goal = petGoal(p);
+  if (!goal) return ['off', 'Kein Tagesziel – unter „Napf“ das Gewicht eintragen'];
+  if (!s.meals) return ['off', 'Keine Mahlzeit in dieser Zeit'];
+  const pct = s.k / days * 100 / goal;
+  return pct < 90 ? ['', 'frisst weniger als empfohlen'] : pct > 110 ? ['', 'frisst mehr als empfohlen'] : ['warm', 'im empfohlenen Bereich'];
+}
+const kg = v => v >= 1000 ? (v / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' kg' : g(v);
+const SHARE = ['var(--btn)', 'var(--btn-left)', 'var(--muted)', 'var(--ink)'];
+function viewAll() {
+  const k = kcalOn(), { days, st, sum, strange, strangeDev } = sharedStats(), T0 = today0(), many = devs.length > 1;
+  const at = d => many && d >= 0 ? ' an Napf ' + (d + 1) : '';
+  const cards = pets.map(p => {
+    const s = st[p.pet], goal = petGoal(p), kt = p.kcal_today || 0;
+    const last = p.last_t ? (p.last_t >= T0 ? `zuletzt um ${fmtTime(p.last_t)} Uhr` : `zuletzt ${ago(p.last_t)}`) + at(p.last_dev) : 'in den letzten 14 Tagen nichts gefressen';
+    const [vc, vt] = k ? verdict(p, s, days) : ['', ''];
+    const part = Object.entries(s.parts).sort((a, b) => b[1] - a[1])[0];
+    const dl = Object.entries(s.devs).sort((a, b) => b[1] - a[1]);
+    return `<section class="card" data-allpet="${p.pet}">
+      <div class="pet-head">${avatar(p, 'sm')}<div class="grow"><div class="pet-name">${esc(p.name)}</div><div class="muted">${last}</div></div></div>
+      <div class="stats3" style="grid-template-columns:1fr 1fr">
+        <div class="stat"><b>${g(p.g_today || 0)}</b><span>heute gefuttert</span></div>
+        <div class="stat"><b>${p.meals_today || 0}</b><span>Mahlzeiten heute</span></div></div>
+      ${k ? `<div class="row" style="margin-top:12px"><span class="grow">${kc(kt)}${goal ? ' von ' + kc(goal) : ''}</span><b>${goal ? pctOf(kt, goal) + ' %' : ''}</b></div>
+        ${goal ? kcalBar(kt, goal, 'Tagesziel ' + p.name) : ''}${p.kcal_known === false ? '<div class="muted">Futter fehlt für eine Mahlzeit von heute.</div>' : ''}` : ''}
+      <div class="wk"><b>${days === 1 ? 'Gestern' : days ? `Letzte ${days} Tage` : 'Letzte 7 Tage'}</b>
+        ${days ? `<div class="kv"><span>Ø am Tag</span><b>${g(s.g / days)}${k && !s.unknown ? ' · ' + kc(s.k / days) : ''}</b></div>` : ''}
+        ${k && goal && days && !s.unknown && s.meals ? `<div class="kv"><span>Tagesziel</span><b>${kc(goal)} (${pctOf(s.k / days, goal)} %)</b></div>` : ''}
+        ${k ? `<div class="verdict"><span class="pill ${vc}">${esc(vt)}</span></div>` : ''}
+        ${part ? `<div class="kv"><span>Frisst am liebsten</span><b>${part[0]}</b></div>` : ''}
+        ${dl.length > 1 ? `<div class="kv"><span>Näpfe</span><b>meist Napf ${+dl[0][0] + 1}, ${dl.slice(1).map(([d, n]) => `${n}× Napf ${+d + 1}`).join(', ')}</b></div>` : ''}
+      </div></section>`;
+  }).join('');
+  // together: today, last 7 days, who eats more, strange visits
+  const todayG = pets.reduce((a, p) => a + (p.g_today || 0), 0), todayK = pets.reduce((a, p) => a + (p.kcal_today || 0), 0);
+  const tot = pets.reduce((a, p) => a + st[p.pet].g7, 0);
+  const share = tot ? pets.map((p, i) => ({ p, pct: Math.round(st[p.pet].g7 * 100 / tot), c: SHARE[i % 4] })) : [];
+  const mixed = new Set(pets.map(speciesOf)).size > 1;
+  const sd = Object.entries(strangeDev);
+  const together = `<h2>Zusammen</h2>
+  <section class="card">
+    <div class="kv"><span>Heute</span><b>${g(todayG)}${k ? ' · ' + kc(todayK) : ''}</b></div>
+    <div class="kv"><span>Letzte 7 Tage</span><b>${kg(sum.g)}${k && !sum.unknown ? ' · ' + kc(sum.k) : ''}</b></div>
+    ${share.length ? `<div class="kv" style="display:block"><span>Wer frisst mehr? (Gramm, letzte 7 Tage)</span>
+      <div class="share" role="img" aria-label="${share.map(x => `${esc(x.p.name)} ${x.pct} %`).join(', ')}">${share.map(x => `<i style="width:${x.pct}%;background:${x.c}"></i>`).join('')}</div>
+      <div class="sharelg">${share.map(x => `<span><i style="background:${x.c}"></i>${esc(x.p.name)} <b>${x.pct} %</b></span>`).join('')}</div>
+      ${mixed && k ? '<div class="muted" style="margin-top:6px">Hund und Katze brauchen verschieden viel – fairer ist der Vergleich mit dem Tagesziel oben.</div>' : ''}</div>` : ''}
+    <div class="kv"><span>Fremde Tiere (7 Tage)</span><b>${!strange ? 'keine' : many ? `${strange}× (${sd.map(([d, n]) => `Napf ${+d + 1}: ${n}`).join(', ')})` : strange + '×'}</b></div>
+  </section>`;
+  // today in order: who ate when, at which feeder
+  const todays = allEvents.filter(e => e.t >= T0 && isVisit(e) && isMeal(e)).reverse();
+  const tl = `<h2>Heute nacheinander</h2>
+  ${todays.length ? `<section class="card" style="padding:4px 18px">${todays.map(e => eventRow(e, true)).join('')}</section>`
+    : `<section class="card empty">${sleepPic()}Heute hat noch niemand gefuttert.</section>`}`;
+  return `<h1>${logo()}Alle Tiere</h1>${cards}${together}${tl}`;
 }
 
 /* ------------------------------------------------------------------ interaction */
@@ -1120,8 +1433,13 @@ function render() {
     if (offline) view.innerHTML = viewNoBoard();
     return;
   }
-  const v = { home: viewHome, timeline: viewTimeline, insights: viewInsights, feeder: viewFeeder }[tab];
-  view.innerHTML = (offline ? offlineBanner() : '') + devSelector() + v();
+  // the shared page ("Alle") exists only with two or more animals
+  const shared = pets.length >= 2, allBtn = document.querySelector('nav button[data-tab="alle"]');
+  allBtn.hidden = !shared;
+  document.getElementById('tabs').style.gridTemplateColumns = `repeat(${shared ? 5 : 4}, 1fr)`;
+  if (tab === 'alle' && !shared) tab = 'home';
+  const v = { home: viewHome, timeline: viewTimeline, insights: viewInsights, alle: viewAll, feeder: viewFeeder }[tab] || viewHome;
+  view.innerHTML = (offline ? offlineBanner() : '') + (tab === 'alle' ? '' : devSelector()) + v();
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tareTimer) updateTareBtn();
 }
@@ -1206,70 +1524,86 @@ function thumbBytes(img) {
   }
   return out;
 }
-async function uploadPhoto(img) {
+async function uploadPhoto(img, pet) {
   const c = squareCanvas(img, 256);
-  if (curDev === 0) store.set('photo', c.toDataURL('image/jpeg', .85));
-  if (demo) return true;
+  if (demo) { if (pet === 0) store.set('photo', c.toDataURL('image/jpeg', .85)); return true; }
   // the board reports how much its photo partition takes (128 KB table: 40 KB) - lower the quality until it fits
-  const max = cat.jpg_max || 40960;
+  const a = petById(pet), max = (a && a.jpg_max) || 40960;
   let jpg = null;
   for (const q of [.85, .75, .65, .5, .4]) {
     jpg = await new Promise(res => c.toBlob(res, 'image/jpeg', q));
     if (jpg && jpg.size <= max) break;
   }
   if (!jpg || jpg.size > max) throw new Error('too big');
-  const post = (kind, body) => fetch(withDev('/api/photo?kind=' + kind), { method: 'POST', body }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const post = (kind, body) => fetch(`/api/photo?kind=${kind}&pet=${pet}`, { method: 'POST', body }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
   await post('jpg', jpg);
-  cat = await post('thumb', thumbBytes(img));
+  mergePet(await post('thumb', thumbBytes(img)));
   return true;
 }
 function onPhoto(ev) {
   const f = ev.target.files && ev.target.files[0];
   if (!f) return;
-  const img = new Image(), url = URL.createObjectURL(f);
+  const pet = profPet, img = new Image(), url = URL.createObjectURL(f);
   img.onload = async () => {
     URL.revokeObjectURL(url);
-    try { await uploadPhoto(img); toast('✓ Foto gespeichert'); }
+    try { await uploadPhoto(img, pet); toast('✓ Foto gespeichert'); }
     catch (e) { toast('Foto senden fehlgeschlagen'); }
     closeSheet(); render();
   };
   img.onerror = () => { URL.revokeObjectURL(url); toast('Dieses Bild kann der Browser nicht öffnen'); };
   img.src = url;
 }
-async function removePhoto() {
-  store.set('photo', null);
-  if (!demo) {
-    const r = await fetch(withDev('/api/photo'), { method: 'DELETE' });
-    if (!r.ok) throw new Error(r.status);
-    cat = await r.json();
-  }
+async function removePhoto(pet) {
+  if (demo) { if (pet === 0) store.set('photo', null); return; }
+  const r = await fetch('/api/photo?pet=' + pet, { method: 'DELETE' });
+  if (!r.ok) throw new Error(r.status);
+  mergePet(await r.json());
 }
-function profileSheet() {
-  const photo = petPhoto();
-  sheet(`<h3>${WORD.yourAnimal()}</h3>
-    <div class="pet-head" style="margin-bottom:14px"><div class="avatar ${species()}"><div class="face">${photo ? `<img src="${photo}" alt="">` : esc(petName()[0] || '?')}</div></div>
+// Name and photo of one animal; pet -1 = a new animal (name and species)
+let profPet = -1, newSpecies = 'cat';
+function profileSheet(pet) {
+  const a = petById(pet);
+  profPet = a ? pet : -1;
+  if (!a) {
+    newSpecies = look() === 'dog' ? 'dog' : 'cat';
+    sheet(`<h3>Neues Tier</h3>
+      <div class="muted" style="margin-bottom:12px">Name und Foto liegen auf dem Board: alle Handys sehen dieselben Tiere. Bis zu 4 Tiere, jedes darf an jedem Napf fressen.</div>
+      <label for="nm" style="font-weight:650">Name</label>
+      <input id="nm" class="field" maxlength="24" autocomplete="off" enterkeyhint="done">
+      <div class="seg" style="grid-template-columns:1fr 1fr;margin-top:12px" role="group" aria-label="Tierart">
+        <button class="${newSpecies === 'cat' ? 'on' : ''}" data-newsp="cat">Katze</button><button class="${newSpecies === 'dog' ? 'on' : ''}" data-newsp="dog">Hund</button></div>
+      <button class="btn" data-act="save-name">Tier anlegen</button>
+      <button class="btn ghost" data-act="close">Abbrechen</button>`);
+    return;
+  }
+  const photo = petPhoto(a);
+  sheet(`<h3>${esc(a.name)}</h3>
+    <div class="pet-head" style="margin-bottom:14px">${avatar(a)}
       <div class="grow muted">Name und Foto liegen auf dem Board: alle Handys sehen dasselbe Tier, das Display zeigt es auf der Statistik-Seite.</div></div>
     <label for="nm" style="font-weight:650">Name</label>
-    <input id="nm" class="field" value="${esc(cat.name || store.get('name', '') || '')}" maxlength="24" autocomplete="off" enterkeyhint="done">
+    <input id="nm" class="field" value="${esc(a.name)}" maxlength="24" autocomplete="off" enterkeyhint="done">
     <button class="btn" data-act="save-name">Name speichern</button>
     <label class="btn ghost">Foto wählen<input type="file" accept="image/*" data-photo hidden></label>
     ${photo ? '<button class="btn ghost" data-act="photo-del">Foto entfernen</button>' : ''}
     <button class="btn ghost" data-act="close">Schließen</button>`);
 }
-// name/photo that were only stored in this browser so far: move them to the board once
+// name/photo that were only stored in this browser (before 1.0.x): move them to the board once
 let migrated = false;
-function migrateCat() {
+async function migrateCat() {
   if (migrated || demo || store.get('migrated', false)) return;
   migrated = true;
   store.set('migrated', true);
-  const n = store.get('name', null);
-  if (!cat.name && n) api('/api/cat', { name: n }).then(c => { cat = c; render(); }).catch(() => {});
-  const p = store.get('photo', null);
-  if (!cat.photo && p) {
-    const img = new Image();
-    img.onload = () => uploadPhoto(img).then(() => render()).catch(() => {});
-    img.src = p;
-  }
+  const n = store.get('name', null), p = store.get('photo', null);
+  let a = pets.length === 1 ? pets[0] : null;
+  try {
+    if (!pets.length && n) { a = mergePet(await api('/api/cat', { pet: -1, name: n, species: 'cat' })); }
+    if (a && !a.photo && p) {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = p; });
+      await uploadPhoto(img, a.pet);
+    }
+    load();
+  } catch (e) { }
 }
 
 function applyTheme() {
@@ -1278,17 +1612,40 @@ function applyTheme() {
   else document.documentElement.setAttribute('data-theme', t);
 }
 
+// Destructive actions need a second tap within 4 s (forget a feeder, delete an animal or a food entry)
+let armed = { key: '', until: 0 };
+function confirmTap(key, el, msg) {
+  if (armed.key === key && Date.now() < armed.until) { armed = { key: '', until: 0 }; return true; }
+  armed = { key, until: Date.now() + 4000 };
+  if (el) el.textContent = 'Nochmal tippen zum Bestätigen';
+  toast(msg);
+  return false;
+}
+const cleanText = v => v.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+
 document.addEventListener('click', ev => {
   const el = ev.target.closest('button, [data-act]');
   if (!el) return;
   const d = el.dataset;
   if (d.tab) { tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); if (tab === 'feeder') load(); return; }
   if (d.dev !== undefined && el.closest('.devsel')) {   // other feeder
-    curDev = +d.dev; store.set('dev', curDev); editVal = null; cat = { name: '', species: (devs.find(x => x.dev === curDev) || {}).species, food: [[], []] };
+    curDev = +d.dev; store.set('dev', curDev); editVal = null;
     load(); return;
   }
-  if (d.species) { if (d.species !== species()) savePet({ species: d.species }); return; }
+  if (d.newsp) {   // species in the "new animal" sheet
+    newSpecies = d.newsp;
+    document.querySelectorAll('[data-newsp]').forEach(b => b.classList.toggle('on', b.dataset.newsp === newSpecies)); return;
+  }
+  if (d.species && d.p !== undefined) { const p = petById(+d.p); if (p && d.species !== speciesOf(p)) savePet(+d.p, { species: d.species }); return; }
   if (d.food !== undefined) { foodType = ''; foodSheet(+d.food); return; }
+  if (d.fdel) {   // delete a wrong entry of the food history
+    const [bw, since] = d.fdel.split(':').map(Number);
+    if (!confirmTap('fdel' + d.fdel, el, 'Nochmal tippen: dieser Futter-Eintrag wird gelöscht')) return;
+    deleteFood(bw, since); return;
+  }
+  if (d.assign) { saveChip(d.assign, +d.p).then(() => { toast(`✓ Chip gehört jetzt ${petById(+d.p) ? petById(+d.p).name : ''}`); render(); })
+    .catch(() => toast('Senden fehlgeschlagen')); return; }
+  if (d.chipdel) { saveChip(d.chipdel, -1).then(() => { toast('✓ Chip entfernt'); render(); }).catch(() => toast('Senden fehlgeschlagen')); return; }
   if (d.ftype) { foodType = foodType === d.ftype ? '' : d.ftype;
     document.querySelectorAll('[data-ftype]').forEach(b => b.classList.toggle('on', b.dataset.ftype === foodType));
     document.getElementById('fl').innerHTML = foodListHtml(); return; }
@@ -1302,7 +1659,7 @@ document.addEventListener('click', ev => {
     return;
   }
   if (d.toggle) {
-    saveSetting({ [d.toggle]: !settings[d.toggle] }).then(() => { if (tab === 'feeder') load(); });
+    saveSetting({ [d.toggle]: !settings[d.toggle] }).then(() => { if (tab === 'feeder' || d.toggle === 'kcal_on') load(); });
     render(); return;
   }
   if (d.bowls) {
@@ -1311,16 +1668,6 @@ document.addEventListener('click', ev => {
     if (!demo) api('/api/bowls', { dev: curDev, bowls: b }).then(r => { if (!r.ok) throw 0; toast('✓ Gesendet – jetzt die leere Schale auf null stellen'); })
       .catch(() => toast('Senden fehlgeschlagen'));
     state.bowls = b; render(); return;
-  }
-  if (d.chip) {
-    const c = chips.find(c => c.chip === d.chip);
-    sheet(`<h3>Chip ${chipShort(d.chip)}</h3><label for="cn" style="font-weight:650">Name des Tiers mit diesem Chip</label>
-      <input id="cn" class="field" value="${esc(c ? c.name : (chips.length ? '' : petName()))}" maxlength="12" autocomplete="off" enterkeyhint="done">
-      <button class="btn" data-act="save-chip" data-c="${d.chip}">Speichern</button>
-      ${c ? `<button class="btn warm" data-act="drop-chip" data-c="${d.chip}">Name entfernen</button>` : ''}
-      <button class="btn ghost" data-act="close">Abbrechen</button>`);
-    setTimeout(() => { const cn = document.getElementById('cn'); if (cn) cn.focus(); }, 50);
-    return;
   }
   if (d.delay) {
     if (!demo) api('/api/close_delay', { dev: curDev, mode: d.delay }).catch(() => toast('Senden fehlgeschlagen'));
@@ -1339,9 +1686,20 @@ document.addEventListener('click', ev => {
     case 'tare': doTare(); break;
     case 'target': doTarget(); break;
     case 'retry': load(); break;
-    case 'food-setup': tab = 'feeder'; store.set('tab', tab); render(); window.scrollTo(0, 0); break;
+    case 'chips': {
+      tab = 'feeder'; store.set('tab', tab); render();
+      const c = document.getElementById('chips');
+      if (c) c.scrollIntoView({ block: 'start' });
+      break;
+    }
+    case 'food-setup': {
+      tab = 'feeder'; store.set('tab', tab); render();
+      const f = document.getElementById('futter');
+      if (f) f.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+      break;
+    }
     case 'food-own': {
-      const name = document.getElementById('fn').value.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+      const name = cleanText(document.getElementById('fn').value);
       const k = Math.round(parseFloat(document.getElementById('fk').value.replace(',', '.')));
       if (!name) { toast('Bitte einen Namen eintragen'); break; }
       if (!(k >= 10 && k <= 900)) { toast('kcal je 100 g fehlen (oder die Bestandteile)'); break; }
@@ -1353,31 +1711,30 @@ document.addEventListener('click', ev => {
         .catch(() => toast('Senden fehlgeschlagen'));
       break;
     case 'forget': {
-      if (Date.now() > forgetArmed) { forgetArmed = Date.now() + 4000; toast(`Nochmal tippen: Napf ${curDev + 1} wird entkoppelt (der Verlauf bleibt)`); break; }
-      forgetArmed = 0;
+      if (!confirmTap('forget' + curDev, el, `Nochmal tippen: Napf ${curDev + 1} wird entkoppelt (Tiere und Verlauf bleiben)`)) break;
       api('/api/forget', { dev: curDev }).then(() => { toast('✓ Napf entkoppelt'); load(); }).catch(() => toast('Senden fehlgeschlagen'));
       break;
     }
-    case 'profile': profileSheet(); break;
+    case 'profile': {   // tile on the home page: the first animal at this feeder; a pet card: that animal
+      const p = d.p !== undefined ? +d.p : (petsAt()[0] || { pet: -1 }).pet;
+      profileSheet(p); break;
+    }
+    case 'pet-new': profileSheet(-1); break;
+    case 'pet-del': {
+      const p = petById(+d.p);
+      if (!p || !confirmTap('petdel' + p.pet, el, `Nochmal tippen: ${p.name} wird gelöscht (der Verlauf bleibt)`)) break;
+      deletePet(p.pet); break;
+    }
     case 'save-name': {
-      const v = document.getElementById('nm').value.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+      const v = cleanText(document.getElementById('nm').value);
       if (!v) { toast('Bitte einen Namen eintragen'); break; }
       if (new TextEncoder().encode(v).length > NAME_MAX_BYTES) { toast('Der Name ist zu lang'); break; }
-      if (curDev === 0) store.set('name', v);
-      if (demo) { cat.name = v; const dd = devs.find(x => x.dev === curDev); if (dd) dd.name = v; }
-      if (!demo) api('/api/cat', { dev: curDev, name: v }).then(c => { cat = c; toast('✓ Name gespeichert'); load(); }).catch(() => toast('Senden fehlgeschlagen'));
-      closeSheet(); render(); break;
+      if (profPet < 0) { createPet(v, newSpecies); closeSheet(); break; }
+      savePet(profPet, { name: v }); closeSheet(); break;
     }
     case 'photo-del':
-      removePhoto().then(() => toast('✓ Foto entfernt')).catch(() => toast('Senden fehlgeschlagen')).then(() => { closeSheet(); render(); });
+      removePhoto(profPet).then(() => toast('✓ Foto entfernt')).catch(() => toast('Senden fehlgeschlagen')).then(() => { closeSheet(); render(); });
       break;
-    case 'save-chip': case 'drop-chip': {
-      const v = d.act === 'save-chip' ? document.getElementById('cn').value.replace(/[\u0000-\u001f\u007f]/g, '').trim() : '';
-      if (d.act === 'save-chip' && !v) { toast('Bitte einen Namen eintragen'); break; }
-      if (new TextEncoder().encode(v).length > CHIP_NAME_MAX_BYTES) { toast('Der Name ist zu lang'); break; }
-      saveChip(d.c, v).then(() => { toast('✓ Gespeichert'); render(); }).catch(() => toast('Senden fehlgeschlagen'));
-      closeSheet(); break;
-    }
     case 'theme': {
       const order = ['auto', 'light', 'dark'], cur = store.get('theme', 'auto');
       store.set('theme', order[(order.indexOf(cur) + 1) % 3]); applyTheme(); pawBg(); render(); break;
@@ -1385,7 +1742,6 @@ document.addEventListener('click', ev => {
   }
 });
 
-let forgetArmed = 0;
 document.addEventListener('input', ev => {
   const el = ev.target;
   if (el.id === 'fq') { foodQuery = el.value; document.getElementById('fl').innerHTML = foodListHtml(); return; }
@@ -1403,11 +1759,11 @@ document.addEventListener('change', ev => {
   if (ev.target.matches('input[type=file][data-photo]')) { onPhoto(ev); return; }
   if (ev.target.matches('input[type=file][data-fw]')) { const f = ev.target.files && ev.target.files[0]; if (f) uploadFirmware(f); return; }
   const el = ev.target, k = el.dataset && el.dataset.set;
-  if (el.dataset && el.dataset.pet) {   // animal profile
-    const num = parseFloat((el.value || '').replace(',', '.'));
-    if (el.dataset.pet === 'weight') { if (num > 0 && num <= 65) savePet({ weight_g: Math.round(num * 1000) }); else if (!el.value) savePet({ weight_g: 0 }); }
-    if (el.dataset.pet === 'goal') savePet({ goal_set: num > 0 ? Math.min(9000, Math.round(num)) : 0 });
-    if (el.dataset.pet === 'factor') savePet({ factor_pct: Math.round(num) });
+  if (el.dataset && el.dataset.pet) {   // animal profile (data-p = animal)
+    const num = parseFloat((el.value || '').replace(',', '.')), p = +el.dataset.p;
+    if (el.dataset.pet === 'weight') { if (num > 0 && num <= 65) savePet(p, { weight_g: Math.round(num * 1000) }); else if (!el.value) savePet(p, { weight_g: 0 }); }
+    if (el.dataset.pet === 'goal') savePet(p, { goal_set: num > 0 ? Math.min(9000, Math.round(num)) : 0 });
+    if (el.dataset.pet === 'factor') savePet(p, { factor_pct: Math.round(num) });
     el.blur(); return;
   }
   if (!k || !el.value) return;

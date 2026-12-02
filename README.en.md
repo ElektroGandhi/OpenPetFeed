@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.0.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-2.1.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-printed%20%26%20running-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -57,14 +57,15 @@ Rendered with the actual firmware code.</sub></p>
 |---|---|
 | 👀 **Eyes instead of numbers** | Each eye is as open as its bowl is full – left green, right amber. Empty means: eyelid closed. While Milow eats, the pupils get big and fidgety; afterwards a content "^ ^". |
 | 📱 **Home-screen app** | Today, history, insights and feeder settings, with your cat's name and photo – every phone shows the same cat. Light and dark, small screens too. |
-| 🐶 **Cat, dog or both** | Up to 4 feeders on one hub, one animal each. The app looks like a cat app, a dog app or – with both at home – neutral. Pick the feeder at the top. |
-| 🔥 **Calories** | Food per bowl from a checked database (103 dog and cat foods) or typed in from the pack. Every meal is turned into kcal and compared with the daily goal from the body weight. |
+| 🐶 **Cat, dog or both** | Up to 4 animals and 4 feeders on one hub. An animal may use several feeders and several animals one feeder: every meal counts for the animal whose microchip the feeder read. The app looks like a cat app, a dog app or – with both at home – neutral. |
+| 👥 **Shared page** | From two animals on: who ate how much today, who was at which feeder when, and who eats more or less than recommended on average. On the display as the page "Heute" with one bar per animal. |
+| 🔥 **Calories** (switch, off by default) | Food per bowl from a checked database (103 dog and cat foods) or typed in from the pack, with a history: a food change can be added later, every meal is counted with the food of its time. Compared with the daily goal from the body weight. |
 | 🔒 **Display lock** | Children's hands and paws change nothing: the menu opens only after holding 5 s, a countdown shows it. Swiping over the eyes switches the feeder and shows the name. |
 | 🔌 **No cloud** | No account, no original hub, no internet needed. Everything stays in your own Wi-Fi. |
-| 🏠 **Home Assistant** | Optional via MQTT discovery: weights, last meal, meal duration, lid, animal at the bowl, calories, tare, target weight – one device per feeder. |
+| 🏠 **Home Assistant** | Optional via MQTT discovery: weights, last meal, meal duration, lid, animal at the bowl, calories, tare, target weight – one device per feeder and per animal. |
 | ⚖️ **Tare & target weight** | On the display or in the app, with a confirmation step – so nobody changes something by accident. |
 | 🌙 **Night mode** | Display off at night, a tap wakes it. Adjustable brightness. |
-| 🐾 **Who was it?** | The feeder reports the microchip. Give Milow's chip a name – visits of other cats are then left out. |
+| 🐾 **Who was it?** | The feeder reports the microchip. Assign it to your animal in the app – visits of strange animals are then left out. |
 | ❤️ **Favourite bowl** | The bowl that is eaten empty fastest after a refill. Or keep it simple: one big bowl across both load cells. |
 | 🔄 **Wireless updates** | New firmware over Wi-Fi from the app or from the SD card. If it does not start cleanly, the feeder goes back to the old one by itself. |
 | 💾 **SD card** | Optionally the whole history is also kept on a microSD card – then nothing is ever lost. |
@@ -134,12 +135,12 @@ Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.4.1** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.5.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.4.1-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.5.0-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history
@@ -192,7 +193,8 @@ idf.py -p /dev/ttyACM0 flash monitor
 | `tools/test_catstats.sh` | statistics on the display = formulas of the web app, also with random histories |
 | `tools/test_kcal.sh` | calories: board (`main/kcal.c`) = web app, 128 cases, daily goal, energy formula |
 | `python3 tools/futter/futter_bauen.py` | food database `web/futter.json` rebuilt from Open Pet Food Facts (checked, energy recomputed) |
-| `tools/test_catinfo.sh` | name/photo storage: A/B slots, aborted upload, power loss |
+| `tools/test_catinfo.sh` | name/photo/chip storage: A/B slots, aborted upload, power loss, chip → animal, update from 1.4 |
+| `tools/test_pets.sh` | animals and food: update from 1.4, food history (sorted, correction, delete), kcal per animal by chip at several feeders |
 | `tools/test_mqtt_ha.sh` | MQTT: discovery JSON, HA templates (Jinja2), commands, client restart |
 | `tools/webtest/run.sh` | web app against a board mock: upload, second phone, offline, 320 px, contrast, touch targets, storage, update, big bowl, chips |
 | `python3 tools/test_surepet.py` | radio protocol: decoder/encoder |

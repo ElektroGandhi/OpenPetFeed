@@ -12,13 +12,14 @@ run() {
 run "Funkprotokoll (Sure-Petcare-Napf)" python3 tools/test_surepet.py
 run "Doku (Links, Zahlen, Geheimnisse)" python3 tools/check_docs.py
 if [ "$1" = ci ]; then
-    echo "nur lokal (brauchen gcc, ESP-IDF, LVGL, Chromium): Statistik, Kalorien, Name/Foto-Speicher, MQTT, Display-Simulator, Web-App"
+    echo "nur lokal (brauchen gcc, ESP-IDF, LVGL, Chromium): Statistik, Kalorien, Name/Foto/Chip-Speicher, Tiere, MQTT, Display-Simulator, Web-App"
     echo "---"; echo "$n Tests, $fail fehlgeschlagen"
     [ "$fail" -eq 0 ]; exit
 fi
 run "Statistik (Display = Web-App)" sh tools/test_catstats.sh
 run "Kalorien (Board = Web-App)"     sh tools/test_kcal.sh
-run "Name/Foto-Speicher"             sh tools/test_catinfo.sh
+run "Name/Foto/Chip-Speicher"        sh tools/test_catinfo.sh
+run "Tiere, Futterverlauf, kcal/Tier" sh tools/test_pets.sh
 run "MQTT / Home Assistant"          sh tools/test_mqtt_ha.sh
 if [ "$1" != schnell ]; then
     if [ -d managed_components/lvgl__lvgl/src ]; then

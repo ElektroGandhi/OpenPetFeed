@@ -19,11 +19,16 @@ static inline int nvs_set_str(nvs_handle_t h, const char *k, const char *v) { (v
 static inline int nvs_erase_key(nvs_handle_t h, const char *k) { (void)h; int i = nvs_name_idx(k); if (!g_nvs_has_name[i]) return 1; g_nvs_has_name[i] = 0; return 0; }
 static inline int nvs_get_u32(nvs_handle_t h, const char *k, uint32_t *v) { (void)h; (void)k; if (!g_nvs_has_ver) return 1; *v = g_nvs_ver; return 0; }
 static inline int nvs_set_u32(nvs_handle_t h, const char *k, uint32_t v) { (void)h; (void)k; g_nvs_ver = v; g_nvs_has_ver = 1; return 0; }
-static uint8_t g_nvs_blob[512];   // "chips"
-static size_t g_nvs_blob_n;
-static inline int nvs_get_blob(nvs_handle_t h, const char *k, void *o, size_t *n) { (void)h; (void)k; if (!g_nvs_blob_n) return 1;
-    if (*n < g_nvs_blob_n) return 2; memcpy(o, g_nvs_blob, g_nvs_blob_n); *n = g_nvs_blob_n; return 0; }
-static inline int nvs_set_blob(nvs_handle_t h, const char *k, const void *v, size_t n) { (void)h; (void)k;
-    if (n > sizeof g_nvs_blob) return 3; memcpy(g_nvs_blob, v, n); g_nvs_blob_n = n; return 0; }
+// blobs by key ("chips", "chippet")
+static struct { char k[16]; uint8_t v[512]; size_t n; } g_nvs_blobs[4];
+static inline int nvs_blob_idx(const char *k, int make) {
+    for (int i = 0; i < 4; i++) if (g_nvs_blobs[i].n && !strcmp(g_nvs_blobs[i].k, k)) return i;
+    if (make) for (int i = 0; i < 4; i++) if (!g_nvs_blobs[i].n) { strncpy(g_nvs_blobs[i].k, k, 15); return i; }
+    return -1; }
+static inline int nvs_get_blob(nvs_handle_t h, const char *k, void *o, size_t *n) { (void)h; int i = nvs_blob_idx(k, 0); if (i < 0) return 1;
+    if (*n < g_nvs_blobs[i].n) return 2; memcpy(o, g_nvs_blobs[i].v, g_nvs_blobs[i].n); *n = g_nvs_blobs[i].n; return 0; }
+static inline int nvs_set_blob(nvs_handle_t h, const char *k, const void *v, size_t n) { (void)h;
+    if (n > 512 || !n) return 3; int i = nvs_blob_idx(k, 1); if (i < 0) return 4; memcpy(g_nvs_blobs[i].v, v, n); g_nvs_blobs[i].n = n; return 0; }
+static inline void nvs_blob_drop(const char *k) { int i = nvs_blob_idx(k, 0); if (i >= 0) g_nvs_blobs[i].n = 0; }
 static inline int nvs_commit(nvs_handle_t h) { (void)h; return 0; }
 static inline void nvs_close(nvs_handle_t h) { (void)h; }

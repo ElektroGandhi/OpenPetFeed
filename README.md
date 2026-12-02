@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-2.0.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-2.1.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-gedruckt%20%26%20l%C3%A4uft-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -59,14 +59,15 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 |---|---|
 | 👀 **Augen statt Zahlen** | Jedes Auge ist so weit offen, wie sein Napf voll ist – links grün, rechts bernstein. Leer heißt: Lid zu. Frisst Milow, werden die Pupillen groß und zappelig, danach gibt's ein zufriedenes „^ ^“. |
 | 📱 **App auf dem Homescreen** | Heute, Verlauf, Einblicke und Napf, mit Name und Foto der Katze – auf jedem Handy dieselbe Katze. Hell und dunkel, auch auf kleinen Bildschirmen. |
-| 🐶 **Katze, Hund oder beides** | Bis zu 4 Näpfe an einem Hub, je ein Tier. Die App sieht katzig, hundig oder – bei beiden im Haus – neutral aus. Oben wählt man den Napf. |
-| 🔥 **Kalorien** | Futter je Schale aus einer geprüften Datenbank (103 Sorten Hund und Katze) oder von der Packung eingeben. Der Napf rechnet jede Mahlzeit in kcal um und vergleicht mit dem Tagesziel aus dem Gewicht. |
+| 🐶 **Katze, Hund oder beides** | Bis zu 4 Tiere und 4 Näpfe an einem Hub. Ein Tier darf mehrere Näpfe haben, mehrere Tiere einen Napf: jede Mahlzeit zählt für das Tier, dessen Chip der Napf gelesen hat. Die App sieht katzig, hundig oder – bei beiden im Haus – neutral aus. |
+| 👥 **Gemeinsame Seite** | Ab zwei Tieren: wer heute wie viel gefressen hat, wer wann an welchem Napf war und wer im Schnitt mehr oder weniger als empfohlen frisst. Am Display als Seite „Heute“ mit einem Balken je Tier. |
+| 🔥 **Kalorien** (Schalter, ab Werk aus) | Futter je Schale aus einer geprüften Datenbank (103 Sorten Hund und Katze) oder von der Packung eingeben, mit Verlauf: ein Futterwechsel lässt sich nachtragen, jede Mahlzeit rechnet mit dem Futter von damals. Der Napf vergleicht mit dem Tagesziel aus dem Gewicht. |
 | 🔒 **Display-Sperre** | Kinderhände und Pfoten verstellen nichts: Bedienen erst nach 5 s Drücken, ein Countdown zeigt es an. Wischen über die Augen wechselt den Napf und zeigt kurz den Namen. |
 | 🔌 **Keine Cloud** | Kein Konto, kein Original-Hub, kein Internet nötig. Alles bleibt im eigenen WLAN. |
-| 🏠 **Home Assistant** | Auf Wunsch per MQTT: Gewichte, letzte Mahlzeit, Fressdauer, Klappe, Tier am Napf, Kalorien, Tara, Zielgewicht – je Napf ein Gerät. |
+| 🏠 **Home Assistant** | Auf Wunsch per MQTT: Gewichte, letzte Mahlzeit, Fressdauer, Klappe, Tier am Napf, Kalorien, Tara, Zielgewicht – je Napf und je Tier ein Gerät. |
 | ⚖️ **Tara & Zielgewicht** | Am Display oder in der App, mit Rückfrage – damit niemand aus Versehen etwas verstellt. |
 | 🌙 **Nachtruhe** | Display nachts aus, Antippen weckt. Helligkeit einstellbar. |
-| 🐾 **Wer war's?** | Der Napf meldet die Chipnummer. Gib Milows Chip einen Namen – Besuche fremder Katzen zählen dann nicht mit. |
+| 🐾 **Wer war's?** | Der Napf meldet die Chipnummer. Ordne sie in der App deinem Tier zu – Besuche fremder Tiere zählen dann nicht mit. |
 | ❤️ **Lieblingsschale** | Welche Schale nach dem Befüllen am schnellsten leer ist. Oder ganz einfach: eine große Schale über beide Wiegezellen. |
 | 🔄 **Updates ohne Kabel** | Neue Firmware per WLAN aus der App oder von der SD-Karte. Startet sie nicht sauber, kehrt der Napf von selbst zur alten zurück. |
 | 💾 **SD-Karte** | Auf Wunsch landet der ganze Verlauf zusätzlich auf einer microSD-Karte – dann geht nie etwas verloren. |
@@ -137,12 +138,12 @@ Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENT
 
 ## Firmware flashen
 
-`firmware/` enthält die fertige Firmware **1.4.1** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
+`firmware/` enthält die fertige Firmware **1.5.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
 
 **Erstinstallation** (eine Datei, setzt alle Einstellungen zurück):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.4.1-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.5.0-komplett.bin
 ```
 
 **Von 1.0.0 / 1.1.0 auf 1.2.x, einmalig per USB** (neue Speicheraufteilung mit zwei Programmbereichen; Kopplung, WLAN,
@@ -195,7 +196,8 @@ idf.py -p /dev/ttyACM0 flash monitor
 | `tools/test_catstats.sh` | Statistik am Display = Formeln der Web-App, auch mit Zufallsverläufen |
 | `tools/test_kcal.sh` | Kalorien: Board (`main/kcal.c`) = Web-App, 128 Fälle, Tagesziel, Energieformel |
 | `python3 tools/futter/futter_bauen.py` | Futterdatenbank `web/futter.json` neu aus Open Pet Food Facts (geprüft, Energie nachgerechnet) |
-| `tools/test_catinfo.sh` | Name/Foto-Speicher: A/B-Plätze, abgebrochener Upload, Stromausfall |
+| `tools/test_catinfo.sh` | Name/Foto/Chip-Speicher: A/B-Plätze, abgebrochener Upload, Stromausfall, Chip → Tier, Übernahme aus 1.4 |
+| `tools/test_pets.sh` | Tiere und Futter: Übernahme aus 1.4, Futterverlauf (sortiert, Korrektur, Löschen), kcal je Tier nach Chip an mehreren Näpfen |
 | `tools/test_mqtt_ha.sh` | MQTT: Discovery-JSON, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients |
 | `tools/webtest/run.sh` | Web-App gegen einen Board-Mock: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen, Speicher, Update, große Schale, Chips |
 | `python3 tools/test_surepet.py` | Funkprotokoll: Decoder/Encoder |

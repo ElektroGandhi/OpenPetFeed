@@ -27,7 +27,7 @@ static int fails;
 
 static void reboot(void)   // RAM state is lost, flash and NVS stay
 {
-    memset(s_pp, 0, sizeof s_pp); s_up = false; s_ver = 0;
+    memset(s_pp, 0, sizeof s_pp); s_up = false; s_ver = 0; s_pet_mask = 0;
     g_fail_after = -1;
     catinfo_init();
 }
@@ -127,9 +127,35 @@ int main(void)
     CHECK(upload(CATINFO_JPG, jpg_max, sizeof jpg_max, SIZE_MAX) && upload(CATINFO_JPG, jpg_max, sizeof jpg_max, SIZE_MAX) &&
           same(CATINFO_JPG, jpg_max, sizeof jpg_max), "groesstes JPEG (40 KB) passt in beide Plaetze");
 
-    uint8_t chip[7] = {1, 2, 3, 4, 5, 0xe8, 0xc1};
-    CHECK(catinfo_chip_set(chip, "Milow") && g_named_chips == 1, "Chip benannt: Verlauf kennt 1 benannten Chip");
+    uint8_t chip[7] = {1, 2, 3, 4, 5, 0xe8, 0xc1}, chip2[7] = {7, 7, 7, 7, 7, 7, 7}, strange[7] = {9, 9, 9, 9, 9, 9, 9};
+    CHECK(catinfo_chip_set(chip, "Milow") && g_named_chips == 0, "Chip nur benannt (alte API), ohne Tier: zaehlt nicht als eigenes Tier");
     CHECK(catinfo_chip_set(chip, "") && g_named_chips == 0, "Name entfernt: Verlauf kennt keinen mehr");
+
+    // 1.5.0: chips belong to animals. Firmware 1.4.x had only a name per chip: the update assigns it
+    catinfo_chip_set(chip, "Milo");          // the animal 1 is called "Milo" (set above)
+    nvs_blob_drop("chippet");                // as written by 1.4.x: no assignment yet
+    reboot();
+    catinfo_chip_t c[CATINFO_CHIPS];
+    int n_c = catinfo_chips(c);
+    CHECK(n_c == 1 && c[0].pet == 0 && catinfo_chip_pet(chip) == 0 && catinfo_pet_exists(0) && !catinfo_pet_exists(1),
+          "Update von 1.4.x: Chip mit dem Namen des Tiers gehoert zu Tier 1");
+    CHECK(catinfo_chip_pet(strange) == -1 && catinfo_chip_pet((uint8_t[7]){0}) == -1, "unbekannter Chip und kein Chip: kein Tier");
+    catinfo_chip_set(chip, "Kater");         // name differs, but there is only one animal: it is hers
+    nvs_blob_drop("chippet");
+    reboot();
+    CHECK(catinfo_chip_pet(chip) == 0, "Update von 1.4.x: Name passt nicht, aber nur ein Tier: Chip gehoert ihm");
+    CHECK(catinfo_set_name(1, "Ayla") && catinfo_pet_exists(1) && catinfo_chip_assign(chip2, 1) && catinfo_chip_pet(chip2) == 1 &&
+          g_named_chips == 2, "zweites Tier, Chip zugeordnet: Verlauf kennt 2 Chips");
+    n_c = catinfo_chips(c);
+    CHECK(n_c == 2 && !strcmp(c[1].name, "Ayla") && c[1].pet == 1, "Chip traegt den Namen seines Tiers");
+    CHECK(catinfo_set_name(1, "Aylani") && (catinfo_chips(c), !strcmp(c[1].name, "Aylani")), "Tier umbenannt: Chipname folgt");
+    reboot();
+    CHECK(catinfo_chip_pet(chip2) == 1 && catinfo_chip_pet(chip) == 0, "Zuordnung bleibt ueber Neustart");
+    CHECK(!catinfo_chip_assign(chip2, 4) && catinfo_chip_assign(chip2, 0) && catinfo_chip_pet(chip2) == 0, "Chip umgehaengt; Tier 5 gibt es nicht");
+    catinfo_chips_drop_pet(0);
+    CHECK(catinfo_chip_pet(chip) == -1 && catinfo_chip_pet(chip2) == -1 && g_named_chips == 0, "Tier geloescht: seine Chips sind vergessen");
+    CHECK(catinfo_chip_assign(chip, 0) && catinfo_chip_assign(chip, -1) && catinfo_chip_pet(chip) == -1, "Chip vergessen (pet -1)");
+    CHECK(catinfo_set_name(1, ""), "Tier 2 wieder weg");
 
     // animals 2..4: own 256 KB each behind the partition table, own names; animal 1 stays untouched
     CHECK(catinfo_jpg_max(1) == 0x1A000 && catinfo_photo_len(1, CATINFO_JPG) == 0 && !catinfo_thumb(1),

@@ -24,15 +24,26 @@ int esp_mqtt_client_publish(esp_mqtt_client_handle_t c, const char *t, const cha
     if (c != &g_cli) printf("FEHLER\tpublish ohne gueltigen Client\n");
     printf("PUB\t%s\t%s\t%d\n", t, d, r); return 0; }
 int esp_mqtt_client_subscribe(esp_mqtt_client_handle_t c, const char *t, int q) { (void)c; (void)q; printf("SUB\t%s\n", t); return 0; }
-// hub stubs: two feeders - 1 with the cat Milow, 2 with the dog Ayla; 3 and 4 not paired
+// hub stubs: two feeders - the cat Milow eats at 1, the dog Ayla at 2; 3 and 4 not paired; animals 3 and 4 do not exist
 bool hub_get_dev(int i, hub_dev_info_t *d) { memset(d, 0, sizeof *d); if (i > 1) return false;
     d->used = d->online = d->decoded = true; d->left_g = 52.4f; d->zero_l = 10.0f;
     d->right_g = 8.0f; d->zero_r = 10.0f; d->target_l = 40; d->target_r = 35; d->battery_v = 5.62f; d->lid_open = true; d->lid_animal = true; return true; }
 void catinfo_get_name(int pet, char *out, size_t n) { snprintf(out, n, "%s", pet == 0 ? "Milow" : pet == 1 ? "Ayla" : ""); }
 void pets_get(int pet, pet_t *out) { memset(out, 0, sizeof *out); out->species = pet == 1 ? PET_DOG : PET_CAT; out->factor_pct = 100; }
-uint16_t pets_kcal10_at(const pet_t *p, int bowl, uint32_t t) { (void)t; return p->species == PET_DOG ? 0 : bowl ? 770 : 3750; }   // dog: food unknown
+uint16_t pets_food_kcal10(int dev, int bowl, uint32_t t) { (void)t; return dev == 1 ? 0 : bowl ? 770 : 3750; }   // feeder 2: food unknown
 uint32_t pets_goal(int pet) { return pet == 0 ? 250 : 0; }
-int32_t pets_kcal_today10(int pet, bool *known) { *known = pet == 0; return pet == 0 ? 123 : 0; }
+static bool g_kcal_on = true;
+void settings_get(settings_t *out) { memset(out, 0, sizeof *out); out->kcal_on = g_kcal_on; }
+static const uint8_t g_strange[7] = {9, 9, 9, 9, 9, 9, 9};   // chip of a strange cat (the own one is known)
+int pets_meal_pet(const catlog_entry_t *e) { return !memcmp(e->chip, g_strange, 7) ? -1 : e->dev == 1 ? 1 : 0; }
+void pets_summary(pets_summary_t *o) {
+    memset(o, 0, sizeof *o);
+    o->pets = 0x3;
+    o->dev[0].pets = 0x1; o->dev[0].kcal10 = 123; o->dev[0].known = true; o->dev[0].g10 = 101; o->dev[0].meals = 3;
+    o->dev[1].pets = 0x2; o->dev[1].known = false; o->dev[1].g10 = 300; o->dev[1].meals = 1;
+    o->pet[0] = (pets_day_t){.kcal10 = 123, .g10 = 101, .meals = 3, .known = true, .last_t = 1795000000, .last_dev = 0};
+    o->pet[1] = (pets_day_t){.kcal10 = 0, .g10 = 300, .meals = 1, .known = false, .last_t = 1795000420, .last_dev = 1};
+    o->pet[2].last_dev = o->pet[3].last_dev = -1; }
 // tara of the stub feeders: 10 g on both cells (catlog keeps it per feeder)
 void catlog_eaten10(const catlog_entry_t *e, int32_t *l10, int32_t *r10) {
     int32_t lf = lroundf(e->l_from * 10) - 100, lt = lroundf(e->l_to * 10) - 100, rf = lroundf(e->r_from * 10) - 100, rt = lroundf(e->r_to * 10) - 100;
@@ -51,7 +62,6 @@ static void log_add(uint8_t action, uint16_t secs, float lf, float lt, float rf,
                                 .l_from = lf, .l_to = lt, .r_from = rf, .r_to = rt};
     if (g_log_n < 8) g_log_n++;
 }
-static const uint8_t g_strange[7] = {9, 9, 9, 9, 9, 9, 9};   // chip of a strange cat (the own one has a name)
 bool catlog_chip_own(const uint8_t chip[7]) { return memcmp(chip, g_strange, 7) != 0; }
 int catlog_read(catlog_entry_t *out, int max, uint32_t skip) { (void)skip; int n = g_log_n < max ? g_log_n : max; memcpy(out, g_log, n * sizeof *out); return n; }
 bool catlog_last_meal(int dev, catlog_entry_t *out) {
@@ -99,10 +109,28 @@ int main(void) {
     st = state_json(1);
     printf("STATE2\t%s\n", st);
     free(st);
+    st = state_json(PET_UNIT + 0);
+    printf("TIER1\t%s\n", st);
+    free(st);
+    st = state_json(PET_UNIT + 1);
+    printf("TIER2\t%s\n", st);
+    free(st);
     g_have_meal = false;
     st = state_json(0);
     printf("STATE_NO_MEAL\t%s\n", st);
     free(st);
+    // calorie tracking switched off: the kcal entities go, the states carry no kcal
+    g_kcal_on = false;
+    printf("KCAL_OFF\n");
+    tick();
+    g_have_meal = true;
+    st = state_json(0);
+    printf("STATE_OFF\t%s\n", st);
+    free(st);
+    st = state_json(PET_UNIT + 0);
+    printf("TIER1_OFF\t%s\n", st);
+    free(st);
+    g_kcal_on = true;
     // new broker settings: the task stops the old client (offline) and starts a new one
     mqtt_cfg_t c = {.uri = "mqtt://192.0.2.11:1883"};
     strcpy(g_nvs_uri, c.uri);

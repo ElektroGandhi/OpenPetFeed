@@ -25,15 +25,24 @@ await pg.click('[data-toggle="sd_archive"]'); await pg.waitForTimeout(800);
 check((await board()).settings.sd_archive === true, 'Schalter „Verlauf auf SD-Karte sichern“ schaltet am Board ein');
 check(await pg.getAttribute('[data-toggle="sd_archive"]', 'aria-checked') === 'true', 'Schalter zeigt „ein“');
 
-// 2) Chipnummern: beide Chips aus dem Verlauf erscheinen, der eigene wird benannt, der andere ist dann fremd
+// 2) Chipnummern (seit 1.5.0 gehören sie einem Tier): Tier anlegen, dann listet die App beide Chips aus dem Verlauf;
+//    der eigene wird Milow zugeordnet, der andere bleibt fremd
+await pg.click('[data-act="pet-new"]'); await pg.waitForTimeout(200);
+await pg.fill('#nm', 'Milow'); await pg.click('[data-act="save-name"]'); await pg.waitForTimeout(900);
 t = await text();
-check(/Chip …05E8C1/.test(t) && /Chip …0E9F21/.test(t), 'Chips aus dem Verlauf werden gelistet (…05E8C1, …0E9F21)');
-await pg.click('[data-chip="0102030405e8c1"]'); await pg.waitForTimeout(200);
-await pg.fill('#cn', 'Milow'); await pg.click('[data-act="save-chip"]'); await pg.waitForTimeout(600);
+check(/Chips ohne Tier/.test(t) && /Chip …05E8C1/.test(t) && /Chip …0E9F21/.test(t), 'Chips aus dem Verlauf werden gelistet (…05E8C1, …0E9F21)');
+await pg.click('nav button[data-tab="home"]'); await pg.waitForTimeout(300);
+check(/noch keinem Tier gehört/.test(await text()), 'Startseite: Tipp, den Chip zuzuordnen (vorher zählt jeder Besuch als fremd)');
+await pg.click('.hint[data-act="chips"]'); await pg.waitForTimeout(600);
+await pg.click('[data-assign="0102030405e8c1"][data-p="0"]'); await pg.waitForTimeout(900);
 let s = await board();
-check(s.chips.length === 1 && s.chips[0].name === 'Milow', `Chipname am Board gespeichert (${JSON.stringify(s.chips)})`);
+check(s.chips.length === 1 && s.chips[0].pet === 0 && s.chips[0].name === 'Milow', `Chip am Board Milow zugeordnet (${JSON.stringify(s.chips)})`);
+check(/Chip …05E8C1/.test(await pg.textContent('[data-petcard="0"]')) && !(await pg.$('[data-assign="0102030405e8c1"]')),
+      'Chip steht jetzt bei Milow, nicht mehr unter „Chips ohne Tier“');
+await pg.click('nav button[data-tab="timeline"]'); await pg.waitForTimeout(300);
 t = await text();
-check(/Fremde Katze/.test(t), 'anderer Chip heißt jetzt „Fremde Katze“');
+check(/Fremde Katze/.test(t) && /Milow hat gefuttert/.test(t), 'Verlauf: Milow mit ihrem Chip, der andere Chip ist „Fremde Katze“');
+await feeder();
 
 // 3) Eine große Schale: umstellen sendet /api/bowls, die Anzeige hat nur noch eine Schale
 await pg.click('[data-bowls="1"]'); await pg.waitForTimeout(600);
