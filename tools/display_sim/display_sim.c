@@ -20,9 +20,14 @@ int64_t g_sim_us = 1000000;
 #include "../../main/catlog.h"
 #include "../../main/radio.h"
 #include "../../main/board.h"
+#include "../../main/pets.h"
 
-static hub_dev_info_t g_dev;
-static bool g_have;
+static hub_dev_info_t g_dev, g_dev2;   // feeder 1 and feeder 2
+static bool g_have, g_have2;
+static char g_name2[CATINFO_NAME_MAX] = "Bello";
+static int32_t g_kcal10 = 1834;      // 183.4 kcal today
+static bool g_kcal_known = true;
+static uint32_t g_goal = 239;
 static hub_feed_t g_feeds[12];
 static int g_nfeeds;
 static uint32_t g_pair_rem;
@@ -35,9 +40,17 @@ static uint8_t *g_thumb;
 static catstats_t g_stats;
 static settings_t g_set = {.brightness = 80};
 
-bool hub_get_dev(int idx, hub_dev_info_t *out) { if (idx || !g_have) return false; *out = g_dev; return true; }
+bool hub_get_dev(int idx, hub_dev_info_t *out) {
+    if (idx == 0 && g_have) { *out = g_dev; return true; }
+    if (idx == 1 && g_have2) { *out = g_dev2; return true; }
+    return false; }
+int hub_dev_count(void) { return g_have + g_have2; }
+int hub_dev_next(int idx, int step) {
+    for (int k = 1; k <= 4; k++) { int i = ((idx + step * k) % 4 + 4) % 4; if ((i == 0 && g_have) || (i == 1 && g_have2)) return i; }
+    return -1; }
+void hub_forget(int idx) { if (idx == 0) g_have = false; if (idx == 1) g_have2 = false; }
 int hub_get_feeds(hub_feed_t *out, int max) { int n = g_nfeeds < max ? g_nfeeds : max; memcpy(out, g_feeds, n * sizeof *out); return n; }
-void hub_totals(float *eaten_g, int *meals) { *eaten_g = (g_stats.sum_l10 + g_stats.sum_r10) / 10.0f; *meals = (int)g_stats.meals; }
+void hub_totals(int dev, float *eaten_g, int *meals) { (void)dev; *eaten_g = (g_stats.sum_l10 + g_stats.sum_r10) / 10.0f; *meals = (int)g_stats.meals; }
 void hub_pairing_open(uint32_t s) { g_pair_rem = s; }
 uint32_t hub_pairing_remaining(void) { return g_pair_rem; }
 bool hub_cmd_zero(int dev, uint8_t which) { (void)dev; (void)which; return g_have; }
@@ -63,10 +76,15 @@ void net_forget_and_restart(void) {}
 void settings_get(settings_t *out) { *out = g_set; }
 bool settings_night_now(void) { return false; }
 void board_set_backlight(uint8_t p) { (void)p; }
-void catinfo_get_name(char *out, size_t n) { snprintf(out, n, "%s", g_name); }
+void catinfo_get_name(int pet, char *out, size_t n) { snprintf(out, n, "%s", pet == 0 ? g_name : pet == 1 ? g_name2 : ""); }
+bool catinfo_set_name(int pet, const char *name) { if (pet == 0) snprintf(g_name, sizeof g_name, "%s", name); return true; }
+bool catinfo_photo_clear(int pet) { if (pet == 0) g_thumb = NULL; return true; }
 uint32_t catinfo_version(void) { return g_cat_ver; }
-const uint8_t *catinfo_thumb(void) { return g_thumb; }
-void catlog_stats(catstats_t *out) { *out = g_stats; }
+const uint8_t *catinfo_thumb(int pet) { return pet == 0 ? g_thumb : NULL; }
+void catlog_stats(int dev, catstats_t *out) { if (dev == 0) *out = g_stats; else memset(out, 0, sizeof *out); }
+int32_t pets_kcal_today10(int pet, bool *known) { *known = pet == 0 ? g_kcal_known : false; return pet == 0 ? g_kcal10 : 0; }
+uint32_t pets_goal(int pet) { return pet == 0 ? g_goal : 0; }
+void pets_clear(int pet) { (void)pet; }
 
 // ---------------------------------------------------------------- the real UI
 #include "../../main/ui_hub.c"
@@ -408,6 +426,30 @@ int main(int argc, char **argv)
     g_have = true; g_dev.online = true; g_dev.decoded = true; g_dev.left_g = 31.4f;
     scene("20_gedreht_augen", 0, true);
     if (getenv("SIM_MEM")) printf("  Auge L cur %.2f goal %.2f, R cur %.2f goal %.2f\n", s_eye[0].cur, s_eye[0].goal, s_eye[1].cur, s_eye[1].goal);
+
+    // since 1.4.0: lock with countdown, a second feeder (dog), kcal on the statistics page
+    s_rot = 0; apply_rotation();
+    snprintf(g_name, sizeof g_name, "%s", "Milow");
+    g_cat_ver++;
+    make_thumb();
+    lock_apply(true);                                       // 15 s without touch: locked again
+    lv_label_set_text(s_lock_lbl, "Halten  3");          // finger held for about 2 s
+    lv_obj_clear_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_center(s_lock_lbl);
+    scene("21_sperre_countdown", 0, true);
+    lv_obj_add_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
+    scene("22_statistik_kalorien", 3, false);
+    g_kcal_known = false;
+    scene("22b_statistik_futter_fehlt", 3, false);
+    g_kcal_known = true;
+    g_have2 = true;
+    g_dev2 = g_dev; g_dev2.ext[0] = 0x51; g_dev2.left_g = 140; g_dev2.right_g = 0; g_dev2.target_l = 250; g_dev2.bowls = 1;
+    select_feeder(1);                                       // swipe on the eyes: next feeder, its name for a moment
+    scene("23_zweiter_napf_name", 0, true);
+    run_ms(3000);                                           // the name disappears again
+    scene("24_zweiter_napf_hub", 4, false);
+    select_feeder(1);
+    scene("25_zurueck_napf_1", 0, true);
 
     printf("%d Bilder in %s, %d Textproblem(e), LVGL-Speicher Spitze %zu B (64-Bit-PC, auf dem C6 weniger)\n",
            s_shots, s_out, s_problems, s_mem_max);

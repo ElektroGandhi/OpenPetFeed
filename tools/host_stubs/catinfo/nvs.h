@@ -8,13 +8,15 @@ typedef int nvs_handle_t;
 #ifndef ESP_OK
 #define ESP_OK 0
 #endif
-extern char g_nvs_name[64];
+extern char g_nvs_name[4][64];        // keys "name", "name1".."name3"
 extern uint32_t g_nvs_ver;
-extern int g_nvs_has_name, g_nvs_has_ver;
+extern int g_nvs_has_name[4], g_nvs_has_ver;
+static inline int nvs_name_idx(const char *k) { return k[4] ? k[4] - '0' : 0; }
 static inline int nvs_open(const char *ns, int m, nvs_handle_t *h) { (void)ns; (void)m; *h = 1; return 0; }
-static inline int nvs_get_str(nvs_handle_t h, const char *k, char *o, size_t *n) { (void)h; (void)k; if (!g_nvs_has_name) return 1;
-    if (strlen(g_nvs_name) + 1 > *n) return 2; strcpy(o, g_nvs_name); return 0; }
-static inline int nvs_set_str(nvs_handle_t h, const char *k, const char *v) { (void)h; (void)k; snprintf(g_nvs_name, sizeof g_nvs_name, "%s", v); g_nvs_has_name = 1; return 0; }
+static inline int nvs_get_str(nvs_handle_t h, const char *k, char *o, size_t *n) { (void)h; int i = nvs_name_idx(k); if (!g_nvs_has_name[i]) return 1;
+    if (strlen(g_nvs_name[i]) + 1 > *n) return 2; strcpy(o, g_nvs_name[i]); return 0; }
+static inline int nvs_set_str(nvs_handle_t h, const char *k, const char *v) { (void)h; int i = nvs_name_idx(k); snprintf(g_nvs_name[i], sizeof g_nvs_name[i], "%s", v); g_nvs_has_name[i] = 1; return 0; }
+static inline int nvs_erase_key(nvs_handle_t h, const char *k) { (void)h; int i = nvs_name_idx(k); if (!g_nvs_has_name[i]) return 1; g_nvs_has_name[i] = 0; return 0; }
 static inline int nvs_get_u32(nvs_handle_t h, const char *k, uint32_t *v) { (void)h; (void)k; if (!g_nvs_has_ver) return 1; *v = g_nvs_ver; return 0; }
 static inline int nvs_set_u32(nvs_handle_t h, const char *k, uint32_t v) { (void)h; (void)k; g_nvs_ver = v; g_nvs_has_ver = 1; return 0; }
 static uint8_t g_nvs_blob[512];   // "chips"
