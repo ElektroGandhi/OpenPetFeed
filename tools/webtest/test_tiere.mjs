@@ -105,7 +105,7 @@ for (const mode of ['hund', 'mix']) for (const scheme of ['light', 'dark']) {
     check(await pg.$$eval('.devsel button', l => l.length) === 2, 'zwei Näpfe: Auswahl oben mit zwei Tieren');
     await pg.click('.devsel button[data-dev="1"]'); await pg.waitForTimeout(500);
     const t = await pg.textContent('main');
-    check(/Bello/.test(t) && await pg.getAttribute('.devsel button[data-dev="1"]', 'aria-selected') === 'true', 'Napf 2 gewählt: Bello wird gezeigt');
+    check(/Ayla/.test(t) && await pg.getAttribute('.devsel button[data-dev="1"]', 'aria-selected') === 'true', 'Napf 2 gewählt: Ayla wird gezeigt');
     await pg.click('[data-food="0"]').catch(() => {});
     await pg.click('nav button[data-tab="feeder"]'); await pg.waitForTimeout(300);
     check(await pg.getAttribute('[data-species="dog"]', 'class') === 'on', 'Napf 2 ist ein Hund');

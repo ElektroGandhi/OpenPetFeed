@@ -24,7 +24,7 @@ int64_t g_sim_us = 1000000;
 
 static hub_dev_info_t g_dev, g_dev2;   // feeder 1 and feeder 2
 static bool g_have, g_have2;
-static char g_name2[CATINFO_NAME_MAX] = "Bello";
+static char g_name2[CATINFO_NAME_MAX] = "Ayla";
 static int32_t g_kcal10 = 1834;      // 183.4 kcal today
 static bool g_kcal_known = true;
 static uint32_t g_goal = 239;

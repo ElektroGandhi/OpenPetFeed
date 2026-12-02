@@ -24,11 +24,11 @@ int esp_mqtt_client_publish(esp_mqtt_client_handle_t c, const char *t, const cha
     if (c != &g_cli) printf("FEHLER\tpublish ohne gueltigen Client\n");
     printf("PUB\t%s\t%s\t%d\n", t, d, r); return 0; }
 int esp_mqtt_client_subscribe(esp_mqtt_client_handle_t c, const char *t, int q) { (void)c; (void)q; printf("SUB\t%s\n", t); return 0; }
-// hub stubs: two feeders - 1 with the cat Milow, 2 with the dog Bello; 3 and 4 not paired
+// hub stubs: two feeders - 1 with the cat Milow, 2 with the dog Ayla; 3 and 4 not paired
 bool hub_get_dev(int i, hub_dev_info_t *d) { memset(d, 0, sizeof *d); if (i > 1) return false;
     d->used = d->online = d->decoded = true; d->left_g = 52.4f; d->zero_l = 10.0f;
     d->right_g = 8.0f; d->zero_r = 10.0f; d->target_l = 40; d->target_r = 35; d->battery_v = 5.62f; d->lid_open = true; d->lid_animal = true; return true; }
-void catinfo_get_name(int pet, char *out, size_t n) { snprintf(out, n, "%s", pet == 0 ? "Milow" : pet == 1 ? "Bello" : ""); }
+void catinfo_get_name(int pet, char *out, size_t n) { snprintf(out, n, "%s", pet == 0 ? "Milow" : pet == 1 ? "Ayla" : ""); }
 void pets_get(int pet, pet_t *out) { memset(out, 0, sizeof *out); out->species = pet == 1 ? PET_DOG : PET_CAT; out->factor_pct = 100; }
 uint16_t pets_kcal10_at(const pet_t *p, int bowl, uint32_t t) { (void)t; return p->species == PET_DOG ? 0 : bowl ? 770 : 3750; }   // dog: food unknown
 uint32_t pets_goal(int pet) { return pet == 0 ? 250 : 0; }

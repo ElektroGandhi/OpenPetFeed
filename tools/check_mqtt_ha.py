@@ -26,9 +26,9 @@ check(len(disc) == 30, f'{len(disc)} Discovery-Nachrichten (erwartet 2 Näpfe x 
 n2 = [d for d in disc if '/opencatfeed_131415_n2/' in d[1]]
 c2 = {d[1].split('/')[3]: json.loads(d[2]) for d in n2}
 check(len(n2) == 15 and c2['cat']['name'] == 'Hund am Napf' and c2['cat']['icon'] == 'mdi:dog'
-      and c2['weight_l']['device']['name'] == 'OpenCatFeed Napf 2 Bello' and c2['weight_l']['state_topic'] == 'opencatfeed/131415/n2/state'
+      and c2['weight_l']['device']['name'] == 'OpenCatFeed Napf 2 Ayla' and c2['weight_l']['state_topic'] == 'opencatfeed/131415/n2/state'
       and c2['tare']['command_topic'] == 'opencatfeed/131415/n2/cmd/tare' and c2['weight_l']['unique_id'] == 'opencatfeed_131415_n2_weight_l',
-      'Napf 2 (Hund Bello): eigenes Gerät, eigene Topics, Hund statt Katze')
+      'Napf 2 (Hund Ayla): eigenes Gerät, eigene Topics, Hund statt Katze')
 c1 = {d[1].split('/')[3]: json.loads(d[2]) for d in disc if '/opencatfeed_131415/' in d[1]}
 check(c1['weight_l']['unique_id'] == 'opencatfeed_131415_weight_l' and c1['weight_l']['state_topic'] == 'opencatfeed/131415/state'
       and c1['cat']['name'] == 'Katze am Napf', 'Napf 1: Kennungen und Topics wie vor 1.4.0 (Home Assistant behält die Entitäten)')

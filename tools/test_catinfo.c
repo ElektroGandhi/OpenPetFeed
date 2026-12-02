@@ -137,11 +137,11 @@ int main(void)
     CHECK(catinfo_photo_begin(1, CATINFO_THUMB, sizeof thumb_b) && catinfo_photo_write(thumb_b, sizeof thumb_b) && catinfo_photo_end() &&
           catinfo_thumb(1) && !memcmp(catinfo_thumb(1), thumb_b, sizeof thumb_b), "Tier 2: Vorschaubild hochgeladen");
     CHECK(same(CATINFO_JPG, jpg_max, sizeof jpg_max) && catinfo_photo_len(0, CATINFO_THUMB) == 0, "Tier 1 bleibt unveraendert");
-    CHECK(catinfo_set_name(3, "Bello") && catinfo_set_name(0, "Milow"), "Namen fuer Tier 1 und 4");
+    CHECK(catinfo_set_name(3, "Ayla") && catinfo_set_name(0, "Milow"), "Namen fuer Tier 1 und 4");
     reboot();
     char n1[CATINFO_NAME_MAX], n4[CATINFO_NAME_MAX], n2[CATINFO_NAME_MAX];
     catinfo_get_name(0, n1, sizeof n1); catinfo_get_name(3, n4, sizeof n4); catinfo_get_name(1, n2, sizeof n2);
-    CHECK(!strcmp(n1, "Milow") && !strcmp(n4, "Bello") && !n2[0] && catinfo_thumb(1) && !memcmp(catinfo_thumb(1), thumb_b, sizeof thumb_b),
+    CHECK(!strcmp(n1, "Milow") && !strcmp(n4, "Ayla") && !n2[0] && catinfo_thumb(1) && !memcmp(catinfo_thumb(1), thumb_b, sizeof thumb_b),
           "nach Neustart: Namen und Foto je Tier getrennt");
     CHECK(catinfo_set_name(3, "") && (catinfo_get_name(3, n4, sizeof n4), !n4[0]) && catinfo_photo_clear(1) && !catinfo_thumb(1),
           "Napf vergessen: Name und Foto von Tier 4/2 geloescht");
