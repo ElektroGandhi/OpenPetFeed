@@ -1,9 +1,15 @@
 #pragma once
+#include <stdbool.h>
 #include <stdint.h>
 typedef const char *esp_event_base_t;
 typedef enum { MQTT_EVENT_CONNECTED, MQTT_EVENT_DISCONNECTED, MQTT_EVENT_DATA } esp_mqtt_event_id_t;
 typedef struct esp_mqtt_client *esp_mqtt_client_handle_t;
-typedef struct { esp_mqtt_client_handle_t client; const char *topic; int topic_len; const char *data; int data_len; } *esp_mqtt_event_handle_t;
+typedef struct {
+    esp_mqtt_client_handle_t client;
+    const char *topic; int topic_len;
+    const char *data; int data_len, total_data_len, current_data_offset;   // longer messages come in parts
+    bool retain;
+} esp_mqtt_event_t, *esp_mqtt_event_handle_t;
 #define ESP_EVENT_ANY_ID (-1)
 typedef struct {
     struct { struct { const char *uri; } address; } broker;
