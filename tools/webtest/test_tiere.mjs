@@ -77,7 +77,7 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
         'Futter-Fenster ohne Datenbank: Meine Sorten leer, Richtwerte Katze trocken 375 / nass 77');
   const box = id => pg.$eval(id, e => e.getBoundingClientRect().top);
   check(await pg.$eval('.sheet', e => e.getBoundingClientRect().top >= 0 && e.scrollHeight >= e.clientHeight), 'Fenster ragt nicht über den Bildschirm (scrollt innen)');
-  await pg.click('summary:has-text("Bestandteilen")'); await pg.click('summary:has-text("früher")'); await pg.waitForTimeout(100);
+  await pg.click('summary:has-text("Bestandteile von der Packung")'); await pg.click('summary:has-text("früher")'); await pg.waitForTimeout(100);
   await pg.focus('#fn');
   check(await pg.$eval('.sheet', e => e.getBoundingClientRect().top >= 0) && await pg.$eval('#fn', e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }),
         'alles aufgeklappt: Fenster bleibt im Bildschirm, das Namensfeld ist sichtbar');
@@ -89,7 +89,7 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
         `neue Sorte: links eingefüllt und in Meine Sorten gemerkt (${JSON.stringify(s.sorts)})`);
   await pg.click('[data-food="1"]'); await pg.waitForTimeout(300);
   check(/Trocken Huhn/.test(await pg.textContent('[data-sort="0"]')), 'Meine Sorten zeigt die gemerkte Sorte');
-  await pg.click('summary:has-text("Bestandteilen")'); await pg.waitForTimeout(100);
+  await pg.click('summary:has-text("Bestandteile von der Packung")'); await pg.waitForTimeout(100);
   await pg.fill('#fn', 'Nassfutter Huhn');
   for (const [id, v] of [['pp', '11'], ['pf', '5'], ['pi', '0,5'], ['pa', '2'], ['pw', '80']]) await pg.fill('#' + id, v);
   await pg.waitForTimeout(100);
