@@ -9,6 +9,8 @@
 
 #include "catstats.h"
 
+#define CATLOG_DEVS 4             // feeders (= HUB_MAX_DEVS); statistics, tara and last meal are kept per feeder
+
 typedef struct {
     uint32_t seq;            // running number, newest = highest
     int64_t unix_t;          // wall clock of the event
@@ -16,6 +18,7 @@ typedef struct {
     uint16_t secs;           // lid open time
     bool big_bowl;           // one big bowl on both load cells (weights: left + right)
     uint8_t chip[7];         // microchip from the feeder's feed message (all 0 = none / older record)
+    uint8_t dev;             // feeder index 0..CATLOG_DEVS-1 (records before 1.4.0: 0)
     float l_from, l_to, r_from, r_to;   // raw bowl readings in grams
 } catlog_entry_t;
 
@@ -32,7 +35,8 @@ typedef struct __attribute__((packed)) {
     uint16_t secs;
     int16_t l_from, l_to, r_from, r_to;   // grams * 10
     uint8_t chip[7];                      // microchip as sent by the feeder (0 in records before 2026-11-23)
-    uint8_t reserved[2];
+    uint8_t dev;                          // feeder index + 1 (0 = record before 1.4.0 = feeder 0)
+    uint8_t reserved;
     uint8_t sum;                          // xor of bytes 0..30
 } catlog_rec_t;
 
@@ -49,14 +53,18 @@ int catlog_read_raw_from(uint32_t from, catlog_rec_t *out, int max);
 bool catlog_rec_valid(const catlog_rec_t *r);
 void catlog_rec_decode(const catlog_rec_t *r, catlog_entry_t *out);
 
-// Tara point (raw grams) used for the statistics; changing it rebuilds them (see storage.c)
-void catlog_set_zero(float zl, float zr);
-void catlog_stats_account(catstats_t *s, const catlog_rec_t *r);   // add one record with the current tara
+int catlog_rec_dev(const catlog_rec_t *r);      // feeder index of a record (0..CATLOG_DEVS-1)
+
+// Tara point (raw grams) of a feeder, used for its statistics; changing it rebuilds them (see storage.c)
+void catlog_set_zero(int dev, float zl, float zr);
+// add one record with the current tara to the statistics of its feeder (st: CATLOG_DEVS entries)
+void catlog_stats_account(catstats_t st[CATLOG_DEVS], const catlog_rec_t *r);
+void catlog_stats_reset_all(catstats_t st[CATLOG_DEVS]);
 // Statistics over the flash ring, oldest first. *upto = newest seq included.
-void catlog_scan_stats(catstats_t *out, uint32_t *upto);
+void catlog_scan_stats(catstats_t out[CATLOG_DEVS], uint32_t *upto);
 // Replace the running statistics (e.g. computed over the SD archive up to seq `upto`);
 // records in flash newer than that are added on top.
-void catlog_adopt_stats(const catstats_t *st, uint32_t upto);
+void catlog_adopt_stats(const catstats_t st[CATLOG_DEVS], uint32_t upto);
 bool catlog_take_rebuild_request(void);         // tara changed since the last rebuild
 bool catlog_take_drop_notice(void);              // old records left the flash ring since the last call
 // Microchips that have a name (catinfo): once there is one, a visit with another chip is a strange cat
@@ -64,11 +72,14 @@ bool catlog_take_drop_notice(void);              // old records left the flash r
 void catlog_set_named_chips(const uint8_t (*chips)[7], int n);
 bool catlog_chip_own(const uint8_t chip[7]);  // visit of the own cat (no chip, no names yet, or a named chip)
 
-// Totals of the running statistics (flash log, or the SD archive while it is active)
-void catlog_totals(float *eaten_g, uint32_t *meals, uint32_t *lid_cycles);
+// Totals of the running statistics of a feeder (flash log, or the SD archive while it is active)
+void catlog_totals(int dev, float *eaten_g, uint32_t *meals, uint32_t *lid_cycles);
 
-// Newest meal in the log (lid closed by the cat, >= 1 g eaten); false if there is none
-bool catlog_last_meal(catlog_entry_t *out);
+// Newest meal of a feeder (lid closed by the animal, >= 1 g eaten); false if there is none
+bool catlog_last_meal(int dev, catlog_entry_t *out);
 
-// Full statistics, same source as catlog_totals (favourite bowl, smallest/largest meal, ... - see catstats.h)
-void catlog_stats(catstats_t *out);
+// Full statistics of a feeder, same source as catlog_totals (favourite bowl, smallest/largest meal, ...)
+void catlog_stats(int dev, catstats_t *out);
+
+// Grams*10 eaten per bowl in one record (with the feeder's current tara; big bowl: all on the left)
+void catlog_eaten10(const catlog_entry_t *e, int32_t *l10, int32_t *r10);

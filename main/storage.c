@@ -197,26 +197,26 @@ static bool archive_on(void)
 // Statistics over the whole archive (card) or over flash, then handed to catlog
 static void rebuild_stats(bool from_card)
 {
-    catstats_t st;
+    static catstats_t st[CATLOG_DEVS];   // RAM is tight: not on the stack
     uint32_t upto = 0;
     if (from_card) {
-        catstats_reset(&st);
+        catlog_stats_reset_all(st);
         FILE *f = fopen(HIST_PATH, "rb");
         if (f) {
             size_t n;
             uint32_t left = s_archived;
             while (left && (n = fread(s_buf, REC, left < 16 ? left : 16, f)) > 0) {
                 for (size_t i = 0; i < n; i++)
-                    if (catlog_rec_valid(&s_buf[i])) { catlog_stats_account(&st, &s_buf[i]); upto = s_buf[i].seq; }
+                    if (catlog_rec_valid(&s_buf[i])) { catlog_stats_account(st, &s_buf[i]); upto = s_buf[i].seq; }
                 left -= n;
             }
             fclose(f);
         }
     } else {
-        catlog_scan_stats(&st, &upto);
+        catlog_scan_stats(st, &upto);
     }
-    catlog_adopt_stats(&st, upto);
-    ESP_LOGI(TAG, "statistics from %s: %lu meals", from_card ? "SD card" : "flash", (unsigned long)st.meals);
+    catlog_adopt_stats(st, upto);
+    ESP_LOGI(TAG, "statistics from %s: %lu meals (feeder 1)", from_card ? "SD card" : "flash", (unsigned long)st[0].meals);
 }
 
 static void storage_task(void *arg)

@@ -3,7 +3,9 @@
 // Pages (swipe left/right): 0 Napf  1 Bedienung (Tara, Ziel)  2 Verlauf  3 Hub
 // Page 0 with the lid closed shows two cat eyes, one per bowl, each as far open as its bowl is
 // full (relative to the target weight, or to the last refill when no target is set).
-// A tap on the eyes opens the normal view; 15 s without touch bring the eyes back.
+// Locked by default (since 1.4.0): swiping on the eyes switches between the feeders (the animal's name is shown
+// for a moment); holding a finger on the display for 5 s opens the pages (a countdown appears after 1 s).
+// 15 s without touch bring the eyes back and lock again. All pages show the selected feeder.
 #include "ui_hub.h"
 
 #include <stdio.h>
@@ -24,6 +26,7 @@
 #include "eye_draw.h"
 #include "catinfo.h"
 #include "catlog.h"
+#include "pets.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -125,6 +128,17 @@ static int64_t s_tara_sent_at;       // 0 = no tara in flight
 static bool s_tara_acked;            // set from the hub task when the feeder confirms
 static uint8_t s_target_bowl;       // 0 left, 1 right
 static int s_hist_shown = -1;
+static int s_sel;                    // selected feeder (hub index): eyes and all pages show this one
+
+// ---------------------------------------------------------------- lock (hold 5 s to open the pages)
+#define LOCK_HOLD_MS  5000
+#define LOCK_SHOW_MS  1000           // countdown appears after this long
+#define SWIPE_MIN_PX  40
+static lv_obj_t *s_lock_ov, *s_lock_lbl;
+static bool s_unlocked;
+static int64_t s_press_at;           // 0 = not pressed
+static lv_point_t s_press_pt;
+static bool s_press_moved;
 
 // ---------------------------------------------------------------- helpers
 static lv_obj_t *card(lv_obj_t *parent, int x, int y, int w, int h)
@@ -217,7 +231,7 @@ static void fmt_ago(char *buf, size_t n, int64_t t_us)
 static bool commands_ready(void)
 {
     hub_dev_info_t d;
-    if (!hub_get_dev(0, &d)) {
+    if (!hub_get_dev(s_sel, &d)) {
         toast("Kein Napf gekoppelt");
         return false;
     }
@@ -235,7 +249,7 @@ static void on_tara(lv_event_t *e)
     int64_t now = esp_timer_get_time();
     if (now < s_tara_armed_until) {           // second tap within 3 s: send
         s_tara_armed_until = 0;
-        if (hub_cmd_zero(-1, 3)) {
+        if (hub_cmd_zero(s_sel, 3)) {
             s_tara_sent_at = now;            // progress shown by refresh_tara()
             s_tara_acked = false;
         } else {
@@ -274,7 +288,7 @@ static void seg_update(void)
     lv_obj_set_style_text_color(lv_obj_get_child(s_seg_r, 0), lv_color_hex(s_target_bowl == 1 ? C_BG : C_TEXT), 0);
     lv_obj_set_style_bg_color(s_btn_send, lv_color_hex(s_target_bowl ? C_RIGHT : C_LEFT), 0);
     hub_dev_info_t d;
-    if (hub_get_dev(0, &d)) {
+    if (hub_get_dev(s_sel, &d)) {
         float t = s_target_bowl ? d.target_r : d.target_l;
         if (t > 0) {
             lv_arc_set_value(s_knob, (int)(t + 0.5f));
@@ -295,7 +309,7 @@ static void on_send_target(lv_event_t *e)
 {
     if (!commands_ready()) return;
     int g = lv_arc_get_value(s_knob);
-    if (hub_cmd_target(-1, s_target_bowl, (float)g)) {
+    if (hub_cmd_target(s_sel, s_target_bowl, (float)g)) {
         char b[40];
         snprintf(b, sizeof b, "Ziel %s: %d g", s_target_bowl ? "rechts" : "links", g);
         toast(b);
@@ -319,7 +333,7 @@ static void on_no_target(lv_event_t *e)
         lv_obj_set_style_bg_color(s_btn_notarget, lv_color_hex(C_BTN), 0);
         lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_TEXT), 0);
         lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_TEXT), 0);
-        if (hub_cmd_target(-1, s_target_bowl, 0)) {
+        if (hub_cmd_target(s_sel, s_target_bowl, 0)) {
             toast(s_target_bowl ? "Ziel rechts entfernt" : "Ziel links entfernt");
             seg_update();
         }
@@ -340,7 +354,10 @@ static void on_forget(lv_event_t *e)
         toast("Zum Entkoppeln\nlange druecken");
         return;
     }
-    hub_forget_all();
+    hub_forget(s_sel);   // only the shown feeder; its history stays
+    pets_clear(s_sel);
+    catinfo_set_name(s_sel, "");
+    catinfo_photo_clear(s_sel);
     toast("Napf entkoppelt");
 }
 
@@ -582,7 +599,7 @@ static void build_page_hub(lv_obj_t *p)
 // ---------------------------------------------------------------- statistics (page 4)
 // Lifetime numbers from the log, same formulas as the web app's "Einblicke" (main/catstats.c).
 // The built-in fonts have no umlauts or "Ø", so the captions avoid them and the name is transliterated.
-#define NSTAT 10
+#define NSTAT 12
 static lv_obj_t *s_stat_val[NSTAT];
 static lv_obj_t *s_lbl_catname, *s_img_cat, *s_lbl_catinit;
 static lv_img_dsc_t s_cat_dsc;
@@ -605,7 +622,7 @@ static void build_page_stats(lv_obj_t *p)
     lv_obj_set_width(s_lbl_catname, W - 12 - 12 - 52);
     lv_label_set_long_mode(s_lbl_catname, LV_LABEL_LONG_DOT);
 
-    static const char *caps[NSTAT] = {"Liebling, leer in", "Schnitt/Mahlzeit", "Max. Mahlzeit", "Min. Mahlzeit",
+    static const char *caps[NSTAT] = {"Kalorien heute", "Tagesziel", "Liebling, leer in", "Schnitt/Mahlzeit", "Max. Mahlzeit", "Min. Mahlzeit",
                                       "Mit Futtern", "Nur geschnuppert", "Gesamt gefuttert", "Klappe auf/zu",
                                       "Futterzeit Schnitt", "Rekord-Festmahl"};
     for (int i = 0; i < NSTAT; i++) {
@@ -649,15 +666,15 @@ static void fmt_dur(char *b, size_t n, unsigned s)
 static void refresh_stats(const hub_dev_info_t *d, bool have)
 {
     if (current_tile() != 3) return;
-    uint32_t v = catinfo_version();
+    uint32_t v = catinfo_version() * 7u + (uint32_t)s_sel;
     if (v != s_cat_ver) {
         s_cat_ver = v;
         char raw[CATINFO_NAME_MAX], name[64];
-        catinfo_get_name(raw, sizeof raw);
+        catinfo_get_name(s_sel, raw, sizeof raw);
         ascii_name(raw, name, sizeof name);
-        if (!name[0]) snprintf(name, sizeof name, "Meine Katze");   // no name, or no letter the font has
+        if (!name[0]) snprintf(name, sizeof name, s_sel ? "Napf %d" : "Meine Katze", s_sel + 1);   // no name, or no letter the font has
         lv_label_set_text(s_lbl_catname, name);
-        const uint8_t *th = catinfo_thumb();
+        const uint8_t *th = catinfo_thumb(s_sel);
         if (th) {
             s_cat_dsc = (lv_img_dsc_t){.header.cf = LV_IMG_CF_TRUE_COLOR, .header.w = CATINFO_THUMB_W,
                                        .header.h = CATINFO_THUMB_H, .data_size = CATINFO_THUMB_BYTES, .data = th};
@@ -672,42 +689,51 @@ static void refresh_stats(const hub_dev_info_t *d, bool have)
         }
     }
     catstats_t st;
-    catlog_stats(&st);
+    catlog_stats(s_sel, &st);
     bool one = have && d->bowls == 1;
-    uint32_t h = st.visits * 31u + st.lid_cycles * 7u + (uint32_t)st.sum_l10 * 3u + (uint32_t)st.sum_r10 + (one ? 99u : 0u) +
+    bool kknown;
+    int32_t k10 = pets_kcal_today10(s_sel, &kknown);
+    uint32_t goal = pets_goal(s_sel);
+    uint32_t h = (uint32_t)k10 * 131u + goal * 7u + (uint32_t)s_sel * 977u + st.visits * 31u + st.lid_cycles * 7u + (uint32_t)st.sum_l10 * 3u + (uint32_t)st.sum_r10 + (one ? 99u : 0u) +
                  st.empty_n[0] * 101u + st.empty_n[1] * 103u;
     if (h == s_stat_hash) return;   // relabel only when something changed
     s_stat_hash = h;
     char b[NSTAT][24];
+    char (*sb)[24] = b + 2;   // the lifetime numbers follow the two kcal fields
+    if (kknown) snprintf(b[0], 24, "%ld kcal", (long)((k10 + 5) / 10));
+    else snprintf(b[0], 24, "Futter fehlt");          // food of a bowl not set in the app
+    if (goal && kknown) snprintf(b[1], 24, "%lu kcal %ld%%", (unsigned long)goal, (long)((k10 / 10) * 100 / (int32_t)goal));
+    else if (goal) snprintf(b[1], 24, "%lu kcal", (unsigned long)goal);
+    else snprintf(b[1], 24, "-");
     double tot = (st.sum_l10 + st.sum_r10) / 10.0;
     // favourite = eaten empty fastest after a refill; without such a cycle yet: the larger share
     uint32_t avg = 0;
     int fav = catstats_favourite(&st, &avg);
     const char *side = fav == 1 ? "Rechts" : "Links";
-    if (one) snprintf(b[0], 24, "Eine");
-    else if (fav < 0) snprintf(b[0], 24, "-");
-    else if (avg >= 36000) snprintf(b[0], 24, "%s %lu h", side, (unsigned long)((avg + 1800) / 3600));
-    else if (avg >= 3600) snprintf(b[0], 24, "%s %lu,%lu h", side, (unsigned long)(avg / 3600), (unsigned long)(avg % 3600 / 360));
-    else if (avg > 0) snprintf(b[0], 24, "%s %lu min", side, (unsigned long)((avg + 30) / 60));
-    else snprintf(b[0], 24, "%s %.0f %%", side, tot > 0 ? 100.0 * (fav ? st.sum_r10 : st.sum_l10) / 10.0 / tot : 0);
+    if (one) snprintf(sb[0], 24, "Eine");
+    else if (fav < 0) snprintf(sb[0], 24, "-");
+    else if (avg >= 36000) snprintf(sb[0], 24, "%s %lu h", side, (unsigned long)((avg + 1800) / 3600));
+    else if (avg >= 3600) snprintf(sb[0], 24, "%s %lu,%lu h", side, (unsigned long)(avg / 3600), (unsigned long)(avg % 3600 / 360));
+    else if (avg > 0) snprintf(sb[0], 24, "%s %lu min", side, (unsigned long)((avg + 30) / 60));
+    else snprintf(sb[0], 24, "%s %.0f %%", side, tot > 0 ? 100.0 * (fav ? st.sum_r10 : st.sum_l10) / 10.0 / tot : 0);
     if (st.meals) {
-        fmt_g(b[1], 24, tot / st.meals);
-        fmt_g(b[2], 24, st.max_meal10 / 10.0);
-        fmt_g(b[3], 24, st.min_meal10 / 10.0);
+        fmt_g(sb[1], 24, tot / st.meals);
+        fmt_g(sb[2], 24, st.max_meal10 / 10.0);
+        fmt_g(sb[3], 24, st.min_meal10 / 10.0);
     } else {
-        strcpy(b[1], "-"); strcpy(b[2], "-"); strcpy(b[3], "-");
+        strcpy(sb[1], "-"); strcpy(sb[2], "-"); strcpy(sb[3], "-");
     }
-    snprintf(b[4], 24, "%u", (unsigned)st.meals);
-    snprintf(b[5], 24, "%u", (unsigned)(st.visits - st.meals));
+    snprintf(sb[4], 24, "%u", (unsigned)st.meals);
+    snprintf(sb[5], 24, "%u", (unsigned)(st.visits - st.meals));
     if (tot >= 1000) {
-        snprintf(b[6], 24, "%.1f kg", tot / 1000.0);
-        char *dot = strchr(b[6], '.');
+        snprintf(sb[6], 24, "%.1f kg", tot / 1000.0);
+        char *dot = strchr(sb[6], '.');
         if (dot) *dot = ',';   // German decimal comma, as in the web app
     }
-    else fmt_g(b[6], 24, tot);
-    snprintf(b[7], 24, "%u", (unsigned)st.lid_cycles);
-    fmt_dur(b[8], 24, st.meals ? (unsigned)((st.secs_sum + st.meals / 2) / st.meals) : 0);
-    fmt_dur(b[9], 24, st.secs_max);
+    else fmt_g(sb[6], 24, tot);
+    snprintf(sb[7], 24, "%u", (unsigned)st.lid_cycles);
+    fmt_dur(sb[8], 24, st.meals ? (unsigned)((st.secs_sum + st.meals / 2) / st.meals) : 0);
+    fmt_dur(sb[9], 24, st.secs_max);
     for (int i = 0; i < NSTAT; i++) lv_label_set_text(s_stat_val[i], b[i]);
 }
 
@@ -956,6 +982,116 @@ static void on_scroll(lv_event_t *e)
     }
 }
 
+// ---------------------------------------------------------------- lock and feeder selection
+static void pet_label(int dev, char *out, size_t n)
+{
+    char raw[CATINFO_NAME_MAX];
+    catinfo_get_name(dev, raw, sizeof raw);
+    ascii_name(raw, out, n);
+    if (!out[0]) snprintf(out, n, "Napf %d", dev + 1);
+}
+
+static bool lock_wanted(void) { return hub_dev_count() > 0 && !net_setup_active(); }
+
+static void lock_apply(bool locked)
+{
+    s_unlocked = !locked;
+    s_press_at = 0;
+    lv_obj_add_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
+    if (locked) {
+        s_peek = false;   // back to the eyes
+        lv_obj_clear_flag(s_lock_ov, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(s_lock_ov, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void select_feeder(int step)
+{
+    int n = hub_dev_next(s_sel, step);
+    if (n < 0 || n == s_sel) return;
+    s_sel = n;
+    s_was_cat_in = false;    // the eye moods belonged to the other feeder
+    s_happy_until = 0;
+    s_stat_hash = UINT32_MAX;
+    s_cat_ver = UINT32_MAX;
+    char name[CATINFO_NAME_MAX + 8];
+    pet_label(s_sel, name, sizeof name);
+    toast(name);
+}
+
+// Locked: a swipe switches the feeder, a tap shows the name / how to open, holding 5 s opens the pages
+static void on_lock(lv_event_t *e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_indev_t *in = lv_indev_get_act();
+    lv_point_t p = s_press_pt;
+    if (in) lv_indev_get_point(in, &p);
+    const int64_t now = esp_timer_get_time();
+    if (code == LV_EVENT_PRESSED) {
+        s_press_at = now;
+        s_press_pt = p;
+        s_press_moved = false;
+    } else if (code == LV_EVENT_PRESSING && s_press_at) {
+        if (abs(p.x - s_press_pt.x) > 15 || abs(p.y - s_press_pt.y) > 15) {
+            s_press_moved = true;
+            lv_obj_add_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (s_press_moved) return;
+        int64_t ms = (now - s_press_at) / 1000;
+        if (ms >= LOCK_HOLD_MS) {
+            lock_apply(false);
+            s_peek = true;           // straight into the normal view of the selected feeder
+            show_numbers(true);
+            toast(LV_SYMBOL_OK " Bedienung offen");
+        } else if (ms >= LOCK_SHOW_MS) {
+            lv_label_set_text_fmt(s_lock_lbl, "Halten  %d", (int)((LOCK_HOLD_MS - ms + 999) / 1000));
+            lv_obj_clear_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_center(s_lock_lbl);
+        }
+    } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+        lv_obj_add_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
+        if (s_press_at && s_press_moved) {
+            int dx = p.x - s_press_pt.x, dy = p.y - s_press_pt.y;
+            if (abs(dx) >= SWIPE_MIN_PX && abs(dx) > abs(dy)) {
+                if (hub_dev_count() > 1) select_feeder(dx < 0 ? 1 : -1);
+                else toast("Nur ein Napf");
+            }
+        } else if (s_press_at && (now - s_press_at) / 1000 < LOCK_SHOW_MS) {
+            char name[CATINFO_NAME_MAX + 32];
+            pet_label(s_sel, name, sizeof name);
+            if (hub_dev_count() > 1) strncat(name, "\nWischen: anderer Napf", sizeof name - strlen(name) - 1);
+            else snprintf(name, sizeof name, "Zum Bedienen\n5 s gedrueckt halten");
+            toast(name);
+        }
+        s_press_at = 0;
+    }
+}
+
+static void build_lock(lv_obj_t *scr)
+{
+    s_lock_ov = lv_obj_create(scr);
+    lv_obj_set_pos(s_lock_ov, 0, 0);
+    lv_obj_set_size(s_lock_ov, W, H);
+    lv_obj_set_style_bg_opa(s_lock_ov, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_lock_ov, 0, 0);
+    lv_obj_set_style_pad_all(s_lock_ov, 0, 0);
+    lv_obj_clear_flag(s_lock_ov, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(s_lock_ov, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_lock_ov, on_lock, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(s_lock_ov, on_lock, LV_EVENT_PRESSING, NULL);
+    lv_obj_add_event_cb(s_lock_ov, on_lock, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(s_lock_ov, on_lock, LV_EVENT_PRESS_LOST, NULL);
+    s_lock_lbl = label(s_lock_ov, &lv_font_montserrat_40, C_BG, "Halten  5");   // countdown
+    lv_obj_set_style_bg_color(s_lock_lbl, lv_color_hex(C_WARN), 0);
+    lv_obj_set_style_bg_opa(s_lock_lbl, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(s_lock_lbl, 24, 0);
+    lv_obj_set_style_pad_hor(s_lock_lbl, 22, 0);
+    lv_obj_set_style_pad_ver(s_lock_lbl, 8, 0);
+    lv_obj_center(s_lock_lbl);
+    lv_obj_add_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
+}
+
 // ---------------------------------------------------------------- backlight / night
 static void on_night_tap(lv_event_t *e)
 {
@@ -1079,12 +1215,17 @@ static void refresh_history(void)
 {
     float total;
     int meals;
-    hub_totals(&total, &meals);
+    hub_totals(s_sel, &total, &meals);
     lv_label_set_text_fmt(s_lbl_total, "%.0f g", total < 0 ? 0 : total);
     lv_label_set_text_fmt(s_lbl_total_cap, "gefuttert in %d %s", meals, meals == 1 ? "Mahlzeit" : "Mahlzeiten");
 
+    static hub_feed_t all[24];
     hub_feed_t f[12];
-    int n = hub_get_feeds(f, 12);
+    int na = hub_get_feeds(all, 24), n = 0;
+    for (int i = 0; i < na && n < 12; i++)
+        if (all[i].dev == s_sel) f[n++] = all[i];   // the selected feeder only
+    static int shown_sel = -1;
+    if (shown_sel != s_sel) { shown_sel = s_sel; s_hist_shown = -1; }
     if (n == s_hist_shown && n > 0) {
         // only the "ago" text changes; rebuild once a minute is fine
         static int64_t last;
@@ -1150,8 +1291,8 @@ static void refresh_hub_page(const hub_dev_info_t *d, bool have)
     if (have) {
         char ago[24];
         fmt_ago(ago, sizeof ago, d->last_seen_us);
-        lv_label_set_text_fmt(s_lbl_devs, "Napf ..%02x%02x %s, %d dBm\nzuletzt gehoert: %s\nDaten %lu (%s)",
-                              d->ext[1], d->ext[0], d->online ? "online" : "offline", d->rssi, ago,
+        lv_label_set_text_fmt(s_lbl_devs, "Napf %d von %d: ..%02x%02x %s, %d dBm\nzuletzt gehoert: %s\nDaten %lu (%s)",
+                              s_sel + 1, hub_dev_count(), d->ext[1], d->ext[0], d->online ? "online" : "offline", d->rssi, ago,
                               (unsigned long)d->data_rx, d->decoded ? "lesbar" : "verschluesselt");
         if (d->fw) {
             char fwb[32];
@@ -1160,6 +1301,11 @@ static void refresh_hub_page(const hub_dev_info_t *d, bool have)
         }
     } else {
         lv_label_set_text(s_lbl_devs, "Kein Napf gekoppelt: \"Koppeln\" tippen,\ndann am Napf die Connect-Taste.");
+    }
+    if (hub_dev_count() && hub_dev_count() < HUB_MAX_DEVS) {   // hint: a further feeder can be paired the same way
+        char hint[48];
+        snprintf(hint, sizeof hint, "\nWeiterer Napf: Koppeln tippen (max. %d)", HUB_MAX_DEVS);
+        lv_label_ins_text(s_lbl_devs, LV_LABEL_POS_LAST, hint);
     }
     uint32_t rx, tx, txf;
     radio_stats(&rx, &tx, &txf);
@@ -1215,7 +1361,17 @@ static void refresh_cb(lv_timer_t *t)
     refresh_backlight();
     refresh_tara();
     hub_dev_info_t d;
-    bool have = hub_get_dev(0, &d);
+    if (!hub_get_dev(s_sel, &d)) {   // selected feeder gone (forgotten) or none chosen yet: the first paired one
+        int n = hub_dev_next(s_sel, 1);
+        if (n >= 0) s_sel = n;
+    }
+    bool have = hub_get_dev(s_sel, &d);
+    // lock: on as soon as a feeder is paired (not during the Wi-Fi setup); 15 s without touch locks again
+    if (!lock_wanted()) {
+        if (!s_unlocked) lock_apply(false);
+    } else if (s_unlocked && lv_disp_get_inactive_time(NULL) > IDLE_MS && !s_tara_sent_at && !s_scrolling) {
+        lock_apply(true);
+    }
     // shortly after the start: nothing paired yet or Wi-Fi to set up -> show the hub page with the steps
     static bool start_checked;
     if (!start_checked && esp_timer_get_time() > 3000000) {
@@ -1314,6 +1470,7 @@ void ui_hub_init(void)
     }
 
     build_eyes(scr);
+    build_lock(scr);         // above the pages and the eyes, below the night shield and the toast
     build_night_shield();
 
     s_toast_obj = lv_obj_create(scr);

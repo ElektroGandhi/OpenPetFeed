@@ -26,7 +26,7 @@ static void handle(char *line)
         ESP_LOGI(TAG, "Wi-Fi \"%s\" saved (password %u characters), restarting", f[1], (unsigned)strlen(f[2]));
         net_save_and_restart(f[1], f[2]);
     } else if (n == 2 && !strcmp(f[0], "cat")) {
-        bool ok = catinfo_set_name(f[1]);
+        bool ok = catinfo_set_name(0, f[1]);   // animal of feeder 1
         ESP_LOGI(TAG, "cat name \"%s\" %s", f[1], ok ? "saved" : "NOT saved");
     } else if (n == 1 && !strcmp(f[0], "status")) {
         static const char *st[] = {"off", "setup", "connecting", "connected"};

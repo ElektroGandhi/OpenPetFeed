@@ -1,4 +1,5 @@
-// Name and photo of the cat, stored on the board so every phone sees the same cat.
+// Name and photo of each animal (one per feeder, index = feeder index), stored on the board so every phone sees
+// the same animals. Animal 1 keeps the storage of the single-cat firmware (name key "name", partition "photo").
 //   name  : NVS "cat"/"name" (UTF-8, up to CATINFO_NAME_MAX-1 bytes)
 //   photo : partition "photo" (128 KB or more) with two slots each for the 96x96 thumbnail of the display
 //           (RGB565 in LVGL byte order, read straight from flash via mmap - no RAM) and the JPEG for
@@ -11,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define CATINFO_PETS 4                // one animal per feeder (index = feeder index)
 #define CATINFO_NAME_MAX 49           // 48 bytes UTF-8 (24 characters with umlauts) + NUL
 #define CATINFO_THUMB_W 96
 #define CATINFO_THUMB_H 96
@@ -22,26 +24,26 @@ typedef enum { CATINFO_JPG = 0, CATINFO_THUMB = 1 } catinfo_kind_t;
 
 void catinfo_init(void);
 
-void catinfo_get_name(char *out, size_t n);   // "" if not set
-bool catinfo_set_name(const char *name);
+void catinfo_get_name(int pet, char *out, size_t n);   // "" if not set
+bool catinfo_set_name(int pet, const char *name);   // "" removes the name
 
 uint32_t catinfo_version(void);               // changes whenever name or photo change (kept across restarts)
-size_t catinfo_photo_len(catinfo_kind_t kind); // 0 = none
-size_t catinfo_jpg_max(void);                 // largest JPEG this partition takes (0 = no photo partition)
+size_t catinfo_photo_len(int pet, catinfo_kind_t kind); // 0 = none
+size_t catinfo_jpg_max(int pet);                 // largest JPEG this partition takes (0 = no photo partition)
 
 // Streaming upload: begin (prepares the free slot), write chunks in order, end (validates, switches over).
 // A failed or aborted upload keeps the previous photo.
-bool catinfo_photo_begin(catinfo_kind_t kind, size_t len);
+bool catinfo_photo_begin(int pet, catinfo_kind_t kind, size_t len);
 bool catinfo_photo_write(const void *data, size_t len);
 bool catinfo_photo_end(void);
 void catinfo_photo_abort(void);
-bool catinfo_photo_clear(void);               // removes JPEG and thumbnail
+bool catinfo_photo_clear(int pet);               // removes JPEG and thumbnail
 
-bool catinfo_photo_read(catinfo_kind_t kind, size_t off, void *buf, size_t len);
+bool catinfo_photo_read(int pet, catinfo_kind_t kind, size_t off, void *buf, size_t len);
 
 // Memory-mapped thumbnail (CATINFO_THUMB_BYTES, LVGL RGB565) or NULL if there is none.
 // The pointer stays valid until the next-but-one thumbnail upload.
-const uint8_t *catinfo_thumb(void);
+const uint8_t *catinfo_thumb(int pet);
 
 // Names for microchips (NVS "cat"/"chips"): the feeder reports the chip of every animal at the lid.
 // A chip without a name is shown as a strange cat once at least one chip has a name.

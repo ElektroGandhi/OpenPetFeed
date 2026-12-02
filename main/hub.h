@@ -37,6 +37,7 @@ typedef struct {
 // One completed meal / lid cycle (closing event)
 typedef struct {
     int64_t t_us;
+    uint8_t dev;                  // feeder index
     int64_t unix_t;               // wall clock (0 if the time was not known yet)
     uint8_t action;               // 1 animal closed, 2 intruder, 5 manual closed
     uint16_t secs;
@@ -65,6 +66,9 @@ bool hub_cmd_bowls(int dev, uint8_t bowls);             // 1 = one big bowl on b
 uint32_t hub_tare_acks(void);                           // increments when the feeder confirms a tara
 
 bool hub_get_dev(int idx, hub_dev_info_t *out);
-int hub_get_feeds(hub_feed_t *out, int max);            // newest first
-void hub_totals(float *eaten_g, int *meals);            // lifetime (persistent log)
+int hub_get_feeds(hub_feed_t *out, int max);            // newest first, all feeders (see hub_feed_t.dev)
+void hub_totals(int dev, float *eaten_g, int *meals);   // lifetime of a feeder (persistent log)
+int hub_dev_count(void);                                // paired feeders
+int hub_dev_next(int idx, int step);                    // next/previous paired feeder index (wraps), -1 = none
+void hub_forget(int idx);                               // unpair one feeder (its history stays)
 void hub_forget_all(void);

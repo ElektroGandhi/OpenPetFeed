@@ -27,6 +27,7 @@
 #include "net.h"
 #include "catlog.h"
 #include "catinfo.h"
+#include "pets.h"
 #include "settings.h"
 #include "console.h"
 #include "web.h"
@@ -125,7 +126,8 @@ void app_main(void)
     time_from_build();
     settings_init();
     catlog_init();                   // persistent history, read before the hub refills its view
-    catinfo_init();                  // name/photo of the cat (NVS + 'photo' partition)
+    catinfo_init();                  // name/photo of the animals (NVS + 'photo' partition, pet1..3 behind it)
+    pets_init();                     // species, weight, food per feeder
     hub_init(ui_hub_event);          // before the UI: its refresh timer reads hub state (mutex)
     if (lvgl_port_lock(0)) {
         ui_hub_init();

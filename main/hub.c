@@ -365,6 +365,7 @@ static void handle_messages(hubdev_t *d, const uint8_t *plain, size_t len)
                 if (closing) {
                     hub_feed_t *fe = &s_feeds[s_feed_head];
                     fe->t_us = d->info.last_event_us;
+                    fe->dev = (uint8_t)(d - s_dev);
                     time_t now = time(NULL);
                     fe->unix_t = now > 1735689600 ? (int64_t)now : 0;
                     fe->l_from = l0; fe->l_to = l1; fe->r_from = r0; fe->r_to = r1;
@@ -379,6 +380,7 @@ static void handle_messages(hubdev_t *d, const uint8_t *plain, size_t len)
                     catlog_entry_t ce = {.unix_t = fe->unix_t, .action = a, .secs = fe->secs, .big_bowl = big,
                                                .l_from = l0, .l_to = l1, .r_from = r0, .r_to = r1};
                     memcpy(ce.chip, v, sizeof ce.chip);   // the cat's microchip (first 7 data bytes)
+                    ce.dev = (uint8_t)(d - s_dev);
                     catlog_append(&ce);
                     // a clear rise while a person had the lid open = the bowl was refilled.
                     // Only "Hand zu": during a cat visit the reading can rise by a few grams
@@ -422,7 +424,7 @@ static void handle_messages(hubdev_t *d, const uint8_t *plain, size_t len)
                 d->info.zero_l = d->info.left_g;
                 d->info.zero_r = d->info.right_g;
                 save_zero();
-                catlog_set_zero(d->info.zero_l, d->info.zero_r);   // statistics use the new tara
+                catlog_set_zero((int)(d - s_dev), d->info.zero_l, d->info.zero_r);   // statistics use the new tara
                 s_tare_acks++;
             }
             event("%s bestaetigt Befehl %02x", id, m[i].known ? v[0] : 0xff);
@@ -461,7 +463,7 @@ void hub_init(hub_event_cb_t cb)
     s_seq = (uint8_t)(esp_timer_get_time() >> 4);
     load();
     for (int i = 0; i < HUB_MAX_DEVS; i++) s_dev[i].info.close_delay_ms = 0xffff;   // unknown until reported
-    catlog_set_zero(s_dev[0].info.zero_l, s_dev[0].info.zero_r);   // statistics are net weights
+    for (int i = 0; i < HUB_MAX_DEVS; i++) catlog_set_zero(i, s_dev[i].info.zero_l, s_dev[i].info.zero_r);   // statistics are net weights
 
     // refill the on-screen history from the persistent log (oldest first into the ring)
     static catlog_entry_t hist[FEEDLOG];
@@ -472,6 +474,7 @@ void hub_init(hub_event_cb_t cb)
         hub_feed_t *fe = &s_feeds[s_feed_head];
         memset(fe, 0, sizeof *fe);
         fe->unix_t = hist[k].unix_t;
+        fe->dev = hist[k].dev;
         fe->t_us = now_us - (int64_t)(now - (time_t)hist[k].unix_t) * 1000000;
         fe->action = hist[k].action;
         fe->secs = hist[k].secs;
@@ -482,22 +485,28 @@ void hub_init(hub_event_cb_t cb)
         s_feed_head = (s_feed_head + 1) % FEEDLOG;
         if (s_feed_count < FEEDLOG) s_feed_count++;
     }
-    // last refill per bowl from the persistent log (newest first)
+    // last refill per bowl and feeder from the persistent log (newest first)
     static catlog_entry_t scan[64];
-    bool got_l = false, got_r = false;
-    for (uint32_t skip = 0; skip < 2048 && !(got_l && got_r);) {
+    bool got_l[HUB_MAX_DEVS] = {0}, got_r[HUB_MAX_DEVS] = {0};
+    for (int i = 0; i < HUB_MAX_DEVS; i++) if (!s_dev[i].info.used) got_l[i] = got_r[i] = true;
+    for (uint32_t skip = 0; skip < 2048;) {
+        bool all = true;
+        for (int i = 0; i < HUB_MAX_DEVS; i++) all = all && got_l[i] && got_r[i];
+        if (all) break;
         int ns = catlog_read(scan, 64, skip);
         if (ns <= 0) break;
         for (int k = 0; k < ns; k++) {
             const catlog_entry_t *c = &scan[k];
+            const int di = c->dev < HUB_MAX_DEVS ? c->dev : 0;
+            hub_dev_info_t *inf = &s_dev[di].info;
             if (c->action != 5) continue;   // only refills by hand (see the live path)
             if (c->big_bowl) {   // big bowl: refill of the sum, stored as fill_l
-                if (!got_l && (c->l_to + c->r_to) - (c->l_from + c->r_from) > FILL_MIN_G) { s_dev[0].info.fill_l = c->l_to + c->r_to; got_l = true; }
-                got_r = true;
+                if (!got_l[di] && (c->l_to + c->r_to) - (c->l_from + c->r_from) > FILL_MIN_G) { inf->fill_l = c->l_to + c->r_to; got_l[di] = true; }
+                got_r[di] = true;
                 continue;
             }
-            if (!got_l && c->l_to - c->l_from > FILL_MIN_G) { s_dev[0].info.fill_l = c->l_to; got_l = true; }
-            if (!got_r && c->r_to - c->r_from > FILL_MIN_G) { s_dev[0].info.fill_r = c->r_to; got_r = true; }
+            if (!got_l[di] && c->l_to - c->l_from > FILL_MIN_G) { inf->fill_l = c->l_to; got_l[di] = true; }
+            if (!got_r[di] && c->r_to - c->r_from > FILL_MIN_G) { inf->fill_r = c->r_to; got_r[di] = true; }
         }
         skip += ns;
     }
@@ -773,6 +782,37 @@ bool hub_get_dev(int idx, hub_dev_info_t *out)
     return out->used;
 }
 
+void hub_forget(int idx)
+{
+    if (idx < 0 || idx >= HUB_MAX_DEVS) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool was = s_dev[idx].info.used;
+    char id[8];
+    snprintf(id, sizeof id, "%s", short_id(s_dev[idx].info.ext));
+    memset(&s_dev[idx], 0, sizeof s_dev[idx]);
+    s_dev[idx].info.close_delay_ms = 0xffff;
+    save();
+    save_last();
+    xSemaphoreGive(s_lock);
+    if (was) event("Napf %d (%s) vergessen", idx + 1, id);
+}
+
+int hub_dev_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < HUB_MAX_DEVS; i++) n += s_dev[i].info.used;
+    return n;
+}
+
+int hub_dev_next(int idx, int step)
+{
+    for (int k = 1; k <= HUB_MAX_DEVS; k++) {
+        int i = ((idx + step * k) % HUB_MAX_DEVS + HUB_MAX_DEVS) % HUB_MAX_DEVS;
+        if (s_dev[i].info.used) return i;
+    }
+    return -1;
+}
+
 void hub_forget_all(void)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -792,9 +832,9 @@ int hub_get_feeds(hub_feed_t *out, int max)
     return n;
 }
 
-void hub_totals(float *eaten_g, int *meals)
+void hub_totals(int dev, float *eaten_g, int *meals)
 {
     uint32_t m = 0;
-    catlog_totals(eaten_g, &m, NULL);     // lifetime, from the persistent log
+    catlog_totals(dev, eaten_g, &m, NULL);     // lifetime, from the persistent log
     *meals = (int)m;
 }

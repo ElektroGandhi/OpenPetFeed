@@ -27,11 +27,11 @@ static uint32_t s_slots;        // total record slots
 static uint32_t s_next;         // slot index to write next
 static uint32_t s_next_seq;
 static uint32_t s_count;
-static catstats_t s_stats;      // statistics (same formulas as the web app): flash log or SD archive
-static int32_t s_zero10[2];     // tara point, grams*10
+static catstats_t s_stats[CATLOG_DEVS];   // statistics per feeder (same formulas as the web app): flash log or SD archive
+static int32_t s_zero10[CATLOG_DEVS][2];   // tara point per feeder, grams*10
 static volatile bool s_rebuild;
 static volatile bool s_dropped; // a sector with old records was recycled (statistics over flash shrink)
-static rec_t s_last_meal;       // newest meal of the own cat (magic 0 = none)
+static rec_t s_last_meal[CATLOG_DEVS];   // newest meal of the own animal per feeder (magic 0 = none)
 #define NAMED_MAX 8
 static uint8_t s_named[NAMED_MAX][7];   // chips with a name (see catlog_set_named_chips)
 static volatile int s_named_n;
@@ -60,7 +60,10 @@ void catlog_rec_decode(const catlog_rec_t *r, catlog_entry_t *out)
     out->r_from = r->r_from / 10.0f;
     out->r_to = r->r_to / 10.0f;
     memcpy(out->chip, r->chip, sizeof out->chip);
+    out->dev = (uint8_t)catlog_rec_dev(r);
 }
+
+int catlog_rec_dev(const catlog_rec_t *r) { return r->dev && r->dev <= CATLOG_DEVS ? r->dev - 1 : 0; }
 
 static int16_t g10(float g)
 {
@@ -80,10 +83,16 @@ bool catlog_chip_own(const uint8_t chip[7])
     return false;
 }
 
-void catlog_stats_account(catstats_t *s, const catlog_rec_t *r)
+void catlog_stats_reset_all(catstats_t st[CATLOG_DEVS])
 {
-    const int32_t zl = s_zero10[0], zr = s_zero10[1];
-    catstats_add(s, r->unix_t, r->action, r->secs, r->flags & CATLOG_F_BIG, catlog_chip_own(r->chip),
+    for (int d = 0; d < CATLOG_DEVS; d++) catstats_reset(&st[d]);
+}
+
+void catlog_stats_account(catstats_t st[CATLOG_DEVS], const catlog_rec_t *r)
+{
+    const int dev = catlog_rec_dev(r);
+    const int32_t zl = s_zero10[dev][0], zr = s_zero10[dev][1];
+    catstats_add(&st[dev], r->unix_t, r->action, r->secs, r->flags & CATLOG_F_BIG, catlog_chip_own(r->chip),
                  r->l_from - zl, r->l_to - zl, r->r_from - zr, r->r_to - zr);
 }
 
@@ -91,20 +100,22 @@ void catlog_stats_account(catstats_t *s, const catlog_rec_t *r)
 static bool own_meal(const rec_t *r)
 {
     if (!catlog_chip_own(r->chip)) return false;
-    const int32_t zl = s_zero10[0], zr = s_zero10[1];
+    const int dev = catlog_rec_dev(r);
+    const int32_t zl = s_zero10[dev][0], zr = s_zero10[dev][1];
     return catstats_is_meal(r->action, catstats_eaten10(r->flags & CATLOG_F_BIG, r->l_from - zl, r->l_to - zl,
                                                          r->r_from - zr, r->r_to - zr));
 }
 
 static void note_meal(const rec_t *r)
 {
-    if (own_meal(r) && (!s_last_meal.magic || r->seq > s_last_meal.seq)) s_last_meal = *r;
+    rec_t *m = &s_last_meal[catlog_rec_dev(r)];
+    if (own_meal(r) && (!m->magic || r->seq > m->seq)) *m = *r;
 }
 
 static bool same_event(const rec_t *a, const rec_t *b)
 {
     uint32_t dt = a->unix_t > b->unix_t ? a->unix_t - b->unix_t : b->unix_t - a->unix_t;
-    return a->action == b->action && a->secs == b->secs && a->l_from == b->l_from && a->l_to == b->l_to &&
+    return a->dev == b->dev && a->action == b->action && a->secs == b->secs && a->l_from == b->l_from && a->l_to == b->l_to &&
            a->r_from == b->r_from && a->r_to == b->r_to && dt < 120;
 }
 
@@ -148,7 +159,7 @@ static void scan_chrono(void (*fn)(const rec_t *r, void *ctx), void *ctx)
     }
 }
 
-static void stats_cb(const rec_t *r, void *ctx) { catlog_stats_account((catstats_t *)ctx, r); }
+static void stats_cb(const rec_t *r, void *ctx) { catlog_stats_account((catstats_t *)ctx, r); }   // ctx: CATLOG_DEVS stats
 
 bool catlog_init(void)
 {
@@ -180,10 +191,10 @@ bool catlog_init(void)
     }
     s_next = any ? (best_slot + 1) % s_slots : 0;
     s_next_seq = any ? best_seq + 1 : 1;
-    catstats_reset(&s_stats);
-    scan_chrono(stats_cb, &s_stats);
-    ESP_LOGI(TAG, "%lu entries, next slot %lu, %.0f g in %lu meals",
-             (unsigned long)s_count, (unsigned long)s_next, (s_stats.sum_l10 + s_stats.sum_r10) / 10.0, (unsigned long)s_stats.meals);
+    catlog_stats_reset_all(s_stats);
+    scan_chrono(stats_cb, s_stats);
+    ESP_LOGI(TAG, "%lu entries, next slot %lu, feeder 1: %.0f g in %lu meals",
+             (unsigned long)s_count, (unsigned long)s_next, (s_stats[0].sum_l10 + s_stats[0].sum_r10) / 10.0, (unsigned long)s_stats[0].meals);
     return true;
 }
 
@@ -201,6 +212,7 @@ bool catlog_append(const catlog_entry_t *e)
     r.r_from = g10(e->r_from);
     r.r_to = g10(e->r_to);
     memcpy(r.chip, e->chip, sizeof r.chip);
+    r.dev = e->dev < CATLOG_DEVS ? e->dev + 1 : 1;
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
     r.seq = s_next_seq;
@@ -225,7 +237,7 @@ bool catlog_append(const catlog_entry_t *e)
         s_next = (s_next + 1) % s_slots;
         s_next_seq++;
         s_count++;
-        catlog_stats_account(&s_stats, &r);
+        catlog_stats_account(s_stats, &r);
         note_meal(&r);
     }
     xSemaphoreGive(s_lock);
@@ -288,13 +300,24 @@ int catlog_read_raw_from(uint32_t from, catlog_rec_t *out, int max)
     return n;
 }
 
-void catlog_set_zero(float zl, float zr)
+void catlog_set_zero(int dev, float zl, float zr)
 {
+    if (dev < 0 || dev >= CATLOG_DEVS) return;
     int32_t l = g10(zl), r = g10(zr);
-    if (l == s_zero10[0] && r == s_zero10[1]) return;
-    s_zero10[0] = l;
-    s_zero10[1] = r;
+    if (l == s_zero10[dev][0] && r == s_zero10[dev][1]) return;
+    s_zero10[dev][0] = l;
+    s_zero10[dev][1] = r;
     s_rebuild = true;
+}
+
+void catlog_eaten10(const catlog_entry_t *e, int32_t *l10, int32_t *r10)
+{
+    const int dev = e->dev < CATLOG_DEVS ? e->dev : 0;
+    int32_t zl = s_zero10[dev][0], zr = s_zero10[dev][1];
+    int32_t lf = g10(e->l_from) - zl, lt = g10(e->l_to) - zl, rf = g10(e->r_from) - zr, rt = g10(e->r_to) - zr;
+    int32_t all = catstats_eaten10(e->big_bowl, lf, lt, rf, rt);
+    *l10 = e->big_bowl ? all : catstats_eaten10(false, lf, lt, 0, 0);
+    *r10 = e->big_bowl ? 0 : catstats_eaten10(false, 0, 0, rf, rt);
 }
 
 bool catlog_take_rebuild_request(void)
@@ -312,20 +335,23 @@ void catlog_set_named_chips(const uint8_t (*chips)[7], int n)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     if (n) memcpy(s_named, chips, (size_t)n * 7);
     s_named_n = n;
-    memset(&s_last_meal, 0, sizeof s_last_meal);
+    memset(s_last_meal, 0, sizeof s_last_meal);
     const uint32_t next = s_next;
     xSemaphoreGive(s_lock);
-    // the newest own meal may be another one now: walk back through flash. Without the lock, so a
-    // long walk does not hold up the radio task; a record appended meanwhile is noted by catlog_append.
-    rec_t found = {0};
-    for (uint32_t k = 1; s_part && k <= s_slots; k++) {
+    // the newest own meal per feeder may be another one now: walk back through flash. Without the lock, so
+    // a long walk does not hold up the radio task; a record appended meanwhile is noted by catlog_append.
+    rec_t found[CATLOG_DEVS] = {0};
+    int missing = CATLOG_DEVS;
+    for (uint32_t k = 1; s_part && k <= s_slots && missing; k++) {
         rec_t r;
         if (esp_partition_read(s_part, ((next + s_slots - k) % s_slots) * REC_SIZE, &r, sizeof r) != ESP_OK) break;
         if (r.magic == 0xFFFF) break;   // erased: nothing older
-        if (valid(&r) && own_meal(&r)) { found = r; break; }
+        const int dev = catlog_rec_dev(&r);
+        if (!found[dev].magic && valid(&r) && own_meal(&r)) { found[dev] = r; missing--; }
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    if (found.magic && (!s_last_meal.magic || found.seq > s_last_meal.seq)) s_last_meal = found;
+    for (int d = 0; d < CATLOG_DEVS; d++)
+        if (found[d].magic && (!s_last_meal[d].magic || found[d].seq > s_last_meal[d].seq)) s_last_meal[d] = found[d];
     xSemaphoreGive(s_lock);
     s_rebuild = true;   // statistics: the storage task rebuilds them
 }
@@ -345,9 +371,9 @@ static void scan_cb(const rec_t *r, void *ctx)
     if (r->seq > c->upto) c->upto = r->seq;
 }
 
-void catlog_scan_stats(catstats_t *out, uint32_t *upto)
+void catlog_scan_stats(catstats_t out[CATLOG_DEVS], uint32_t *upto)
 {
-    catstats_reset(out);
+    catlog_stats_reset_all(out);
     scan_ctx_t c = {.st = out, .upto = 0};
     if (s_part) {
         xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -357,16 +383,17 @@ void catlog_scan_stats(catstats_t *out, uint32_t *upto)
     if (upto) *upto = c.upto;
 }
 
-void catlog_adopt_stats(const catstats_t *st, uint32_t upto)
+void catlog_adopt_stats(const catstats_t st[CATLOG_DEVS], uint32_t upto)
 {
     static catlog_rec_t newer[16];
-    catstats_t s = *st;
+    static catstats_t s[CATLOG_DEVS];   // RAM is tight: not on the stack
+    memcpy(s, st, sizeof s);
     for (;;) {   // records appended while the caller was scanning
         int n = catlog_read_raw_from(upto + 1, newer, 16);
-        for (int i = 0; i < n; i++) { catlog_stats_account(&s, &newer[i]); upto = newer[i].seq; }
+        for (int i = 0; i < n; i++) { catlog_stats_account(s, &newer[i]); upto = newer[i].seq; }
         xSemaphoreTake(s_lock, portMAX_DELAY);
         if (upto + 1 >= s_next_seq) {
-            s_stats = s;
+            memcpy(s_stats, s, sizeof s_stats);
             xSemaphoreGive(s_lock);
             return;
         }
@@ -375,28 +402,33 @@ void catlog_adopt_stats(const catstats_t *st, uint32_t upto)
     }
 }
 
-void catlog_totals(float *eaten_g, uint32_t *meals, uint32_t *lid_cycles)
+static int clamp_dev(int dev) { return dev >= 0 && dev < CATLOG_DEVS ? dev : 0; }
+
+void catlog_totals(int dev, float *eaten_g, uint32_t *meals, uint32_t *lid_cycles)
 {
+    dev = clamp_dev(dev);
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    if (eaten_g) *eaten_g = (float)(s_stats.sum_l10 + s_stats.sum_r10) / 10.0f;
-    if (meals) *meals = s_stats.meals;
-    if (lid_cycles) *lid_cycles = s_stats.lid_cycles;
+    if (eaten_g) *eaten_g = (float)(s_stats[dev].sum_l10 + s_stats[dev].sum_r10) / 10.0f;
+    if (meals) *meals = s_stats[dev].meals;
+    if (lid_cycles) *lid_cycles = s_stats[dev].lid_cycles;
     xSemaphoreGive(s_lock);
 }
 
-bool catlog_last_meal(catlog_entry_t *out)
+bool catlog_last_meal(int dev, catlog_entry_t *out)
 {
     if (!s_lock) return false;
+    dev = clamp_dev(dev);
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    bool have = s_last_meal.magic != 0;
-    if (have) catlog_rec_decode(&s_last_meal, out);
+    bool have = s_last_meal[dev].magic != 0;
+    if (have) catlog_rec_decode(&s_last_meal[dev], out);
     xSemaphoreGive(s_lock);
     return have;
 }
 
-void catlog_stats(catstats_t *out)
+void catlog_stats(int dev, catstats_t *out)
 {
+    dev = clamp_dev(dev);
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    *out = s_stats;
+    *out = s_stats[dev];
     xSemaphoreGive(s_lock);
 }
