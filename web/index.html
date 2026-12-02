@@ -129,6 +129,12 @@ button { font: inherit; border: 0; cursor: pointer; }
 .btn.warm, .btn.left { background: var(--btn-left); }
 .btn.ghost { background: var(--line); color: var(--text); }
 .btn:disabled { opacity: .45; }
+.gear { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; z-index: 6; width: 48px; height: 48px;
+  border-radius: 999px; background: var(--card); color: var(--text); border: 1px solid var(--line); display: grid; place-items: center; }
+.gear[aria-pressed="true"] { background: var(--btn); color: var(--on-btn); border-color: var(--btn); }
+.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px 8px 8px; margin-top: 10px;
+  border-radius: 999px; background: var(--line); color: var(--text); font-weight: 700; }
+.demo { right: 70px !important; }
 .demo { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; z-index: 5;
   background: var(--btn-left); color: var(--on-btn); font-size: .75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
 .offline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; padding: 12px 14px;
@@ -286,12 +292,13 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 </head>
 <body>
 <div id="demo" class="demo" hidden>Demo-Daten</div>
+<button id="gear" class="gear" data-act="settings" aria-label="Einstellungen" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
 <main id="view"></main>
 <nav id="tabs">
   <button data-tab="home"><svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><circle cx="6" cy="10.5" r="2.1"/><circle cx="10" cy="6.5" r="2.1"/><circle cx="14" cy="6.5" r="2.1"/><circle cx="18" cy="10.5" r="2.1"/></svg>Heute</button>
   <button data-tab="timeline"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h15M7 8v8M11 8v8M15 8v8M18 12l4-4M18 12l4 4"/><circle cx="3" cy="12" r="1.5"/></svg>Verlauf</button>
   <button data-tab="insights"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="12" r="8"/><path d="M4 9c4 1 10 1 14-3M3.5 14c5 1 11 0 15-5M7 19c3-2 8-4 11-9"/><path d="M18 18c2 1 3 2 3 3"/></svg>Einblicke</button>
-  <button data-tab="alle" hidden><svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="7.5" cy="16.5" rx="3.4" ry="2.9"/><circle cx="3.6" cy="12.6" r="1.5"/><circle cx="6.3" cy="10.1" r="1.5"/><circle cx="9.2" cy="10.1" r="1.5"/><circle cx="11.6" cy="12.6" r="1.5"/><ellipse cx="17" cy="10" rx="3.4" ry="2.9"/><circle cx="13.1" cy="6.1" r="1.5"/><circle cx="15.8" cy="3.6" r="1.5"/><circle cx="18.7" cy="3.6" r="1.5"/><circle cx="21.1" cy="6.1" r="1.5"/></svg>Alle</button>
+  <button data-tab="tier"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M8.5 11.5h2l1-2 1.5 4 1-2h1.5"/></svg>Tier</button>
   <button data-tab="feeder"><svg class="i" viewBox="0 0 24 24"><path d="M3 11h18l-2 7a2 2 0 0 1-2 1.5H7A2 2 0 0 1 5 18z"/><path d="M6 11 L7 6 L10 9 M18 11 L17 6 L14 9"/></svg>Napf</button>
 </nav>
 <div id="overlay"></div>
@@ -401,7 +408,12 @@ function demoData() {
     foods[dogDev] = [[{ since: t40, kcal: 347, name: 'Richtwert trocken' }], [{ since: t40, kcal: 90, name: 'Richtwert nass' }]];
   }
   pets.forEach(p => { p.chips = chips.filter(c => c.pet === p.pet).map(c => c.chip); });
-  const sorts = hasCat ? [{ name: 'Trockenfutter Huhn', kcal: 390 }, { name: 'Pastete Rind', kcal: 82 }] : [{ name: 'Trockenfutter Lamm', kcal: 360 }];
+  const HUHN = { id: 1, name: 'Trockenfutter Huhn', kcal: 390, p: 34, f: 15, fi: 2.5, a: 7, m: 8, add: [{ n: 'Taurin', v: 1500, u: 'mg/kg' }, { n: 'Vitamin D3', v: 800, u: 'IE/kg' }] };
+  const RIND = { id: 2, name: 'Pastete Rind', kcal: 82, p: 10.5, f: 5, fi: 0.3, a: 2, m: 80, add: [{ n: 'Taurin', v: 500, u: 'mg/kg' }] };
+  const LAMM = { id: 1, name: 'Trockenfutter Lamm', kcal: 360, p: 24, f: 12, fi: 3, a: 7.5, m: 9, add: [] };
+  const sorts = hasCat ? [HUHN, RIND] : [LAMM];
+  if (hasCat) { Object.assign(foods[0][0][1], sortExtra(HUHN)); }
+  if (hasDog && !hasCat) { foods[dogDev][0].push(Object.assign({ since: change, kcal: 360, name: 'Trockenfutter Lamm' }, sortExtra(LAMM))); }
   return { events: ev, devs: list, states, pets, foods, chips, sorts };
 }
 // demo only: what the board works out (main/pets.c pets_meal_pet, pets_summary): the animal of every entry, which
@@ -472,7 +484,9 @@ async function load() {
       if (fl.every(Boolean) && so) foodV = state.v;
     }
     migrateCat();
-    if (tab === 'feeder') try { storage = await api('/api/storage'); } catch (e) { }
+    store.set('names', pets.map(p => ({ n: p.name, s: speciesOf(p) })));
+    if (tab === 'settings') try { storage = await api('/api/storage'); } catch (e) { }
+    if (tab === 'tier') await loadHealth();
   } catch (e) {
     if (DEMO_OK && (demoD || !state)) {
       if (!demoD) {
@@ -955,9 +969,6 @@ function viewFeeder() {
   if (editVal === null) editVal = Math.round(editBowl === 'l' ? s.target_l : s.target_r);
   const batt = s.battery_v ? Math.max(0, Math.min(100, Math.round((s.battery_v - 4.8) / (6.4 - 4.8) * 100))) : null;
   return `<h1>${logo()}Napf</h1>
-  ${viewAnimals()}
-  ${viewKcal()}
-  ${kcalOn() ? viewFood() : ''}
   <h2>Futterstation${devs.length > 1 ? ' ' + (curDev + 1) : ''}</h2>
   <section class="card">
     <div class="row"><div class="grow"><div class="pet-name">Napf ${curDev + 1}</div>
@@ -994,6 +1005,28 @@ function viewFeeder() {
       <button class="${s.bowls === 1 ? 'on' : ''}" data-bowls="1">Eine große</button></div>
     <div class="muted" style="margin-top:10px">Eine große Schale liegt auf beiden Wiegezellen: Gewicht, Ziel und beide Augen am Display gelten dann für diese eine Schale. Nach dem Umstellen die leere Schale auf null stellen.</div>
   </section>
+  ${s.bowls === 1 ? '' : `<h2>Lieblingsfutter</h2>
+  <section class="card">
+    <div class="muted" style="margin-bottom:6px">Die Schale mit dem Lieblingsfutter ist oft schnell leer. Solange etwas drin ist, zeigt ihr Auge den Füllstand; ist sie leer, macht das Auge einfach das andere nach – gleiche Farbe, gleich weit offen. So guckt niemand den ganzen Tag einäugig.</div>
+    ${[['l', 'Links'], ['r', 'Rechts']].map(([k, n]) => {
+      const on = settings[`wet_${k}`];
+      return `<div class="kv"><span>${n}: Lieblingsfutter</span><button class="switch" role="switch" aria-checked="${!!on}" data-toggle="wet_${k}" aria-label="${n}: Lieblingsfutter"></button></div>`;
+    }).join('')}
+  </section>`}`;
+}
+
+// Settings behind the gear (since 3.0): connections, feeders, chips, display, app, storage, firmware
+function viewSettings() {
+  return `<button class="back" data-act="back" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Zurück</button>
+  <h1>Einstellungen</h1>
+  ${demo ? '' : `<h2>Verbindungen</h2>
+  <section class="card">
+    <a class="kv" href="/wifi"><span>WLAN</span><b>ändern ›</b></a>
+    <a class="kv" href="/mqtt"><span>Home Assistant (MQTT)</span><b>einrichten ›</b></a>
+    <div class="muted" style="margin-top:8px">Am Display (Hub-Seite) lässt sich die App ganz abschalten: dann kein WLAN, der Napf läuft nur mit dem Display.</div>
+  </section>`}
+  ${demo ? '' : viewDevs()}
+  ${viewChipsAll()}
   <h2>Display am Napf</h2>
   <section class="card">
     <div class="kv" style="border:0;padding-bottom:0"><span>Helligkeit</span><b id="brv">${settings.brightness} %</b></div>
@@ -1006,28 +1039,12 @@ function viewFeeder() {
     <div class="kv sub ${settings.night_on ? '' : 'dim'}"><span>bis</span><input class="set-in" type="time" value="${settings.night_to}" data-set="night_to"></div>
     <div class="muted" style="margin-top:8px">Antippen weckt das Display für 30 Sekunden.</div>
   </section>
-  ${s.bowls === 1 ? '' : `<h2>Nassfutter-Napf</h2>
-  <section class="card">
-    <div class="muted" style="margin-bottom:6px">Solange Futter drin ist, zeigt das Auge den Füllstand. Ist der Napf leer, macht das Auge einfach das andere nach: gleiche Farbe, gleich weit offen.</div>
-    ${[['l', 'Links'], ['r', 'Rechts']].map(([k, n]) => {
-      const on = settings[`wet_${k}`];
-      return `<div class="kv"><span>${n} ist Nassfutter</span><button class="switch" role="switch" aria-checked="${!!on}" data-toggle="wet_${k}" aria-label="${n} ist Nassfutter"></button></div>`;
-    }).join('')}
-  </section>`}
   <h2>App</h2>
   <section class="card">
     <div class="kv"><span>Darstellung</span><button class="chip" data-act="theme">${{ auto: 'Automatisch', light: 'Hell', dark: 'Dunkel' }[store.get('theme', 'auto')]}</button></div>
   </section>
-  ${demo ? '' : viewDevs()}
-  ${viewStorage()}
-  ${demo ? '' : `<h2>Verbindungen</h2>
-  <section class="card">
-    <a class="kv" href="/wifi"><span>WLAN</span><b>ändern ›</b></a>
-    <a class="kv" href="/mqtt"><span>Home Assistant (MQTT)</span><b>einrichten ›</b></a>
-  </section>`}`;
+  ${viewStorage()}`;
 }
-
-
 
 // SD card archive and firmware updates (data from /api/storage, loaded on the Napf page)
 function viewStorage() {
@@ -1050,7 +1067,9 @@ function viewStorage() {
     ${arch ? `<div class="kv sub"><span class="muted">${arch}</span></div>` : ''}
     <div class="kv"><span>Interner Speicher</span><b>${pct} % belegt</b></div>
     <div class="muted" style="margin-top:8px">Intern ist Platz für ${st.flash_capacity.toLocaleString('de-DE')} Einträge, danach werden die ältesten überschrieben.
-      Mit SD-Karte (FAT32) bleibt alles erhalten; Verlauf und Statistik kommen dann von der Karte.</div>
+      Mit SD-Karte (FAT32) bleibt alles erhalten; Verlauf und Statistik kommen dann von der Karte. Tagebuch und Fotos gibt es nur mit Karte.</div>
+    ${st.sd || st.sd_error ? `<button class="btn ghost" data-act="sd-format">SD-Karte formatieren</button>
+    <div class="muted" style="margin-top:6px">Löscht alles auf der Karte und benennt sie neutral „OPENCATFEED“. Zweimal tippen.</div>` : ''}
   </section>
   <h2>Firmware</h2>
   <section class="card">
@@ -1133,38 +1152,309 @@ const FACTORS = {
   dog: [[100, 'Abnehmen'], [140, 'Wenig aktiv'], [160, 'Kastriert'], [180, 'Unkastriert'], [220, 'Sehr aktiv']]
 };
 // Animals (since 1.5.0 independent of the feeders): profile, chips, where it eats
-function viewAnimals() {
-  const k = kcalOn();
-  return `<h2>Tiere</h2>
-  ${pets.map(p => petCard(p, k)).join('') || `<section class="card"><div class="muted">Noch kein Tier angelegt. Mit Namen zählt der Napf seine Mahlzeiten.</div></section>`}
-  ${pets.length < 4 ? `<button class="btn" data-act="pet-new" style="margin-bottom:14px">Tier hinzufügen</button>` : ''}
-  ${viewChips()}`;
+/* ------------------------------------------------------------------ Tier und Gesundheit (since 3.0)
+   One animal at a time: profile, then "Gesundheit" with weight, nutrition (calorie switch), litter box (values from
+   Home Assistant), medication (own switch) and the diary (SD card only). docs/KONZEPT_TIER_GESUNDHEIT.md */
+let curPet = store.get('pet', 0);
+const tierPet = () => petById(curPet) || pets[0];
+let health = {};                       // animal -> {extras, meds, litter, diary, v}
+const UNITS = ['g', 'mg', 'µg', 'ml', 'Stück', 'Tropfen', 'IE'];
+const ADD_UNITS = ['mg/kg', 'IE/kg', 'µg/kg', 'g/kg', '%'];
+const DIARY_CATS = ['Erbrechen', 'Durchfall', 'Verstopfung', 'Appetit', 'Trinken', 'Humpeln', 'Fell und Haut', 'Augen und Ohren', 'Verhalten', 'Sonstiges'];
+// FEDIAF Nutritional Guidelines (2021), adult maintenance, recommended minimum per 1000 kcal ME
+const FEDIAF = { cat: { p: 62.5, f: 22.5 }, dog: { p: 45, f: 13.75 } };
+const hOf = p => health[p.pet] || (health[p.pet] = { extras: [], meds: { meds: [], next: 0, due: false }, litter: [], diary: null });
+
+async function loadHealth(force) {
+  const p = tierPet();
+  if (!p) return;
+  const h = hOf(p);
+  if (demo) { if (!h.demo) demoHealth(p, h); return; }
+  if (!force && h.v !== undefined && h.v === state.v && h.diary) return;
+  const q = '?pet=' + p.pet;   // one after the other: the board answers one request at a time
+  try { h.extras = (await api('/api/extras' + q)).extras || []; } catch (e) { }
+  try { h.meds = await api('/api/meds' + q); } catch (e) { }
+  try { h.litter = (await api('/api/litter' + q)).days || []; } catch (e) { }
+  try { h.diary = await api('/api/diary' + q + '&limit=20'); } catch (e) { h.diary = h.diary || { ready: false, entries: [] }; }
+  h.v = state.v;
 }
-function petCard(p, k) {
-  const sp = speciesOf(p), fs = FACTORS[sp], calc = kcalGoal(p.weight_g, p.factor_pct), n = p.pet;
+function demoHealth(p, h) {
+  const now = Date.now() / 1000, day = d => new Date((now - d * 86400) * 1000).toISOString().slice(0, 10);
+  const base = speciesOf(p) === 'dog' ? 18000 : 4800;
+  h.demo = true;
+  h.extras = speciesOf(p) === 'dog' ? [] : [{ name: 'Gelenkpulver', amount: 1, unit: 'g', note: 'Grünlippmuschel' }];
+  h.meds = { med_on: true, next: Math.floor(now / 3600 + 3) * 3600, due: false,
+    meds: speciesOf(p) === 'dog' ? [] : [{ name: 'Schmerzmittel', dose: '0,5 ml', times: ['08:00'], every_days: 1, active: true, start: now - 20 * 86400, end: 0 }] };
+  h.litter = Array.from({ length: 21 }, (_, i) => ({ day: day(i), weight_g: base - i * 6 + (i % 3) * 20, visits: 3 + (i % 3), urine: 2 + (i % 2), feces: 1, secs: 240, src: 1 }));
+  h.diary = { ready: true, more: false, entries: [
+    { id: 3, t: now - 3600 * 5, pet: p.pet, kind: 'med', cat: 'Schmerzmittel', text: '', dose: '0,5 ml', photo: false },
+    { id: 2, t: now - 86400 * 2, pet: p.pet, kind: 'obs', cat: 'Humpeln', text: 'Nach dem Aufstehen ein paar Schritte steif, dann wieder gut.', dose: '', photo: false },
+    { id: 1, t: now - 86400 * 6, pet: p.pet, kind: 'obs', cat: 'Erbrechen', text: 'Einmal Haarballen.', dose: '', photo: false }] };
+}
+
+function viewTier() {
+  const p = tierPet();
+  if (!p) return `<h1>${logo()}Tier</h1>
+    <section class="card"><div class="muted">Noch kein Tier angelegt. Mit Namen zählt der Napf seine Mahlzeiten – ohne Namen heißt ein Hund Aayla, eine Katze Milow.</div></section>
+    <button class="btn" data-act="pet-new">Tier hinzufügen</button>`;
+  const sel = pets.length > 1 ? `<div class="devsel" role="tablist" aria-label="Tier wählen">${pets.map(a =>
+    `<button role="tab" aria-selected="${a.pet === p.pet}" class="${a.pet === p.pet ? 'on' : ''}" data-tierpet="${a.pet}">${esc(a.name)}</button>`).join('')}</div>` : '';
+  return `${sel}<h1>${logo()}${esc(p.name)}</h1>
+  ${petProfile(p)}
+  <h2>Gesundheit</h2>
+  ${viewHealthSwitches()}
+  ${viewWeight(p)}
+  ${kcalOn() ? viewNutrition(p) : ''}
+  ${viewLitter(p)}
+  ${settings.med_on ? viewMeds(p) : ''}
+  ${viewDiary(p)}`;
+}
+function petProfile(p) {
+  const sp = speciesOf(p), n = p.pet;
   const at = devs.filter(d => (d.pets || []).includes(n)).map(d => 'Napf ' + (d.dev + 1));
-  const own = chips.filter(c => c.pet === n).map(c => c.chip);
   return `<section class="card" data-petcard="${n}">
     <div class="pet-head">${avatar(p, '', 'profile', n)}
       <button class="grow who" data-act="profile" data-p="${n}"><div class="pet-name">${esc(p.name)}</div>
         <div class="muted">${at.length ? 'frisst an: ' + at.join(', ') : 'noch an keinem Napf gesehen'}</div></button></div>
-    <div class="seg" style="grid-template-columns:1fr 1fr;margin:14px 0 12px" role="group" aria-label="Tierart von ${esc(p.name)}">
+    <div class="seg" style="grid-template-columns:1fr 1fr;margin:14px 0 4px" role="group" aria-label="Tierart von ${esc(p.name)}">
       <button class="${sp === 'cat' ? 'on' : ''}" data-species="cat" data-p="${n}">Katze</button><button class="${sp === 'dog' ? 'on' : ''}" data-species="dog" data-p="${n}">Hund</button></div>
-    <div class="grid3in">
-      <label>Gewicht (kg)<input class="field" type="text" inputmode="decimal" pattern="[0-9]+([,.][0-9]+)?" data-pet="weight" data-p="${n}" value="${p.weight_g ? (p.weight_g / 1000).toLocaleString('de-DE') : ''}" placeholder="z. B. ${sp === 'dog' ? '12' : '4,5'}"></label>
-      ${k ? `<label>Tagesziel (kcal)<input class="field" type="number" inputmode="numeric" min="0" max="9000" step="1" data-pet="goal" data-p="${n}" value="${p.goal_set || ''}" placeholder="${calc || 'berechnet'}"></label>` : ''}
-    </div>
-    ${k ? `<label for="fac${n}" style="display:block;margin-top:12px;font-weight:650">Aktivität</label>
-    <select id="fac${n}" class="field" data-pet="factor" data-p="${n}">${fs.map(([v, l]) => `<option value="${v}" ${p.factor_pct === v ? 'selected' : ''}>${l} (× ${(v / 100).toLocaleString('de-DE')})</option>`).join('')}
-      ${fs.some(([v]) => v === p.factor_pct) ? '' : `<option value="${p.factor_pct}" selected>eigener Faktor (× ${(p.factor_pct / 100).toLocaleString('de-DE')})</option>`}</select>
-    <div class="muted" style="margin-top:8px">${p.goal_set ? `Ziel von Hand: ${kc(p.goal_set)}. Feld leeren für den berechneten Wert.`
-      : calc ? `Berechnet: ${kc(calc)} am Tag (Ruhebedarf 70 × kg<sup>0,75</sup> × Faktor). Richtwert – die Tierärztin weiß es genauer.` : 'Mit dem Gewicht rechnet der Napf das Tagesziel aus.'}</div>` : ''}
-    <div style="margin-top:12px">${own.map(c => `<div class="kv"><span>Chip ${chipShort(c)}</span>
-      <button class="chip" data-chipdel="${c}" aria-label="Chip ${chipShort(c)} von ${esc(p.name)} entfernen">Entfernen</button></div>`).join('')
-      || '<div class="muted">Noch kein Chip zugeordnet.</div>'}</div>
-    <button class="btn ghost" data-act="pet-del" data-p="${n}">${esc(p.name)} löschen</button>
+    <div class="chips" style="padding-top:10px">
+      ${pets.length < 4 ? '<button class="chip" data-act="pet-new">Weiteres Tier</button>' : ''}
+      <button class="chip" data-act="pet-del" data-p="${n}">${esc(p.name)} löschen</button></div>
   </section>`;
 }
+function viewHealthSwitches() {
+  return `<section class="card">
+    <div class="kv" style="padding-top:0"><span>Kalorien und Ernährung</span><button class="switch" role="switch" aria-checked="${kcalOn()}" data-toggle="kcal_on" aria-label="Kalorien und Ernährung"></button></div>
+    <div class="kv" style="border:0;padding-bottom:0"><span>Medikamente</span><button class="switch" role="switch" aria-checked="${!!settings.med_on}" data-toggle="med_on" aria-label="Medikamente"></button></div>
+    <div class="muted" style="margin-top:8px">${kcalOn() ? 'Futter, Kalorien und Nährwerte sind an.' : 'Kalorien aus: keine Futterauswahl, keine Kalorien.'} ${settings.med_on ? 'Medikamente: Pläne und Gaben.' : ''}</div>
+  </section>`;
+}
+// small line chart of the body weight (litter box or entered), oldest left
+function sparkline(vals) {
+  if (vals.length < 2) return '';
+  const lo = Math.min(...vals), hi = Math.max(...vals), w = 300, h = 60, span = Math.max(hi - lo, 100);
+  const pts = vals.map((v, i) => `${(i * w / (vals.length - 1)).toFixed(1)},${(h - 6 - (v - lo) * (h - 12) / span).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:60px;margin-top:8px" role="img" aria-label="Gewichtsverlauf"><polyline points="${pts}" fill="none" stroke="var(--btn)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+const kgStr = gr => (gr / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' kg';
+const dayStr = d => { const [y, m, dd] = d.split('-'); return `${+dd}.${+m}.`; };
+function viewWeight(p) {
+  const days = hOf(p).litter.filter(d => d.weight_g > 0), sp = speciesOf(p);
+  const last = days[0], old = days.find(d => d.day <= new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10));
+  const trend = last && old ? last.weight_g - old.weight_g : null;
+  return `<h2>Gewicht</h2>
+  <section class="card">
+    <label for="wgt" style="font-weight:650">Gewicht heute (kg)</label>
+    <input id="wgt" class="field" type="text" inputmode="decimal" data-pet="weight" data-p="${p.pet}" value="${p.weight_g ? (p.weight_g / 1000).toLocaleString('de-DE') : ''}" placeholder="z. B. ${sp === 'dog' ? '12' : '4,5'}">
+    ${last ? `<div class="kv"><span>Zuletzt ${last.src & 2 ? 'gewogen' : 'auf dem Klo'}</span><b>${kgStr(last.weight_g)} · ${dayStr(last.day)}</b></div>` : ''}
+    ${trend !== null ? `<div class="kv"><span>Seit 4 Wochen</span><b>${trend > 0 ? '+' : trend < 0 ? '−' : '±'}${Math.abs(trend).toLocaleString('de-DE')} g</b></div>` : ''}
+    ${sparkline(days.slice(0, 60).reverse().map(d => d.weight_g))}
+    <div class="muted" style="margin-top:8px">Gewicht von Hand oder vom Katzenklo (über Home Assistant). Aus dem Gewicht rechnet der Napf das Tagesziel.</div>
+  </section>`;
+}
+// food entry of a bowl at time t (as kcalAt), null = none
+function foodEntryAt(food, bowl, t) {
+  const list = (food && food[bowl]) || [];
+  let f = null;
+  for (let i = 0; i < list.length; i++) { if (i === 0 || list[i].since <= t) f = list[i]; else break; }
+  return f;
+}
+// additives of a food entry: by its mix parts (sort ids), else by the name of an own sort
+function additivesOf(f) {
+  const out = [];
+  const add = (s, share) => (s && s.add || []).forEach(a => out.push({ n: a.n, v: a.v * share, u: a.u }));
+  if (f.parts && f.parts.length) f.parts.forEach(x => add(sorts.find(s => s.id === x.id), x.pct / 100));
+  else add(sorts.find(s => s.name === f.name), 1);
+  return out;
+}
+// nutrients of the last 7 days of one animal: grams × pack data of the food in the bowl at the meal time
+function nutrition(p) {
+  const t0 = today0() - 6 * 86400, r = { g: 0, kcal: 0, known: 0, prot: 0, fat: 0, fib: 0, water: 0, kcalP: 0, add: {}, days: 7 };
+  for (const e of allEvents) {
+    if (e.t < t0 || petOf(e) !== p.pet || !(e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER)) continue;
+    const food = foodOf(e.dev || 0);
+    const parts = e.big ? [[0, eaten(e)]] : [[0, eatenL(e)], [1, eatenR(e)]];
+    for (const [b, gr] of parts) {
+      if (!(gr > 0)) continue;
+      const f = foodEntryAt(food, b, e.t);
+      r.g += gr;
+      if (!f) continue;
+      const k = gr * f.kcal / 100;
+      r.kcal += k;
+      if (f.p == null || f.f == null) continue;
+      r.known += gr; r.kcalP += k;
+      r.prot += gr * f.p / 100; r.fat += gr * f.f / 100;
+      if (f.fi != null) r.fib += gr * f.fi / 100;
+      if (f.m != null) r.water += gr * f.m / 100;
+      for (const a of additivesOf(f)) {
+        const key = a.n + '|' + a.u, per = a.u === '%' ? gr * a.v / 100 : gr * a.v / 1000;   // per kg as fed
+        r.add[key] = (r.add[key] || 0) + per;
+      }
+    }
+  }
+  return r;
+}
+function ampel(v, min) {
+  if (!(v > 0)) return ['off', 'unbekannt'];
+  return v >= min ? ['ok', 'reicht'] : v >= 0.9 * min ? ['warm', 'knapp'] : ['bad', 'zu wenig'];
+}
+function viewNutrition(p) {
+  const sp = speciesOf(p), fs = FACTORS[sp], calc = kcalGoal(p.weight_g, p.factor_pct), goal = petGoal(p), kt = p.kcal_today || 0;
+  const { days, st } = sharedStats(), [vc, vt] = verdict(p, st[p.pet], days);
+  const nu = nutrition(p), ref = FEDIAF[sp], per = v => nu.kcalP ? v * 1000 / nu.kcalP : 0;
+  const share = nu.g ? Math.round(nu.known * 100 / nu.g) : 0;
+  const row = (label, v, min) => { const [c, t] = ampel(per(v), min);
+    return `<div class="kv"><span>${label}</span><b>${per(v) ? per(v).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' g' : '–'} <span class="pill ${c}">${t}</span></b></div>`; };
+  const adds = Object.entries(nu.add).map(([k, v]) => { const [n, u] = k.split('|'), unit = u === '%' || u === 'g/kg' ? 'g' : u.replace('/kg', '');
+    return `<div class="kv"><span>${esc(n)}</span><b>${(v / nu.days).toLocaleString('de-DE', { maximumFractionDigits: 1 })} ${unit}/Tag</b></div>`; }).join('');
+  const ex = hOf(p).extras;
+  return `<h2>Ernährung</h2>
+  <section class="card">
+    <div class="row"><span class="grow">Heute ${kc(kt)}${goal ? ' von ' + kc(goal) : ''}</span><b>${goal ? pctOf(kt, goal) + ' %' : ''}</b></div>
+    ${goal ? kcalBar(kt, goal, 'Tagesziel ' + p.name) : ''}
+    <div class="verdict"><span class="pill ${vc}">${esc(vt)}</span></div>
+    <label for="fac${p.pet}" style="display:block;margin-top:12px;font-weight:650">Aktivität</label>
+    <select id="fac${p.pet}" class="field" data-pet="factor" data-p="${p.pet}">${fs.map(([v, l]) => `<option value="${v}" ${p.factor_pct === v ? 'selected' : ''}>${l} (× ${(v / 100).toLocaleString('de-DE')})</option>`).join('')}
+      ${fs.some(([v]) => v === p.factor_pct) ? '' : `<option value="${p.factor_pct}" selected>eigener Faktor (× ${(p.factor_pct / 100).toLocaleString('de-DE')})</option>`}</select>
+    <label for="goal${p.pet}" style="display:block;margin-top:12px;font-weight:650">Tagesziel von Hand (kcal)</label>
+    <input id="goal${p.pet}" class="field" type="number" inputmode="numeric" min="0" max="9000" step="1" data-pet="goal" data-p="${p.pet}" value="${p.goal_set || ''}" placeholder="${calc || 'berechnet'}">
+    <div class="muted" style="margin-top:8px">${p.goal_set ? `Ziel von Hand: ${kc(p.goal_set)}. Feld leeren für den berechneten Wert.`
+      : calc ? `Berechnet: ${kc(calc)} am Tag (Ruhebedarf 70 × kg<sup>0,75</sup> × Faktor). Richtwert – die Tierärztin weiß es genauer.` : 'Mit dem Gewicht rechnet der Napf das Tagesziel aus.'}</div>
+  </section>
+  <h2>Nährwerte (7 Tage)</h2>
+  <section class="card" data-nutri="${p.pet}">
+    ${nu.known ? `<div class="muted" style="margin-bottom:4px">Je 1000 kcal, verglichen mit den Mindestwerten der FEDIAF für ${sp === 'dog' ? 'erwachsene Hunde' : 'erwachsene Katzen'} (Protein ${ref.p.toLocaleString('de-DE')} g, Fett ${ref.f.toLocaleString('de-DE')} g).</div>
+    ${row('Protein', nu.prot, ref.p)}${row('Fett', nu.fat, ref.f)}
+    <div class="kv"><span>Faser</span><b>${per(nu.fib) ? per(nu.fib).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' g' : '–'}</b></div>
+    <div class="kv"><span>Wasser aus dem Futter</span><b>${Math.round(nu.water / nu.days)} ml/Tag</b></div>
+    ${adds}
+    ${share < 100 ? `<div class="muted">Packungsangaben für ${share} % des gefressenen Futters bekannt.</div>` : ''}`
+    : '<div class="muted">Noch keine Nährwerte: bei „Meine Sorten“ die Bestandteile von der Packung eintragen (Protein, Fett, Faser, Asche, Feuchte).</div>'}
+    <div class="muted" style="margin-top:8px">Hinweis, keine Diagnose. Bei Fragen zur Ernährung: Tierarztpraxis.</div>
+  </section>
+  <h2>Zusätze extra</h2>
+  <section class="card">
+    ${ex.map(x => `<div class="kv"><span>${esc(x.name)}${x.note ? `<small class="muted" style="display:block">${esc(x.note)}</small>` : ''}</span><b>${(+x.amount).toLocaleString('de-DE')} ${esc(x.unit)}/Tag</b></div>`).join('')
+      || '<div class="muted">Nichts eingetragen. Zum Beispiel Gelenkpulver oder Vitaminpaste, die es täglich gibt.</div>'}
+    <button class="btn ghost" data-act="extras">Zusätze bearbeiten</button>
+  </section>
+  ${devs.map(d => viewFood(d.dev)).join('')}`;
+}
+function viewLitter(p) {
+  const days = hOf(p).litter, td = new Date().toISOString().slice(0, 10), today = days.find(d => d.day === td);
+  if (!days.length) return `<h2>Katzenklo</h2>
+  <section class="card"><div class="muted">Noch keine Werte. Home Assistant kann jeden Klo-Besuch schicken (Gewicht, Dauer, Urin oder Kot) –
+    per MQTT an <b>…/tier${p.pet + 1}/klo/set</b>. Dann steht hier, wie oft ${esc(p.name)} geht und wie sich das Gewicht entwickelt.</div></section>`;
+  const rows = days.slice(0, 14).map(d => `<div class="kv"><span>${dayStr(d.day)}</span><b>${d.visits}×${d.urine || d.feces ? ` (${d.urine} Urin, ${d.feces} Kot)` : ''}${d.weight_g && d.src & 1 ? ' · ' + kgStr(d.weight_g) : ''}</b></div>`).join('');
+  return `<h2>Katzenklo</h2>
+  <section class="card" data-litter="${p.pet}">
+    <div class="stats3" style="grid-template-columns:1fr 1fr">
+      <div class="stat"><b>${today ? today.visits : 0}</b><span>Besuche heute</span></div>
+      <div class="stat"><b>${(days.slice(0, 7).reduce((a, d) => a + d.visits, 0) / Math.min(7, days.length)).toLocaleString('de-DE', { maximumFractionDigits: 1 })}</b><span>Ø am Tag</span></div></div>
+    <div style="margin-top:10px">${rows}</div>
+  </section>`;
+}
+const hhmm = t => fmtTime(t);
+function viewMeds(p) {
+  const m = hOf(p).meds || { meds: [] }, ready = hOf(p).diary && hOf(p).diary.ready, now = Date.now() / 1000;
+  const plans = (m.meds || []).map((x, i) => `<div class="kv"><span>${esc(x.name)} <small class="muted">${esc(x.dose || '')} · ${x.times.join(', ')} Uhr${x.every_days > 1 ? `, alle ${x.every_days} Tage` : ''}${x.active ? '' : ' · pausiert'}</small></span>
+      ${ready && x.active ? `<button class="chip" data-medgive="${i}">Gegeben</button>` : ''}</div>`).join('');
+  return `<h2>Medikamente</h2>
+  <section class="card" data-meds="${p.pet}">
+    ${m.due ? '<div class="verdict"><span class="pill bad">Eine Gabe ist fällig</span></div>' : m.next ? `<div class="verdict"><span class="pill ok">Nächste Gabe ${m.next - now < 86400 ? 'um ' + hhmm(m.next) + ' Uhr' : fmtSince(m.next)}</span></div>` : ''}
+    ${plans || '<div class="muted">Noch kein Plan. Ein Plan sagt, wann was fällig ist – Home Assistant kann daran erinnern.</div>'}
+    ${ready ? '' : '<div class="muted" style="margin-top:8px">Gaben eintragen geht nur mit SD-Karte im Napf-Hub (Tagebuch).</div>'}
+    <button class="btn ghost" data-act="meds">Pläne bearbeiten</button>
+  </section>`;
+}
+function viewDiary(p) {
+  const d = hOf(p).diary;
+  if (!d) return '';
+  if (!d.ready) return `<h2>Tagebuch</h2><section class="card"><div class="muted">Das Tagebuch (Auffälligkeiten, Gaben, Fotos) braucht eine SD-Karte im Napf-Hub. Karte einstecken – unter Einstellungen → Speicher lässt sie sich formatieren.</div></section>`;
+  const rows = (d.entries || []).map(x => `<div class="chiprow" data-diary="${x.id}">
+      <div class="row"><b class="grow">${x.kind === 'med' ? '💊 ' : ''}${esc(x.cat || 'Notiz')}</b><span class="muted">${fmtSince(x.t)}</span></div>
+      ${x.text ? `<div style="margin-top:4px">${esc(x.text)}</div>` : ''}${x.dose ? `<div class="muted">Dosis: ${esc(x.dose)}</div>` : ''}
+      ${x.photo ? `<img src="${demo ? '' : '/api/diary/photo?id=' + x.id}" alt="Foto zum Eintrag ${esc(x.cat)}" loading="lazy" style="width:100%;border-radius:14px;margin-top:8px">` : ''}
+      <div class="chips" style="padding-top:6px"><button class="chip" data-diarydel="${x.id}">Löschen</button></div></div>`).join('');
+  return `<h2>Tagebuch</h2>
+  <section class="card">
+    <button class="btn" data-act="diary-new">Auffälligkeit notieren</button>
+    ${rows || '<div class="muted" style="margin-top:10px">Noch nichts notiert.</div>'}
+    ${d.more ? '<button class="btn ghost" data-act="diary-more">Ältere Einträge</button>' : ''}
+  </section>`;
+}
+// ---- sheets: extras, medication plans, diary entry
+function extrasSheet() {
+  const p = tierPet(), ex = hOf(p).extras.slice();
+  while (ex.length < 6) ex.push({ name: '', amount: '', unit: 'g', note: '' });
+  sheet(`<h3>Zusätze extra · ${esc(p.name)}</h3>
+    <div class="muted" style="margin-bottom:10px">Was es jeden Tag zusätzlich zum Futter gibt. Leere Zeilen werden nicht gespeichert.</div>
+    ${ex.map((x, i) => `<div class="mixrow" style="grid-template-columns:1fr 5em 6em">
+      <input class="field" data-ex="name" data-i="${i}" maxlength="22" value="${esc(x.name)}" placeholder="Name" aria-label="Zusatz ${i + 1}: Name">
+      <input class="field" data-ex="amount" data-i="${i}" inputmode="decimal" value="${x.amount === '' ? '' : (+x.amount).toLocaleString('de-DE')}" placeholder="Menge" aria-label="Zusatz ${i + 1}: Menge je Tag">
+      <select class="field" data-ex="unit" data-i="${i}" aria-label="Zusatz ${i + 1}: Einheit">${UNITS.map(u => `<option ${u === x.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
+      <input class="field" data-ex="note" data-i="${i}" maxlength="30" value="${esc(x.note || '')}" placeholder="Notiz (z. B. Wirkstoff)" aria-label="Zusatz ${i + 1}: Notiz" style="margin:-2px 0 12px">`).join('')}
+    <button class="btn" data-act="extras-save">Speichern</button>
+    <button class="btn ghost" data-act="close">Abbrechen</button>`);
+}
+function medsSheet() {
+  const p = tierPet(), ms = ((hOf(p).meds || {}).meds || []).slice(), today = new Date().toISOString().slice(0, 10);
+  while (ms.length < 6) ms.push({ name: '', dose: '', times: ['08:00'], every_days: 1, active: true, start: 0, end: 0 });
+  sheet(`<h3>Medikamente · ${esc(p.name)}</h3>
+    <div class="muted" style="margin-bottom:10px">Bis zu 6 Pläne mit je bis zu 4 Uhrzeiten. Leerer Name = kein Plan.</div>
+    ${ms.map((m, i) => `<fieldset style="border:1px solid var(--line);border-radius:16px;padding:10px;margin:0 0 12px">
+      <legend style="font-weight:650">Plan ${i + 1}</legend>
+      <div class="mixrow" style="grid-template-columns:1fr 8em"><input class="field" data-md="name" data-i="${i}" maxlength="22" value="${esc(m.name)}" placeholder="Mittel" aria-label="Plan ${i + 1}: Mittel">
+        <input class="field" data-md="dose" data-i="${i}" maxlength="15" value="${esc(m.dose)}" placeholder="Dosis" aria-label="Plan ${i + 1}: Dosis"></div>
+      <div class="mixrow" style="grid-template-columns:repeat(4,1fr)">${[0, 1, 2, 3].map(k => `<input class="field" type="time" data-md="time${k}" data-i="${i}" value="${m.times[k] || ''}" aria-label="Plan ${i + 1}: Uhrzeit ${k + 1}">`).join('')}</div>
+      <div class="mixrow" style="grid-template-columns:1fr 1fr"><select class="field" data-md="every" data-i="${i}" aria-label="Plan ${i + 1}: wie oft">${[[1, 'täglich'], [2, 'alle 2 Tage'], [3, 'alle 3 Tage'], [7, 'wöchentlich']].map(([v, l]) => `<option value="${v}" ${m.every_days === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <input class="field" type="date" data-md="end" data-i="${i}" value="${m.end ? new Date(m.end * 1000).toISOString().slice(0, 10) : ''}" min="${today}" aria-label="Plan ${i + 1}: bis (leer = ohne Ende)"></div>
+      <div class="kv" style="border:0"><span>aktiv</span><button class="switch" role="switch" aria-checked="${!!m.active}" data-mdact="${i}" aria-label="Plan ${i + 1} aktiv"></button></div>
+    </fieldset>`).join('')}
+    <button class="btn" data-act="meds-save">Speichern</button>
+    <button class="btn ghost" data-act="close">Abbrechen</button>`);
+  medDraft = ms;
+}
+let medDraft = [], diaryCat = DIARY_CATS[0];
+function diarySheet() {
+  const p = tierPet(), d = new Date(), pad = v => String(v).padStart(2, '0');
+  const now = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  sheet(`<h3>Auffälligkeit · ${esc(p.name)}</h3>
+    <div class="chips" role="group" aria-label="Art">${DIARY_CATS.map(c => `<button class="chip ${c === diaryCat ? 'on' : ''}" data-dcat="${c}" aria-pressed="${c === diaryCat}">${c}</button>`).join('')}</div>
+    <label for="dtext" style="font-weight:650;display:block;margin-top:10px">Was war?</label>
+    <textarea id="dtext" class="field" rows="3" maxlength="230" placeholder="z. B. nach dem Fressen erbrochen"></textarea>
+    <label for="dtime" style="font-weight:650;display:block;margin-top:8px">Wann</label>
+    <input id="dtime" class="field" type="datetime-local" value="${now}" max="${now}">
+    <label class="btn ghost" style="margin-top:10px">Foto dazu (optional)<input type="file" accept="image/*" id="dphoto" hidden></label>
+    <div id="dphotoinfo" class="muted"></div>
+    <button class="btn" data-act="diary-save">Speichern</button>
+    <button class="btn ghost" data-act="close">Abbrechen</button>`);
+}
+async function healthPost(path, body, okMsg) {
+  try { const r = demo ? null : await api(path, body); toast(okMsg); return r || true; } catch (e) { toast('Senden fehlgeschlagen'); return null; }
+}
+// photo for the diary: scaled to at most 1280 px, JPEG ~85 %
+function shrinkJpeg(file, max = 1280) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); c.toBlob(b => b ? res(b) : rej(), 'image/jpeg', 0.85); };
+    img.onerror = rej; img.src = url;
+  });
+}
+// all chips: per animal (remove) and the ones without an animal (assign) – on the settings page
+function viewChipsAll() {
+  if (!pets.length) return '';
+  const own = pets.map(p => { const c = chips.filter(x => x.pet === p.pet).map(x => x.chip);
+    return `<div class="chiprow"><b>${esc(p.name)}</b>${c.map(ch => `<div class="kv"><span>Chip ${chipShort(ch)}</span>
+      <button class="chip" data-chipdel="${ch}" aria-label="Chip ${chipShort(ch)} von ${esc(p.name)} entfernen">Entfernen</button></div>`).join('') || '<div class="muted">noch kein Chip</div>'}</div>`; }).join('');
+  return `<h2>Chips</h2><section class="card">${own}
+    <div class="muted" style="margin-top:8px">Am Display (Hub-Seite) „Chip anlernen“: der nächste Chip am Napf gehört dann dem ersten Tier.</div></section>
+  ${viewChips()}`;
+}
+
 // Chips the feeders have read that belong to no animal yet: assign them with one tap
 function unknownChips() {
   const seen = new Map();
@@ -1194,31 +1484,22 @@ async function saveChip(chip, pet) {
     demoRefresh();
   } else { chips = await api('/api/chips', { chip, pet }); await load(); }
 }
-function viewKcal() {
-  const on = kcalOn();
-  return `<h2>Kalorien</h2>
-  <section class="card">
-    <div class="kv" style="border:0;padding-top:0"><span>Kalorien zählen</span><button class="switch" role="switch" aria-checked="${on}" data-toggle="kcal_on" aria-label="Kalorien zählen"></button></div>
-    <div class="muted">${on ? 'Trag je Napf ein, welches Futter in den Schalen ist. Jede Mahlzeit zählt mit dem Futter, das damals drin war.'
-      : 'Aus: keine Futterauswahl und keine Kalorien. Eingetragenes Futter und Tagesziele bleiben gespeichert.'}</div>
-  </section>`;
-}
 const fmtSince = t => { const d = new Date(t * 1000);
   return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) + (d.getHours() || d.getMinutes() ? ', ' + fmtTime(t) + ' Uhr' : ''); };
 // food history of this feeder, per bowl, newest first; only with calorie tracking
-function viewFood() {
-  const f = foodOf(curDev), now = Date.now() / 1000;
+function viewFood(dev = curDev) {
+  const f = foodOf(dev), now = Date.now() / 1000, one = dev === curDev && state.bowls === 1;
   const bowl = (b, label) => {
     const list = (f[b] || []).slice().reverse();
     const cur = list.find(x => x.since <= now) || list[list.length - 1];
     const rows = list.map(x => `<div class="kv"><span>${esc(x.name)}<small class="muted" style="display:block">${x === cur ? '<b>jetzt</b> · ' : ''}${x.since > now ? 'ab' : 'seit'} ${fmtSince(x.since)} · ${x.kcal.toLocaleString('de-DE')} kcal/100 g</small></span>
-      <button class="chip" data-fdel="${b}:${x.since}" aria-label="Eintrag ${esc(x.name)} vom ${fmtSince(x.since)} löschen">Löschen</button></div>`).join('');
-    return `<div class="foodhead"><b class="${b ? 'r' : 'l'}">${label}</b><button class="chip on" data-food="${b}">${list.length ? 'Futter wechseln' : 'Futter wählen'}</button></div>
+      <button class="chip" data-fdel="${b}:${x.since}" data-fd="${dev}" aria-label="Eintrag ${esc(x.name)} vom ${fmtSince(x.since)} löschen">Löschen</button></div>`).join('');
+    return `<div class="foodhead"><b class="${b ? 'r' : 'l'}">${label}</b><button class="chip on" data-food="${b}" data-fd="${dev}">${list.length ? 'Futter wechseln' : 'Futter wählen'}</button></div>
       ${rows || '<div class="muted" style="padding:6px 0 12px">noch kein Futter eingetragen</div>'}`;
   };
-  return `<h2 id="futter">Futter in Napf ${curDev + 1}</h2>
-  <section class="card">
-    ${state.bowls === 1 ? bowl(0, 'Schale') : bowl(0, 'Links') + bowl(1, 'Rechts')}
+  return `<h2 id="futter${dev ? dev : ''}">Futter in Napf ${dev + 1}</h2>
+  <section class="card" data-foodcard="${dev}">
+    ${one ? bowl(0, 'Schale') : bowl(0, 'Links') + bowl(1, 'Rechts')}
     <div class="muted" style="margin-top:10px">Ein Futterwechsel gilt ab dem eingetragenen Zeitpunkt, Mahlzeiten davor behalten ihr Futter. Vor dem ersten Eintrag gilt das erste Futter. Einen falschen Eintrag löschen: zweimal tippen.</div>
   </section>`;
 }
@@ -1230,13 +1511,14 @@ function viewDevs() {
       return `<div class="kv"><span>Napf ${d.dev + 1}${n ? ': ' + esc(n) : ''}</span><b>${d.online ? 'verbunden' : 'offline'}</b></div>`; }).join('')}
     <div class="muted" style="margin:10px 0">Bis zu 4 Näpfe. Ein Tier darf an mehreren Näpfen fressen, an einem Napf mehrere Tiere. Zum Koppeln eines weiteren Napfs hier tippen und am Napf die Connect-Taste drücken.</div>
     <button class="btn" data-act="pair" ${pairing ? 'disabled' : ''}>${pairing ? `Koppeln läuft … ${state.pairing} s` : 'Weiteren Napf koppeln'}</button>
-    ${devs.length ? `<button class="btn ghost" data-act="forget">Napf ${curDev + 1} entfernen</button>` : ''}
+    ${devs.length ? `<b style="display:block;margin-top:6px">Napf entfernen</b>
+    <div class="chips">${devs.map(d => `<button class="chip" data-act="forget" data-fdev="${d.dev}">Napf ${d.dev + 1} entfernen</button>`).join('')}</div>` : ''}
   </section>`;
 }
 let foodBowl = 0, foodMode = 'one', mixRows = [];
 const foodChoices = () => sorts.map(f => [f.name, f.kcal]).concat(GUIDE[species()]);
 function foodSheet(bowl) {
-  foodBowl = bowl;
+  foodBowl = bowl; sortEdit = null;
   const d = new Date(), pad = v => String(v).padStart(2, '0');
   const max = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   if (!mixRows.length) { const c = foodChoices(); mixRows = [{ i: 0, pct: 50 }, { i: Math.min(1, c.length - 1), pct: 50 }]; }
@@ -1254,19 +1536,30 @@ function foodSheet(bowl) {
 // one sort: own sorts first (one tap), then a new one (name, kcal, optionally from the constituents), then the guide values
 function oneHtml() {
   const own = sorts.map((f, i) => `<div class="sortrow"><button data-sort="${i}"><b>${fmtK(f.kcal)} kcal</b>${esc(f.name)}<small>je 100 g · eigene Sorte</small></button>
+      <button class="chip" data-sortedit="${i}" aria-label="Sorte ${esc(f.name)} ändern">Ändern</button>
       <button class="chip" data-sortdel="${i}" aria-label="Sorte ${esc(f.name)} aus der Liste löschen">Löschen</button></div>`).join('');
+  const e = sortEdit !== null ? sorts.find(x => x.id === sortEdit) : null, val = v => v == null ? '' : (+v).toLocaleString('de-DE');
+  const adds = ((e && e.add) || []).concat([{}, {}, {}, {}]).slice(0, 4);
   return `<b style="display:block">Meine Sorten</b>
     <div class="foodlist">${own || '<div class="muted" style="padding:10px 0">Noch keine eigene Sorte. Einmal unten eintragen, danach reicht einmal Antippen.</div>'}</div>
-    <b style="display:block;margin-top:4px">Neue Sorte</b>
-    <label for="fn" style="font-weight:650;display:block;margin-top:6px">Name</label><input id="fn" class="field" maxlength="38" autocomplete="off" placeholder="z. B. Lieblingsfutter Huhn" enterkeyhint="next">
-    <label for="fk" style="font-weight:650;display:block;margin-top:8px">kcal je 100 g (steht auf der Packung)</label><input id="fk" class="field" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done">
-    <details><summary style="font-weight:650;padding:10px 0;min-height:44px">kcal fehlen? Aus den Bestandteilen rechnen</summary>
-      <div class="muted" style="margin-bottom:8px">Die „analytischen Bestandteile“ von der Rückseite eintragen, dann rechnet die App (FEDIAF-Formel).</div>
-      <div class="grid3in">${[['pp', 'Rohprotein %'], ['pf', 'Rohfett %'], ['pi', 'Rohfaser %'], ['pa', 'Rohasche %'], ['pw', 'Feuchte %']]
-        .map(([id, l]) => `<label>${l}<input id="${id}" class="field" type="text" inputmode="decimal" autocomplete="off" data-calc></label>`).join('')}</div>
+    <b style="display:block;margin-top:4px">${e ? 'Sorte ändern' : 'Neue Sorte'}</b>
+    <label for="fn" style="font-weight:650;display:block;margin-top:6px">Name</label><input id="fn" class="field" maxlength="38" autocomplete="off" placeholder="z. B. Lieblingsfutter Huhn" enterkeyhint="next" value="${e ? esc(e.name) : ''}">
+    <label for="fk" style="font-weight:650;display:block;margin-top:8px">kcal je 100 g (steht auf der Packung)</label><input id="fk" class="field" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${e ? val(e.kcal) : ''}">
+    <details ${e && e.p != null ? 'open' : ''}><summary style="font-weight:650;padding:10px 0;min-height:44px">Bestandteile von der Packung (für Nährwerte; rechnet auch kcal)</summary>
+      <div class="muted" style="margin-bottom:8px">Die „analytischen Bestandteile“ von der Rückseite. Damit bewertet die App Protein und Fett; fehlen die kcal, rechnet sie sie aus (FEDIAF-Formel).</div>
+      <div class="grid3in">${[['pp', 'Rohprotein %', 'p'], ['pf', 'Rohfett %', 'f'], ['pi', 'Rohfaser %', 'fi'], ['pa', 'Rohasche %', 'a'], ['pw', 'Feuchte %', 'm']]
+        .map(([id, l, k]) => `<label>${l}<input id="${id}" class="field" type="text" inputmode="decimal" autocomplete="off" data-calc value="${e ? val(e[k]) : ''}"></label>`).join('')}</div>
       <div id="fcalc" class="muted" style="margin:8px 0" aria-live="polite"></div>
     </details>
+    <details ${e && e.add && e.add.length ? 'open' : ''}><summary style="font-weight:650;padding:10px 0;min-height:44px">Zusatzstoffe (z. B. Taurin, Vitamin D3)</summary>
+      <div class="muted" style="margin-bottom:8px">Bis zu 4, wie auf der Packung „je kg“.</div>
+      ${adds.map((a, i) => `<div class="mixrow" style="grid-template-columns:1fr 5em 6em">
+        <input class="field" data-ad="n" data-i="${i}" maxlength="15" value="${esc(a.n || '')}" placeholder="Name" aria-label="Zusatzstoff ${i + 1}: Name">
+        <input class="field" data-ad="v" data-i="${i}" inputmode="decimal" value="${a.v != null ? (+a.v).toLocaleString('de-DE') : ''}" placeholder="Menge" aria-label="Zusatzstoff ${i + 1}: Menge">
+        <select class="field" data-ad="u" data-i="${i}" aria-label="Zusatzstoff ${i + 1}: Einheit">${ADD_UNITS.map(u => `<option ${u === (a.u || 'mg/kg') ? 'selected' : ''}>${u}</option>`).join('')}</select></div>`).join('')}
+    </details>
     <button class="btn" data-act="food-own">Speichern und einfüllen</button>
+    <button class="btn ghost" data-act="sort-only">Nur speichern</button>
     <b style="display:block;margin-top:14px">Ohne Packung: Richtwert</b>
     <div class="foodlist">${GUIDE[species()].map(([n, k], i) => `<button data-guide="${i}"><b>${k} kcal</b>${n}<small>je 100 g · typischer Wert vieler ${species() === 'dog' ? 'Hunde' : 'Katzen'}futtersorten</small></button>`).join('')}</div>`;
 }
@@ -1289,6 +1582,17 @@ function mixCalc() {
   const kcal = Math.round(mixRows.reduce((a, r) => a + r.pct * ((c[r.i] || [0, 0])[1]), 0) / 10) / 10;
   return { sum, kcal, ok: sum === 100 && mixRows.every(r => c[r.i] && r.pct > 0 && Number.isInteger(r.pct)) && new Set(mixRows.map(r => r.i)).size === mixRows.length };
 }
+// constituents of a mix (weighted by weight share) when every part has them, and the parts that are own sorts
+function mixExtra() {
+  const n = sorts.length, comp = {}, parts = [];
+  for (const k of ['p', 'f', 'fi', 'a', 'm']) {
+    let v = 0;
+    for (const r of mixRows) { const s = r.i < n ? sorts[r.i] : null; if (!s || s[k] == null) { v = null; break; } v += s[k] * r.pct / 100; }
+    comp[k] = v == null ? null : Math.round(v * 10) / 10;
+  }
+  for (const r of mixRows) if (r.i < n && sorts[r.i].id) parts.push({ id: sorts[r.i].id, pct: r.pct });
+  return Object.assign(comp, { parts: parts.length === mixRows.length ? parts : [] });
+}
 function mixSummary() {
   const m = mixCalc();
   if (new Set(mixRows.map(r => r.i)).size !== mixRows.length) return 'Jede Sorte nur einmal wählen';
@@ -1307,29 +1611,59 @@ function mixName() {
   return cutBytes(build(), 39);
 }
 function refreshFoodBody() { const b = document.getElementById('fbody'); if (b) b.innerHTML = foodMode === 'mix' ? mixHtml() : oneHtml(); }
-async function saveSort(name, kcal) {
-  if (demo) { const o = sorts.find(f => f.name === name); if (o) o.kcal = kcal; else if (sorts.length < SORTS_MAX) sorts.push({ name, kcal }); else return false; return true; }
-  try { sorts = (await api('/api/sorts', { name, kcal })).sorts || sorts; return true; } catch (e) { return false; }
+let sortEdit = null;   // id of the sort in the form ("Ändern"), null = new sort
+// the sort form: name, kcal (or from the constituents), constituents, additives; null after a message
+function sortForm() {
+  const num = id => { const v = parseFloat((document.getElementById(id).value || '').replace(',', '.')); return v >= 0 ? Math.round(v * 10) / 10 : null; };
+  const name = cutBytes(cleanText(document.getElementById('fn').value), 39);
+  const c = { p: num('pp'), f: num('pf'), fi: num('pi'), a: num('pa'), m: num('pw') };
+  let k = Math.round(parseFloat(document.getElementById('fk').value.replace(',', '.')));
+  if (!(k > 0) && Object.values(c).every(v => v != null)) k = energyME(c.p, c.f, c.fi, c.a, c.m);
+  if (!name) { toast('Bitte einen Namen eintragen'); return null; }
+  if (!(k >= 10 && k <= 900)) { toast('kcal je 100 g fehlen (oder alle Bestandteile)'); return null; }
+  if (Object.values(c).every(v => v != null) && c.p + c.f + c.fi + c.a + c.m > 100.5) { toast('Die Bestandteile ergeben mehr als 100 %'); return null; }
+  const add = [];
+  for (let i = 0; i < 4; i++) {
+    const v = key => (document.querySelector(`[data-ad="${key}"][data-i="${i}"]`) || {}).value || '';
+    const n = cutBytes(cleanText(v('n')), 15), x = parseFloat(v('v').replace(',', '.'));
+    if (!n) continue;
+    if (!(x >= 0)) { toast(`Zusatzstoff „${n}“: Menge fehlt`); return null; }
+    add.push({ n, v: Math.round(x * 100) / 100, u: v('u') });
+  }
+  const o = Object.assign({ name, kcal: k, add }, c);
+  if (sortEdit !== null) o.id = sortEdit;
+  return o;
 }
+async function saveSort(o) {
+  if (demo) {
+    let s = o.id ? sorts.find(f => f.id === o.id) : sorts.find(f => f.name === o.name);
+    if (!s) { if (sorts.length >= SORTS_MAX) return null; s = { id: Math.max(0, ...sorts.map(f => f.id || 0)) + 1 }; sorts.push(s); }
+    Object.assign(s, o); return s;
+  }
+  try { sorts = (await api('/api/sorts', o)).sorts || sorts; return sorts.find(f => o.id ? f.id === o.id : f.name === o.name) || null; } catch (e) { return null; }
+}
+// what a food entry carries besides name and kcal: constituents and the sort it came from (nutrition, additives)
+const sortExtra = f => ({ p: f.p, f: f.f, fi: f.fi, a: f.a, m: f.m, parts: f.id ? [{ id: f.id, pct: 100 }] : [] });
 async function deleteSort(name) {
   try {
+    const s = sorts.find(f => f.name === name);
     if (demo) sorts = sorts.filter(f => f.name !== name);
-    else sorts = (await api('/api/sorts', { delete: name })).sorts || [];
+    else sorts = (await api('/api/sorts', { delete: s && s.id ? s.id : name })).sorts || [];
     toast('✓ Sorte gelöscht (der Futterverlauf bleibt)'); mixRows = []; refreshFoodBody();
   } catch (e) { toast('Senden fehlgeschlagen'); }
 }
 // at most `max` UTF-8 bytes, cut at a character boundary (the board stores 39 bytes)
 function cutBytes(s, max) { const enc = new TextEncoder(); while (enc.encode(s).length > max) s = s.slice(0, -1); return s; }
 // demo only: the board's rules for a new food entry (main/pets.c pets_set_food)
-function foodInsert(food, bowl, since, kcal, name) {
+function foodInsert(food, bowl, since, kcal, name, extra = {}) {
   const out = [food[0].slice(), food[1].slice()];
   let l = out[bowl].filter(x => Math.abs(x.since - since) >= 600);   // within 10 min: a correction
   if (l.length >= 10) l = l.slice(1);                                   // full: the oldest goes
-  l.push({ since, kcal, name }); l.sort((a, b) => a.since - b.since);
+  l.push(Object.assign({ since, kcal, name }, extra)); l.sort((a, b) => a.since - b.since);
   out[bowl] = l;
   return out;
 }
-async function saveFood(name, kcal) {
+async function saveFood(name, kcal, extra = {}) {
   const sv = (document.getElementById('fsince') || {}).value;
   let since = 0;
   if (sv) {
@@ -1337,10 +1671,10 @@ async function saveFood(name, kcal) {
     if (!(since > 0)) { toast('Der Zeitpunkt ist ungültig'); return; }
     if (since > Date.now() / 1000 + 60) { toast('Der Zeitpunkt liegt in der Zukunft'); return; }
   }
-  const body = { dev: curDev, bowl: foodBowl, kcal, name: cutBytes(name, 39) };
+  const body = Object.assign({ dev: curDev, bowl: foodBowl, kcal, name: cutBytes(name, 39) }, extra);
   if (since) body.since = since;
   try {
-    if (demo) { foods[curDev] = foodInsert(foodOf(curDev), foodBowl, since || Math.floor(Date.now() / 1000), kcal, body.name); demoRefresh(); }
+    if (demo) { foods[curDev] = foodInsert(foodOf(curDev), foodBowl, since || Math.floor(Date.now() / 1000), kcal, body.name, extra); demoRefresh(); }
     else { foods[curDev] = (await api('/api/food?dev=' + curDev, body)).food; load(); }
     toast(`✓ ${name}: ${kcal} kcal/100 g${since ? ' ab ' + fmtSince(since) : ''}`); closeSheet(); render();
   } catch (e) { toast('Senden fehlgeschlagen'); }
@@ -1475,17 +1809,35 @@ function viewAll() {
 }
 
 /* ------------------------------------------------------------------ interaction */
-let tab = store.get('tab', 'home');
+let tab = store.get('tab', 'home'), homeMode = 'napf', backTab = 'home';
+// two or more animals: "Heute" shows one feeder or all animals
+const homeSwitch = () => `<div class="seg" style="grid-template-columns:1fr 1fr;margin-top:12px" role="group" aria-label="Ansicht">
+  <button class="${homeMode === 'napf' ? 'on' : ''}" data-home="napf" aria-pressed="${homeMode === 'napf'}">Napf</button><button class="${homeMode === 'alle' ? 'on' : ''}" data-home="alle" aria-pressed="${homeMode === 'alle'}">Alle Tiere</button></div>`;
 function offlineBanner() {
   const min = Math.round((Date.now() - lastOk) / 60000);
-  return `<div class="offline" role="status"><span class="grow">Keine Verbindung zum Napf-Hub – Stand ${min < 1 ? 'von eben' : 'von vor ' + min + ' min'}</span>
+  return `<div class="offline" role="status"><span class="grow">${esc(awaySaying())} <span class="muted">(Stand ${min < 1 ? 'von eben' : 'von vor ' + min + ' min'})</span></span>
     <button data-act="retry">Nochmal versuchen</button></div>`;
+}
+// Not at home (board not reachable, e.g. the home-screen app outside the home Wi-Fi): a cheeky line instead of an
+// error. The names come from the last successful load (kept in the browser).
+function awaySaying() {
+  const known = store.get('names', []), a = known[Math.floor(Date.now() / 3600000) % Math.max(1, known.length)];
+  const dog = a ? a.s === 'dog' : look() === 'dog', name = a ? a.n : dog ? 'dein Hund' : 'deine Katze';
+  const Name = name.charAt(0).toUpperCase() + name.slice(1), sie = dog ? 'er' : 'sie';
+  const lines = [
+    `Du bist nicht in der Nähe von ${name}. Wer sich als Halter so weit entfernt, braucht auch keine Fernsteuerung über das arme Tier.`,
+    `${Name} sieht dich gerade nicht – also siehst du auch nichts. Erst heimkommen, dann Macht ausüben.`,
+    `Fernüberwachung abgelehnt. Wer nicht da ist, darf auch nicht mitreden. Schöne Grüße, ${name}.`,
+    `${Name} frisst auch ohne deine Kontrolle. Vermutlich sogar entspannter.`,
+    `Der Napf redet nur mit Leuten, die auch mal persönlich vorbeischauen und ${dog ? 'Gassi gehen' : 'das Klo machen'}.`,
+    `Kein Heim-WLAN, keine Macht. ${Name} genießt die Freiheit – ${sie} erzählt dir später alles. Vielleicht.`];
+  return lines[Math.floor(Date.now() / 60000) % lines.length];
 }
 function viewNoBoard() {
   return `<h1>${logo()}OpenCatFeed</h1>
-  <section class="card empty">${sleepPic()}<b>Keine Verbindung zum Napf-Hub</b>
-    <p>Ist das Handy im selben WLAN wie OpenCatFeed? Die Adresse ist <b>http://opencatfeed.local</b> –
-    oder die IP-Adresse, die das Display auf der Hub-Seite zeigt.</p>
+  <section class="card empty">${sleepPic()}<b>${esc(awaySaying())}</b>
+    <p class="muted">Kein Kontakt zum Napf-Hub. Die App klappt nur im eigenen WLAN – zu Hause unter <b>http://opencatfeed.local</b>
+    oder der IP-Adresse, die das Display auf der Hub-Seite zeigt.</p>
     <button class="btn" data-act="retry">Nochmal versuchen</button></section>`;
 }
 function render() {
@@ -1494,14 +1846,21 @@ function render() {
     if (offline) view.innerHTML = viewNoBoard();
     return;
   }
-  // the shared page ("Alle") exists only with two or more animals
-  const shared = pets.length >= 2, allBtn = document.querySelector('nav button[data-tab="alle"]');
-  allBtn.hidden = !shared;
-  document.getElementById('tabs').style.gridTemplateColumns = `repeat(${shared ? 5 : 4}, 1fr)`;
-  if (tab === 'alle' && !shared) tab = 'home';
-  const v = { home: viewHome, timeline: viewTimeline, insights: viewInsights, alle: viewAll, feeder: viewFeeder }[tab] || viewHome;
-  view.innerHTML = (offline ? offlineBanner() : '') + (tab === 'alle' ? '' : devSelector()) + v();
+  // since 3.0: five buttons below (Heute, Verlauf, Einblicke, Tier, Napf), the settings behind the gear at the top.
+  // "Alle" (two or more animals) is a switch on "Heute"
+  document.getElementById('tabs').style.gridTemplateColumns = 'repeat(5, 1fr)';
+  if (tab === 'alle') { tab = 'home'; homeMode = 'alle'; }
+  const shared = pets.length >= 2;
+  if (!shared) homeMode = 'napf';
+  const allView = tab === 'home' && homeMode === 'alle';
+  const v = allView ? viewAll : { home: viewHome, timeline: viewTimeline, insights: viewInsights, tier: viewTier, feeder: viewFeeder,
+    settings: viewSettings }[tab] || viewHome;
+  const sel = tab === 'settings' || tab === 'tier' || allView ? '' : devSelector();
+  view.innerHTML = (offline ? offlineBanner() : '') + (tab === 'home' && shared ? homeSwitch() : '') + sel + v();
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const gear = document.getElementById('gear');
+  gear.hidden = false;
+  gear.setAttribute('aria-pressed', tab === 'settings');
   if (tareTimer) updateTareBtn();
 }
 
@@ -1689,7 +2048,8 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('button, [data-act]');
   if (!el) return;
   const d = el.dataset;
-  if (d.tab) { tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); if (tab === 'feeder') load(); return; }
+  if (d.tab) { tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); if (tab === 'feeder' || tab === 'tier') load(); return; }
+  if (d.home) { homeMode = d.home; render(); return; }
   if (d.dev !== undefined && el.closest('.devsel')) {   // other feeder
     curDev = +d.dev; store.set('dev', curDev); editVal = null;
     load(); return;
@@ -1700,11 +2060,31 @@ document.addEventListener('click', ev => {
     const nm = document.getElementById('nm'); if (nm) nm.placeholder = defaultName(newSpecies); return;
   }
   if (d.species && d.p !== undefined) { const p = petById(+d.p); if (p && d.species !== speciesOf(p)) savePet(+d.p, { species: d.species }); return; }
+  if (d.fd !== undefined && (d.food !== undefined || d.fdel)) curDev = +d.fd;   // food lists of all feeders on the animal page
   if (d.food !== undefined) { foodSheet(+d.food); return; }
+  if (d.tierpet !== undefined) { curPet = +d.tierpet; store.set('pet', curPet); render(); loadHealth().then(render); return; }
+  if (d.dcat) { diaryCat = d.dcat; document.querySelectorAll('[data-dcat]').forEach(b => { b.classList.toggle('on', b.dataset.dcat === diaryCat); b.setAttribute('aria-pressed', b.dataset.dcat === diaryCat); }); return; }
+  if (d.mdact !== undefined) { const m = medDraft[+d.mdact]; m.active = !m.active; el.setAttribute('aria-checked', m.active); return; }
+  if (d.medgive !== undefined) {
+    const p = tierPet(), m = hOf(p).meds.meds[+d.medgive];
+    healthPost('/api/diary', { pet: p.pet, kind: 'med', cat: m.name, text: '', dose: m.dose }, `✓ ${m.name} eingetragen`).then(r => {
+      if (demo && r) { const h = hOf(p); h.diary.entries.unshift({ id: Date.now(), t: Date.now() / 1000, pet: p.pet, kind: 'med', cat: m.name, text: '', dose: m.dose, photo: false }); h.meds.due = false; }
+      loadHealth(true).then(render); });
+    return;
+  }
+  if (d.diarydel !== undefined) {
+    if (!confirmTap('ddel' + d.diarydel, el, 'Nochmal tippen: dieser Eintrag wird gelöscht')) return;
+    const p = tierPet();
+    healthPost('/api/diary/delete', { id: +d.diarydel }, '✓ Eintrag gelöscht').then(r => {
+      if (demo && r) hOf(p).diary.entries = hOf(p).diary.entries.filter(x => x.id !== +d.diarydel);
+      loadHealth(true).then(render); });
+    return;
+  }
   if (d.fmode) { foodMode = d.fmode;
     document.querySelectorAll('[data-fmode]').forEach(b => { b.classList.toggle('on', b.dataset.fmode === foodMode); b.setAttribute('aria-pressed', b.dataset.fmode === foodMode); });
     refreshFoodBody(); return; }
-  if (d.sort !== undefined) { const f = sorts[+d.sort]; if (f) saveFood(f.name, f.kcal); return; }
+  if (d.sort !== undefined) { const f = sorts[+d.sort]; if (f) saveFood(f.name, f.kcal, sortExtra(f)); return; }
+  if (d.sortedit !== undefined) { const f = sorts[+d.sortedit]; if (f) { sortEdit = f.id || null; foodMode = 'one'; refreshFoodBody(); const fn = document.getElementById('fn'); if (fn) fn.scrollIntoView({ block: 'center' }); } return; }
   if (d.guide !== undefined) { const g = GUIDE[species()][+d.guide]; if (g) saveFood(g[0], g[1]); return; }
   if (d.sortdel !== undefined) { const f = sorts[+d.sortdel];
     if (f && confirmTap('sortdel' + f.name, el, `Nochmal tippen: „${f.name}“ wird aus „Meine Sorten“ gelöscht`)) deleteSort(f.name); return; }
@@ -1729,7 +2109,7 @@ document.addEventListener('click', ev => {
     return;
   }
   if (d.toggle) {
-    saveSetting({ [d.toggle]: !settings[d.toggle] }).then(() => { if (tab === 'feeder' || d.toggle === 'kcal_on') load(); });
+    saveSetting({ [d.toggle]: !settings[d.toggle] }).then(() => { if (tab === 'feeder' || tab === 'settings' || tab === 'tier' || d.toggle === 'kcal_on') load(); });
     render(); return;
   }
   if (d.bowls) {
@@ -1756,6 +2136,71 @@ document.addEventListener('click', ev => {
     case 'tare': doTare(); break;
     case 'target': doTarget(); break;
     case 'retry': load(); break;
+    case 'extras': extrasSheet(); break;
+    case 'meds': medsSheet(); break;
+    case 'diary-new': diarySheet(); break;
+    case 'diary-more': {
+      const p = tierPet(), h = hOf(p), last = h.diary.entries[h.diary.entries.length - 1];
+      if (demo || !last) break;
+      api(`/api/diary?pet=${p.pet}&before=${last.id}&limit=20`).then(r => { h.diary.entries = h.diary.entries.concat(r.entries || []); h.diary.more = r.more; render(); })
+        .catch(() => toast('Laden fehlgeschlagen'));
+      break;
+    }
+    case 'extras-save': {
+      const p = tierPet(), rows = [];
+      for (let i = 0; i < 6; i++) {
+        const v = k => (document.querySelector(`[data-ex="${k}"][data-i="${i}"]`) || {}).value || '';
+        const name = cleanText(v('name')), amount = parseFloat(v('amount').replace(',', '.'));
+        if (!name) continue;
+        if (!(amount > 0 && amount <= 6500)) { toast(`„${name}“: Menge fehlt`); return; }
+        rows.push({ name, amount: Math.round(amount * 10) / 10, unit: v('unit'), note: cleanText(v('note')) });
+      }
+      healthPost('/api/extras?pet=' + p.pet, { extras: rows }, '✓ Zusätze gespeichert').then(r => { if (r) { if (demo) hOf(p).extras = rows; closeSheet(); loadHealth(true).then(render); } });
+      break;
+    }
+    case 'meds-save': {
+      const p = tierPet(), rows = [];
+      for (let i = 0; i < 6; i++) {
+        const v = k => (document.querySelector(`[data-md="${k}"][data-i="${i}"]`) || {}).value || '';
+        const name = cleanText(v('name'));
+        if (!name) continue;
+        const times = [0, 1, 2, 3].map(k => v('time' + k)).filter(Boolean).sort();
+        if (!times.length) { toast(`„${name}“: mindestens eine Uhrzeit`); return; }
+        const old = medDraft[i], end = v('end') ? Math.floor(new Date(v('end') + 'T23:59').getTime() / 1000) : 0;
+        rows.push({ name, dose: cleanText(v('dose')), times, every_days: +v('every') || 1, active: !!old.active,
+          start: old.start || Math.floor(today0()), end });
+      }
+      healthPost('/api/meds?pet=' + p.pet, { meds: rows }, '✓ Pläne gespeichert').then(r => { if (r) { if (demo) hOf(p).meds.meds = rows; closeSheet(); loadHealth(true).then(render); } });
+      break;
+    }
+    case 'diary-save': {
+      const p = tierPet(), text = cleanText(document.getElementById('dtext').value), tv = document.getElementById('dtime').value;
+      const t = tv ? Math.round(new Date(tv).getTime() / 1000) : Math.round(Date.now() / 1000);
+      const file = (document.getElementById('dphoto').files || [])[0];
+      if (demo) { hOf(p).diary.entries.unshift({ id: Date.now(), t, pet: p.pet, kind: 'obs', cat: diaryCat, text, dose: '', photo: false }); toast('✓ Notiert'); closeSheet(); render(); break; }
+      el.disabled = true;
+      api('/api/diary', { pet: p.pet, kind: 'obs', t, cat: diaryCat, text }).then(async e => {
+        if (file) {
+          try { const blob = await shrinkJpeg(file);
+            const r = await fetch('/api/diary/photo?id=' + e.id, { method: 'POST', body: blob });
+            if (!r.ok) throw 0; } catch (x) { toast('Eintrag gespeichert, Foto nicht'); }
+        }
+        toast('✓ Notiert'); closeSheet(); await loadHealth(true); render();
+      }).catch(() => { el.disabled = false; toast('Speichern fehlgeschlagen (SD-Karte?)'); });
+      break;
+    }
+    case 'settings':
+      if (tab === 'settings') { tab = backTab; } else { backTab = tab; tab = 'settings'; }
+      store.set('tab', tab); window.scrollTo(0, 0); render(); load(); break;
+    case 'back': tab = backTab; store.set('tab', tab); window.scrollTo(0, 0); render(); break;
+    case 'sd-format': {
+      if (!confirmTap('sdformat', el, 'Nochmal tippen: ALLES auf der SD-Karte wird gelöscht (Archiv, Tagebuch, Fotos)')) break;
+      if (demo) { toast('Im Demo-Modus nicht möglich'); break; }
+      el.disabled = true; el.textContent = 'Formatiere …';
+      api('/api/storage/format', { confirm: 'FORMATIEREN' }).then(r => { toast(r.ok ? '✓ SD-Karte formatiert (OPENCATFEED)' : 'Formatieren fehlgeschlagen: ' + (r.error || '')); load(); })
+        .catch(() => { toast('Formatieren fehlgeschlagen'); load(); });
+      break;
+    }
     case 'chips': {
       tab = 'feeder'; store.set('tab', tab); render();
       const c = document.getElementById('chips');
@@ -1769,18 +2214,23 @@ document.addEventListener('click', ev => {
       break;
     }
     case 'food-own': {
-      const name = cleanText(document.getElementById('fn').value);
-      const k = Math.round(parseFloat(document.getElementById('fk').value.replace(',', '.')));
-      if (!name) { toast('Bitte einen Namen eintragen'); break; }
-      if (!(k >= 10 && k <= 900)) { toast('kcal je 100 g fehlen (oder die Bestandteile)'); break; }
-      const nm = cutBytes(name, 39);
-      saveSort(nm, k).then(ok => saveFood(nm, k).then(() => { if (!ok) toast(sorts.length >= SORTS_MAX ? `Eingefüllt, aber nicht gespeichert: „Meine Sorten“ ist voll (${SORTS_MAX} Plätze)` : 'Eingefüllt, aber nicht gespeichert'); }));
+      const o = sortForm();
+      if (!o) break;
+      saveSort(o).then(s => { sortEdit = null;
+        return saveFood(o.name, o.kcal, s ? sortExtra(s) : { p: o.p, f: o.f, fi: o.fi, a: o.a, m: o.m }).then(() => {
+          if (!s) toast(sorts.length >= SORTS_MAX ? `Eingefüllt, aber nicht gespeichert: „Meine Sorten“ ist voll (${SORTS_MAX} Plätze)` : 'Eingefüllt, aber nicht gespeichert'); }); });
+      break;
+    }
+    case 'sort-only': {
+      const o = sortForm();
+      if (!o) break;
+      saveSort(o).then(s => { if (s) { toast(`✓ ${o.name} gespeichert`); sortEdit = null; mixRows = []; refreshFoodBody(); } else toast(sorts.length >= SORTS_MAX ? `„Meine Sorten“ ist voll (${SORTS_MAX} Plätze)` : 'Speichern fehlgeschlagen'); });
       break;
     }
     case 'food-mix': {
       const m = mixCalc();
       if (!m.ok) { toast(mixSummary()); break; }
-      saveFood(mixName(), m.kcal); mixRows = []; break;
+      saveFood(mixName(), m.kcal, mixExtra()); mixRows = []; break;
     }
     case 'pair':
       if (demo) { toast('Im Demo-Modus nicht möglich'); break; }
@@ -1788,8 +2238,9 @@ document.addEventListener('click', ev => {
         .catch(() => toast('Senden fehlgeschlagen'));
       break;
     case 'forget': {
-      if (!confirmTap('forget' + curDev, el, `Nochmal tippen: Napf ${curDev + 1} wird entkoppelt (Tiere und Verlauf bleiben)`)) break;
-      api('/api/forget', { dev: curDev }).then(() => { toast('✓ Napf entkoppelt'); load(); }).catch(() => toast('Senden fehlgeschlagen'));
+      const fd = d.fdev !== undefined ? +d.fdev : curDev;
+      if (!confirmTap('forget' + fd, el, `Nochmal tippen: Napf ${fd + 1} wird entkoppelt (Tiere und Verlauf bleiben)`)) break;
+      api('/api/forget', { dev: fd }).then(() => { toast('✓ Napf entkoppelt'); load(); }).catch(() => toast('Senden fehlgeschlagen'));
       break;
     }
     case 'profile': {   // tile on the home page: the first animal at this feeder; a pet card: that animal
@@ -1830,7 +2281,8 @@ document.addEventListener('input', ev => {
     const me = energyME(v('pp'), v('pf'), v('pi'), v('pa'), v('pw'));
     document.getElementById('fcalc').textContent = me === null ? 'Alle fünf Werte eintragen (Feuchte: steht bei Nassfutter auf der Packung, Trockenfutter meist 8–10 %).'
       : `Berechnet: ${me} kcal je 100 g`;
-    if (me !== null) document.getElementById('fk').value = me;
+    const fk = document.getElementById('fk');   // fill kcal only when empty or filled by the formula before
+    if (me !== null && (!fk.value || fk.dataset.auto)) { fk.value = me; fk.dataset.auto = '1'; }
     return;
   }
   if (el.dataset && el.dataset.set === 'brightness') document.getElementById('brv').textContent = el.value + ' %';
@@ -1844,7 +2296,13 @@ document.addEventListener('change', ev => {
   const el = ev.target, k = el.dataset && el.dataset.set;
   if (el.dataset && el.dataset.pet) {   // animal profile (data-p = animal)
     const num = parseFloat((el.value || '').replace(',', '.')), p = +el.dataset.p;
-    if (el.dataset.pet === 'weight') { if (num > 0 && num <= 65) savePet(p, { weight_g: Math.round(num * 1000) }); else if (!el.value) savePet(p, { weight_g: 0 }); }
+    if (el.dataset.pet === 'weight') {
+      if (num > 0 && num <= 65) {
+        const w = Math.round(num * 1000);
+        if (demo) savePet(p, { weight_g: w });
+        else api('/api/weight', { pet: p, weight_g: w }).then(() => { toast('✓ Gewicht eingetragen'); load(); loadHealth(true).then(render); }).catch(() => toast('Senden fehlgeschlagen'));
+      } else if (!el.value) savePet(p, { weight_g: 0 });
+    }
     if (el.dataset.pet === 'goal') savePet(p, { goal_set: num > 0 ? Math.min(9000, Math.round(num)) : 0 });
     if (el.dataset.pet === 'factor') savePet(p, { factor_pct: Math.round(num) });
     el.blur(); return;

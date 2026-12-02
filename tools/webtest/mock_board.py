@@ -12,14 +12,36 @@ STATE0 = {'paired': True, 'online': True, 'decoded': True, 'need_restart': False
           'left_g': 32.0, 'right_g': 18.5, 'target_l': 40, 'target_r': 40, 'lid_open': False,
           'close_delay': 'normal', 'tare_acks': 0, 'version': '1.0.0'}
 SETTINGS = {'brightness': 80, 'night_on': False, 'night_from': '22:00', 'night_to': '06:30', 'wet_l': False, 'wet_r': False,
-            'sd_archive': False, 'ota_allowed': True, 'kcal_on': False}
+            'sd_archive': False, 'ota_allowed': True, 'kcal_on': False, 'med_on': False, 'app_on': True}
 STORAGE = {'sd': True, 'sd_total_mb': 7600, 'sd_free_mb': 7480, 'sd_error': '', 'archive_on': False, 'archive_active': False,
            'archived': 0, 'pending': 0, 'flash_records': 120, 'flash_capacity': 32640, 'version': '1.2.0', 'build': 'b1'}
 board = {'v': 0, 'log': [], 'down': False, 'pairing': 0, 'forgot': []}
 PETS = {}                                   # pet -> {name, species, weight_g, factor_pct, goal_set, jpg, thumb}
 FOOD = {d: [[], []] for d in range(4)}      # feeder -> [[left], [right]] of {since, kcal, name}, oldest first
 CHIPS = []                                  # [{chip, pet}]
-SORTS = []                                  # own food sorts [{name, kcal}] (/api/sorts, at most 16)
+SORTS = []                                  # own food sorts [{id, name, kcal, p, f, fi, a, m, add}] (/api/sorts, at most 16)
+HEALTH = {}                                 # pet -> {extras, meds, litter: {day: {...}}, given}
+DIARY = []                                  # [{id, t, pet, kind, cat, text, dose, photo}] (SD card), newest last
+PHOTOS = {}                                 # diary id -> JPEG bytes
+CARD = {'in': True}                         # /__nocard removes the SD card
+COMP = ('p', 'f', 'fi', 'a', 'm')
+def hl(pet): return HEALTH.setdefault(pet, {'extras': [], 'meds': [], 'litter': {}, 'given': 0})
+def day_of(t): return datetime.date.fromtimestamp(t).isoformat()
+def litter_out(pet):
+    days = sorted(hl(pet)['litter'].values(), key=lambda d: d['day'], reverse=True)[:180]
+    return {'pet': pet, 'v': board['v'], 'days': days}
+def med_state(pet):   # health_med_next (simplified like the board: daily plans, due within 12 h after a planned time)
+    now, h = time.time(), hl(pet); nxt, due = 0, False
+    for m in h['meds']:
+        if not m.get('active'): continue
+        for back in range(0, 3):
+            d = datetime.date.today() - datetime.timedelta(days=back - 1)
+            for tm in m['times']:
+                hh, mm = map(int, tm.split(':'))
+                t = datetime.datetime.combine(d, datetime.time(hh, mm)).timestamp()
+                if t > now and (not nxt or t < nxt): nxt = int(t)
+                if now - 12 * 3600 <= t <= now and t > h['given']: due = True
+    return {'pet': pet, 'v': board['v'], 'med_on': SETTINGS['med_on'], 'next': nxt, 'due': due, 'meds': h['meds']}
 DEVS = {0: dict(STATE0)}                    # paired feeders
 EVENTS = [{'t': now - 3600 * h, 'dev': 0, 'action': 1, 'secs': 40 + h, 'l_from': 40, 'l_to': 36, 'r_from': 30, 'r_to': 29} for h in range(1, 6)]
 if os.environ.get('OCF_MOCK_CHIPS'):
@@ -112,7 +134,7 @@ def state(dev):
     kon = SETTINGS['kcal_on']
     j = {'dev': dev, 'devs': [{'dev': d, 'online': True, 'pets': sorted(devs[d]['pets'])} for d in sorted(DEVS)], 'pets': [], 'kcal_on': kon,
          'pairing': board['pairing'], 'now': int(time.time()),
-         'v': zlib.crc32(json.dumps([PETS, CHIPS, FOOD, SORTS], sort_keys=True, default=str).encode())}   # like the board: changes with every change
+         'v': zlib.crc32(json.dumps([PETS, CHIPS, FOOD, SORTS, HEALTH, SETTINGS['med_on']], sort_keys=True, default=str).encode())}   # like the board: changes with every change
     for p in sorted(pets):
         x = pets[p]
         o = {'pet': p, 'name': PETS[p]['name'], 'species': PETS[p]['species'], 'photo': bool(PETS[p]['jpg']), 'g_today': x['g10'] / 10,
@@ -123,13 +145,15 @@ def state(dev):
     j.update(DEVS.get(dev) or {**STATE0, 'paired': False, 'online': False})
     return j
 def food(dev): return {'dev': dev, 'v': board['v'], 'food': FOOD[dev]}
-def food_set(dev, b, since, kcal, name):   # pets_set_food: within 10 min = correction, full = the oldest goes
+def food_set(dev, b, since, kcal, name, extra=None):   # pets_set_food: within 10 min = correction, full = the oldest goes
     if not since:   # "from now on": always the newest entry (main/pets.c pets_set_food)
         since = int(time.time())
         if FOOD[dev][b] and since < FOOD[dev][b][-1]['since'] + 600: since = FOOD[dev][b][-1]['since'] + 600
     l = [f for f in FOOD[dev][b] if abs(f['since'] - since) >= 600]
     if len(l) >= 10: l = l[1:]
-    l.append({'since': since, 'kcal': round(kcal * 10) / 10, 'name': name})
+    e = {'since': since, 'kcal': round(kcal * 10) / 10, 'name': name, **{k: None for k in COMP}, 'parts': []}
+    e.update({k: v for k, v in (extra or {}).items() if k in COMP + ('parts',)})
+    l.append(e)
     FOOD[dev][b] = sorted(l, key=lambda f: f['since'])
 def chips_out(): return [{'chip': x['chip'], 'name': PETS[x['pet']]['name'], 'pet': x['pet']} for x in CHIPS]
 
@@ -160,11 +184,24 @@ class H(http.server.BaseHTTPRequestHandler):
             x = PETS.get(self.q('pet', 0))
             return self.send(200, x['jpg'], 'image/jpeg') if x and x['jpg'] else self.send(404, b'kein Foto', 'text/plain')
         if p == '/api/sorts': return self.send(200, {'v': board['v'], 'max': 16, 'sorts': SORTS})
+        if p == '/__nocard': CARD['in'] = False; return self.send(200, {'card': False})
+        if p == '/__card': CARD['in'] = True; return self.send(200, {'card': True})
+        if p == '/api/extras': pet = self.q('pet', 0); return self.send(200, {'pet': pet, 'v': board['v'], 'extras': hl(pet)['extras']})
+        if p == '/api/meds': return self.send(200, med_state(self.q('pet', 0)))
+        if p == '/api/litter': return self.send(200, litter_out(self.q('pet', 0)))
+        if p == '/api/diary':
+            if not CARD['in']: return self.send(200, {'ready': False, 'more': False, 'entries': []})
+            pet, before, limit = self.q('pet', -1), self.q('before', 0), min(30, self.q('limit', 20))
+            l = [e for e in reversed(DIARY) if (pet < 0 or e['pet'] == pet) and (not before or e['id'] < before)]
+            return self.send(200, {'ready': True, 'more': len(l) > limit, 'entries': l[:limit]})
+        if p == '/api/diary/photo':
+            b = PHOTOS.get(self.q('id', 0))
+            return self.send(200, b, 'image/jpeg') if b else self.send(404, b'kein Foto', 'text/plain')
         if p == '/__board':   # pet 0 at the top (older tests), everything else below
             x = PETS.get(0) or NEW_PET()
             return self.send(200, {**cat(0), 'jpg_len': len(x['jpg']), 'thumb_len': len(x['thumb']), 'log': board['log'], 'food': FOOD[0],
                                    'foods': FOOD, 'pets': {k: cat(k) for k in PETS if exists(k)}, 'devs': sorted(DEVS),
-                                   'bowls': (DEVS.get(0) or STATE0)['bowls'], 'chips': chips_out(), 'sorts': SORTS, 'settings': SETTINGS, 'build': STORAGE['build']})
+                                   'bowls': (DEVS.get(0) or STATE0)['bowls'], 'chips': chips_out(), 'sorts': SORTS, 'health': HEALTH, 'diary': DIARY, 'photos': sorted(PHOTOS), 'card': CARD['in'], 'settings': SETTINGS, 'build': STORAGE['build']})
         fp = os.path.join(WEB, p.lstrip('/'))
         if os.path.isfile(fp): return self.send(200, open(fp, 'rb').read(), 'application/octet-stream')
         self.send(404, b'', 'text/plain')
@@ -213,22 +250,79 @@ class H(http.server.BaseHTTPRequestHandler):
             else:
                 k, n = j.get('kcal'), j.get('name')
                 if not isinstance(k, (int, float)) or not 0 <= k <= 900 or not isinstance(n, str) or len(n.encode()) >= 40: return bad(b'Futter ungueltig')
-                food_set(dev, b, int(j.get('since') or 0), k, n); board['log'].append('food')
+                parts = j.get('parts') or []
+                if parts and (len(parts) > 4 or sum(x.get('pct', 0) for x in parts) != 100): return bad(b'Futter ungueltig')
+                food_set(dev, b, int(j.get('since') or 0), k, n, j); board['log'].append('food')
             board['v'] += 1; return self.send(200, food(dev))
         if p == '/api/sorts':   # pets_sort_save / pets_sort_delete
             j = json.loads(body or b'{}')
             if 'delete' in j:
-                if not any(s['name'] == j['delete'] for s in SORTS): return bad(b'Sorte ungueltig')
-                SORTS[:] = [s for s in SORTS if s['name'] != j['delete']]; board['log'].append('sort_delete')
+                key = 'id' if isinstance(j['delete'], int) else 'name'
+                if not any(s[key] == j['delete'] for s in SORTS): return bad(b'Sorte ungueltig')
+                SORTS[:] = [s for s in SORTS if s[key] != j['delete']]; board['log'].append('sort_delete')
             else:
                 k, n = j.get('kcal'), j.get('name')
                 if not isinstance(k, (int, float)) or not 0 < k <= 900 or not isinstance(n, str) or not n or len(n.encode()) >= 40: return bad(b'Sorte ungueltig')
-                old = next((s for s in SORTS if s['name'] == n), None)
-                if old: old['kcal'] = round(k * 10) / 10
-                elif len(SORTS) >= 16: return bad(b'Liste voll')
-                else: SORTS.append({'name': n, 'kcal': round(k * 10) / 10})
+                comp = {c: j.get(c) for c in COMP}
+                if any(v is not None and not (isinstance(v, (int, float)) and 0 <= v <= 100) for v in comp.values()): return bad(b'Sorte ungueltig')
+                if all(v is not None for v in comp.values()) and sum(comp.values()) > 100.5: return bad(b'Sorte ungueltig')
+                add = j.get('add') or []
+                if len(add) > 4 or any(not a.get('n') or len(a['n'].encode()) > 15 or a.get('u') not in ('mg/kg', 'IE/kg', 'µg/kg', 'g/kg', '%') or not a.get('v', -1) >= 0 for a in add): return bad(b'Sorte ungueltig')
+                old = next((s for s in SORTS if s['id'] == j['id']), None) if 'id' in j else next((s for s in SORTS if s['name'] == n), None)
+                if not old:
+                    if len(SORTS) >= 16: return bad(b'Liste voll')
+                    old = {'id': next(i for i in range(1, 256) if all(s['id'] != i for s in SORTS))}; SORTS.append(old)
+                old.update({'name': n, 'kcal': round(k * 10) / 10, **comp, 'add': add})
                 board['log'].append('sort')
             board['v'] += 1; return self.send(200, {'v': board['v'], 'max': 16, 'sorts': SORTS})
+        if p in ('/api/extras', '/api/meds'):
+            j = json.loads(body or b'{}'); pet = self.q('pet', j.get('pet', 0))
+            if not exists(pet): return bad(b'kein Tier')
+            if p == '/api/extras':
+                l = j.get('extras')
+                if not isinstance(l, list) or len(l) > 6 or any(not x.get('name') or x.get('unit') not in ('g', 'mg', 'µg', 'ml', 'Stück', 'Tropfen', 'IE') or not 0 < x.get('amount', 0) <= 6500 for x in l): return bad(b'Zusaetze ungueltig')
+                hl(pet)['extras'] = l; board['v'] += 1; board['log'].append('extras')
+                return self.send(200, {'pet': pet, 'v': board['v'], 'extras': l})
+            l = j.get('meds')
+            if not isinstance(l, list) or len(l) > 6 or any(not m.get('name') or not 1 <= len(m.get('times', [])) <= 4 for m in l): return bad(b'Plaene ungueltig')
+            hl(pet)['meds'] = l; board['v'] += 1; board['log'].append('meds')
+            return self.send(200, med_state(pet))
+        if p in ('/api/litter', '/api/weight'):
+            j = json.loads(body or b'{}'); pet = j.get('pet', 0)
+            if not exists(pet): return bad(b'kein Tier')
+            t = int(j.get('t') or time.time()); d = hl(pet)['litter'].setdefault(day_of(t), {'day': day_of(t), 'weight_g': 0, 'visits': 0, 'urine': 0, 'feces': 0, 'secs': 0, 'src': 0})
+            w = int(j.get('weight_g') or 0)
+            if p == '/api/weight':
+                if not 0 < w <= 65000: return bad(b'Gewicht ungueltig')
+                d['weight_g'] = w; d['src'] |= 2; PETS[pet]['weight_g'] = w; board['log'].append('weight')
+            else:
+                kind = {'urine': 1, 'feces': 2, 'both': 3}.get(j.get('kind'), 0)
+                d['visits'] += 1; d['urine'] += kind & 1; d['feces'] += kind >> 1; d['secs'] += int(j.get('secs') or 0)
+                if w and not d['src'] & 2 and (not d['weight_g'] or w < d['weight_g']): d['weight_g'] = w
+                if w: d['src'] |= 1
+                board['log'].append('litter')
+            board['v'] += 1; return self.send(200, litter_out(pet))
+        if p == '/api/diary' or p == '/api/diary/delete':
+            if not CARD['in']: return self.send(409, b'Keine SD-Karte', 'text/plain')
+            j = json.loads(body or b'{}')
+            if p == '/api/diary/delete':
+                ok = any(e['id'] == j.get('id') for e in DIARY)
+                DIARY[:] = [e for e in DIARY if e['id'] != j.get('id')]; PHOTOS.pop(j.get('id'), None)
+                return self.send(200, {'ok': ok})
+            if not exists(j.get('pet', -1)) or j.get('kind') not in ('obs', 'med') or len(j.get('text', '').encode()) > 239: return bad(b'Eintrag ungueltig')
+            e = {'id': max([x['id'] for x in DIARY] + [0]) + 1, 't': int(j.get('t') or time.time()), 'pet': j['pet'], 'kind': j['kind'],
+                 'cat': j.get('cat', ''), 'text': j.get('text', ''), 'dose': j.get('dose', ''), 'photo': False}
+            DIARY.append(e)
+            if e['kind'] == 'med': hl(e['pet'])['given'] = e['t']
+            board['log'].append('diary'); return self.send(200, e)
+        if p == '/api/diary/photo':
+            if not CARD['in']: return self.send(409, b'Keine SD-Karte', 'text/plain')
+            i = self.q('id', 0); e = next((x for x in DIARY if x['id'] == i), None)
+            if not e or body[:2] != b'\xff\xd8' or len(body) > 300 * 1024: return bad(b'Foto ungueltig')
+            PHOTOS[i] = body; e['photo'] = True; board['log'].append('diary_photo'); return self.send(200, {'ok': True})
+        if p == '/api/storage/format':
+            if json.loads(body or b'{}').get('confirm') != 'FORMATIEREN': return bad(b'Bestaetigung fehlt')
+            DIARY.clear(); PHOTOS.clear(); board['log'].append('format'); return self.send(200, {'ok': True, 'error': ''})
         if p == '/api/photo':
             kind, pet = ('thumb' if 'kind=thumb' in q else 'jpg'), self.q('pet', 0)
             if not exists(pet): return bad(b'kein Tier')
