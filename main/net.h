@@ -20,7 +20,11 @@ void net_start(void);
 void net_setup_wait(void);                  // blocks while the setup window is open
 uint32_t net_setup_remaining(void);         // seconds left in the setup window (0 = closed)
 void net_setup_end(void);                   // end the window now (no Wi-Fi stored: remember "without Wi-Fi")
-void net_open_setup_and_restart(void);      // keep stored Wi-Fi, restart into a setup window
+void net_open_setup_and_restart(void);
+// "App" switch (since 1.7.0, display hub page): off = no Wi-Fi at all (no web app, no Home Assistant), the board
+// works with feeder and display only. Factory default off; a board with stored Wi-Fi keeps it on.
+bool net_app_on(void);
+void net_app_set_and_restart(bool on);     // on without stored Wi-Fi: restarts into the setup window      // keep stored Wi-Fi, restart into a setup window
 net_state_t net_state(void);
 const char *net_ip(void);                   // "" if none
 const char *net_ssid(void);                 // configured / connected network

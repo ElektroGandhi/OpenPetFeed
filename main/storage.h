@@ -26,3 +26,8 @@ void storage_info(storage_info_t *out);
 // History newest first (card when the archive is active, else flash)
 int storage_read(catlog_entry_t *out, int max, uint32_t skip);
 void storage_settings_changed(void);   // archive switched on/off
+// The card for other modules (since 1.7.0: diary, litter visits). Returns the folder "/sdcard/opencatfeed" with the
+// card locked, or NULL (no card, or busy longer than timeout_ms). Every non-NULL return needs storage_card_release().
+// The card is mounted whenever one is inserted (checked every 60 s), not only with the archive switched on.
+const char *storage_card_take(int timeout_ms);
+void storage_card_release(void);

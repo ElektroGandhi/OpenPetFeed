@@ -236,7 +236,8 @@ static void storage_task(void *arg)
         bool want = archive_on();
         xSemaphoreTake(s_lock, portMAX_DELAY);
         int64_t now = xTaskGetTickCount() / configTICK_RATE_HZ;
-        if (want && !s_mounted && (s_retry_now || now - last_try >= 60)) { last_try = now; mount(); }
+        // mounted whenever a card is inserted (diary, litter visits); the archive is copied only with the setting on
+        if (!s_mounted && (s_retry_now || now - last_try >= 60)) { last_try = now; mount(); }
         s_retry_now = false;
         bool active = want && s_mounted && archive_sync();
         bool dropped = catlog_take_drop_notice();   // matters only while the statistics come from flash
@@ -309,3 +310,13 @@ int storage_read(catlog_entry_t *out, int max, uint32_t skip)
     if (!card) return catlog_read(out, max, skip);
     return n;
 }
+
+const char *storage_card_take(int timeout_ms)
+{
+    if (!s_lock || xSemaphoreTake(s_lock, pdMS_TO_TICKS(timeout_ms)) != pdTRUE) return NULL;
+    if (!s_mounted) { xSemaphoreGive(s_lock); return NULL; }
+    mkdir(DIR_PATH, 0775);   // exists already when the archive or an update used the card
+    return DIR_PATH;
+}
+
+void storage_card_release(void) { xSemaphoreGive(s_lock); }

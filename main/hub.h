@@ -49,6 +49,14 @@ typedef struct {
 typedef void (*hub_event_cb_t)(const char *line);
 
 void hub_init(hub_event_cb_t cb);
+// "Chip anlernen" (since 1.7.0, display hub page): for `seconds` the next microchip any feeder reports goes to
+// the learn callback (main.c: pets_learn_chip -> animal 1). The feeder itself learns which chips may open the lid
+// with its own button; this only tells the hub whose chip it is.
+typedef void (*hub_learn_cb_t)(const uint8_t chip[7]);
+void hub_set_learn_cb(hub_learn_cb_t cb);
+void hub_learn_start(int seconds);          // 0 = stop
+int hub_learn_remaining(void);              // seconds left, 0 = not learning
+bool hub_learn_last(uint8_t chip[7]);       // chip learned last (since boot), false = none
 void hub_handle_frame(const radio_frame_t *f, const mac_hdr_t *h);   // call for every received frame
 void hub_tick(void);                                                  // call periodically (~50 ms)
 

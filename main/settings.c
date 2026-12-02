@@ -1,3 +1,4 @@
+#include "store2.h"
 #include "settings.h"
 
 #include <string.h>
@@ -126,4 +127,16 @@ bool settings_night_now(void)
     settings_t s;
     settings_get(&s);
     return s.night_on && in_window(minute_now(), s.night_from, s.night_to);
+}
+
+static int8_t s_med = -1;
+bool settings_med_on(void)
+{
+    if (s_med < 0) { uint8_t v = 0; store2_get_u8("med_on", &v); s_med = v ? 1 : 0; }
+    return s_med == 1;
+}
+void settings_set_med_on(bool on)
+{
+    s_med = on ? 1 : 0;
+    store2_set_u8("med_on", on ? 1 : 0);
 }

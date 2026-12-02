@@ -44,6 +44,10 @@ static hub_event_cb_t s_cb;
 static uint8_t s_seq;             // SurePet radio sequence (byte 1) for our frames
 static uint16_t s_counter;        // message counter for our commands
 static int64_t s_pair_until_us;
+static volatile int64_t s_learn_until_us;   // "Chip anlernen" window (0 = off)
+static hub_learn_cb_t s_learn_cb;
+static uint8_t s_learned[7];
+static bool s_have_learned;
 
 #define FEEDLOG 24
 #define FILL_MIN_G 2.0f      // rise between lid open and close that counts as a refill
@@ -399,6 +403,15 @@ static void handle_messages(hubdev_t *d, const uint8_t *plain, size_t len)
                 else
                     event("%s %s L%.1f R%.1f", id, a < 7 ? act[a] : "?", l0, r0);
                 event("%s Chip %02x%02x%02x%02x%02x%02x%02x", id, v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
+                // "Chip anlernen": an animal at the feeder (lid opened, meal, or a chip the feeder refused)
+                if (s_learn_until_us && esp_timer_get_time() < s_learn_until_us && (a == 0 || a == 1 || a == 2) &&
+                    (v[0] | v[1] | v[2] | v[3] | v[4] | v[5] | v[6])) {
+                    s_learn_until_us = 0;
+                    memcpy(s_learned, v, sizeof s_learned);
+                    s_have_learned = true;
+                    if (s_learn_cb) s_learn_cb(s_learned);
+                    event("%s Chip angelernt", id);
+                }
             }
             break;
         case SP_M_INFO:
@@ -771,6 +784,19 @@ bool hub_cmd_get_sub(int idx, uint8_t msg_type, int sub)   // sub < 0: no second
     if (d) queue_cmd(d, SP_M_GET, data, dl);
     xSemaphoreGive(s_lock);
     return d != NULL;
+}
+
+void hub_set_learn_cb(hub_learn_cb_t cb) { s_learn_cb = cb; }
+void hub_learn_start(int seconds) { s_learn_until_us = seconds > 0 ? esp_timer_get_time() + (int64_t)seconds * 1000000 : 0; }
+int hub_learn_remaining(void)
+{
+    int64_t u = s_learn_until_us, now = esp_timer_get_time();
+    return u && now < u ? (int)((u - now + 999999) / 1000000) : 0;
+}
+bool hub_learn_last(uint8_t chip[7])
+{
+    if (s_have_learned) memcpy(chip, s_learned, 7);
+    return s_have_learned;
 }
 
 bool hub_get_dev(int idx, hub_dev_info_t *out)

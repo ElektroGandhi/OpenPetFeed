@@ -1,5 +1,5 @@
 idf_component_register(SRCS "main.c" "board.c" "radio.c" "surepet_proto.c" "hub.c" "ui_hub.c" "ui_sniffer.c"
-                            "net.c" "web.c" "catlog.c" "settings.c" "console.c" "eye_draw.c" "catinfo.c" "catstats.c" "mqtt_ha.c" "storage.c" "ota.c" "pets.c" "kcal.c" "memwatch.c"
+                            "net.c" "web.c" "catlog.c" "settings.c" "console.c" "eye_draw.c" "catinfo.c" "catstats.c" "mqtt_ha.c" "storage.c" "ota.c" "pets.c" "kcal.c" "memwatch.c" "store2.c" "health.c" "diary.c" "web_health.c" "web_diary.c"
                        INCLUDE_DIRS "."
                        REQUIRES spi_flash esp_lcd driver esp_timer nvs_flash ieee802154 esp_hw_support
                                 esp_wifi esp_netif esp_event esp_http_server esp_coex json esp_partition mqtt esp_app_format

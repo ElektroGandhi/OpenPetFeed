@@ -429,3 +429,12 @@ void pets_summary(pets_summary_t *out)
     memwatch_end(MW_STATS);
     xSemaphoreGive(s_sum_lock);
 }
+
+void pets_learn_chip(const uint8_t chip[7])
+{
+    if (!catinfo_pet_exists(0)) {
+        pets_clear(0);
+        catinfo_set_name(0, "Milow");
+    }
+    catinfo_chip_assign(chip, 0);
+}

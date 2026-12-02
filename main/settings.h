@@ -19,3 +19,8 @@ void settings_get(settings_t *out);
 void settings_set(const settings_t *in);   // validates, stores, applies at the next UI refresh
 
 bool settings_night_now(void);             // inside the night window right now
+
+// Medication diary switch (since 1.7.0, default off). Kept in nvs2, outside settings_t, so the stored settings of
+// 1.6.0 keep their size (a rollback still reads them).
+bool settings_med_on(void);
+void settings_set_med_on(bool on);

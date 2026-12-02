@@ -33,6 +33,8 @@
 #include "web.h"
 #include "storage.h"
 #include "ota.h"
+#include "store2.h"
+#include "health.h"
 #include "memwatch.h"
 #include <sys/time.h>
 
@@ -103,6 +105,7 @@ void app_main(void)
         err = nvs_flash_init();
     }
     ESP_ERROR_CHECK(err);
+    store2_init();   // second NVS area (since 1.7.0) behind the photos; the modules fall back to defaults without it
 
     board_t board;
     ESP_ERROR_CHECK(board_init(&board));
@@ -130,7 +133,9 @@ void app_main(void)
     catlog_init();                   // persistent history, read before the hub refills its view
     catinfo_init();                  // name/photo of the animals (NVS + 'photo' partition, pet1..3 behind it)
     pets_init();                     // species, weight, food per feeder
+    health_init();                   // extras, medication plans, litter days (nvs2)
     hub_init(ui_hub_event);          // before the UI: its refresh timer reads hub state (mutex)
+    hub_set_learn_cb(pets_learn_chip);   // "Chip anlernen" on the display: animal 1
     if (lvgl_port_lock(0)) {
         ui_hub_init();
         lvgl_port_unlock();

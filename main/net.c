@@ -183,6 +183,40 @@ void net_forget_and_restart(void)
     esp_restart();
 }
 
+// NVS "net"/"app": 1 = app (Wi-Fi) on, 0 = off; missing = on when a Wi-Fi network is stored (boards before 1.7.0)
+static int8_t s_app = -1;
+bool net_app_on(void)
+{
+    if (s_app < 0) {
+        nvs_handle_t h;
+        uint8_t v = 0;
+        bool have = false;
+        if (nvs_open("net", NVS_READONLY, &h) == ESP_OK) {
+            have = nvs_get_u8(h, "app", &v) == ESP_OK;
+            if (!have) { size_t n = sizeof s_ssid; char ss[33]; v = nvs_get_str(h, "ssid", ss, &n) == ESP_OK && ss[0]; }
+            nvs_close(h);
+        }
+        s_app = v ? 1 : 0;
+    }
+    return s_app == 1;
+}
+
+void net_app_set_and_restart(bool on)
+{
+    nvs_handle_t h;
+    if (nvs_open("net", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, "app", on ? 1 : 0);
+        if (on) nvs_erase_key(h, "offline");
+        nvs_commit(h);
+        nvs_close(h);
+    }
+    load_config();
+    if (on && !s_ssid[0]) set_flag("setup", 1);   // no network yet: open the setup window
+    ESP_LOGI(TAG, "app %s, restarting", on ? "on" : "off");
+    vTaskDelay(pdMS_TO_TICKS(800));                // let an HTTP response or the display go out
+    esp_restart();
+}
+
 void net_open_setup_and_restart(void)
 {
     set_flag("setup", 1);
@@ -321,6 +355,11 @@ void net_start(void)
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
+    if (!net_app_on()) {   // app switched off on the display: no Wi-Fi at all (no driver, saves RAM and airtime)
+        take_flag("setup", true);
+        ESP_LOGI(TAG, "app off: no Wi-Fi (display hub page: App on)");
+        return;
+    }
     esp_netif_t *sta = esp_netif_create_default_wifi_sta();
     esp_netif_set_hostname(sta, HOSTNAME);
     s_ap_netif = esp_netif_create_default_wifi_ap();

@@ -21,6 +21,11 @@
 //   GET  /wifi, POST /wifi  Wi-Fi setup page (also served at / to everyone who comes in over the setup network)
 //   GET  /mqtt, POST /mqtt  Home Assistant / MQTT broker (password never shown again)
 // Full description: docs/API.md. There is no login: OpenCatFeed belongs into the own (home) Wi-Fi only.
+#include "web_util.h"
+#include "store2.h"
+#include "nvs.h"
+void web_health_register(httpd_handle_t srv);
+void web_diary_register(httpd_handle_t srv);
 #include "memwatch.h"
 #include "esp_heap_caps.h"
 #include "web.h"
@@ -95,6 +100,27 @@ static cJSON *read_json(httpd_req_t *req)
 
 static char s_io[1024];   // shared transfer buffer: httpd runs one request at a time, RAM is tight
 
+// ---- exported for the modules with their own handlers (web_util.h)
+esp_err_t web_send_json(httpd_req_t *req, cJSON *j) { return send_json(req, j); }
+bool web_read_body(httpd_req_t *req, char *buf, size_t n) { return read_body(req, buf, n); }
+cJSON *web_read_json(httpd_req_t *req, size_t max)
+{
+    if (max > 2048) max = 2048;
+    if (req->content_len >= max) return NULL;
+    char *buf = malloc(max);
+    if (!buf) return NULL;
+    cJSON *j = read_body(req, buf, max) ? cJSON_Parse(buf) : NULL;
+    free(buf);
+    return j;
+}
+int web_query_int(httpd_req_t *req, const char *key, int def)
+{
+    char q[96], v[16];
+    if (httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK && httpd_query_key_value(q, key, v, sizeof v) == ESP_OK)
+        return atoi(v);
+    return def;
+}
+
 // Feeder of a request: ?dev=N (0-based), else the first paired feeder (0 if none)
 static int query_dev(httpd_req_t *req)
 {
@@ -108,7 +134,7 @@ static int query_dev(httpd_req_t *req)
 }
 
 // Animal of a request: ?pet=N (0-based), else the first animal (0 if none)
-static int query_pet(httpd_req_t *req)
+int web_query_pet(httpd_req_t *req)
 {
     char q[64], v[8];
     if (httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK && httpd_query_key_value(q, "pet", v, sizeof v) == ESP_OK) {
@@ -438,6 +464,8 @@ static esp_err_t send_settings(httpd_req_t *req)
     cJSON_AddBoolToObject(j, "sd_archive", s.sd_archive);
     cJSON_AddBoolToObject(j, "ota_allowed", s.ota_allowed);
     cJSON_AddBoolToObject(j, "kcal_on", s.kcal_on);
+    cJSON_AddBoolToObject(j, "med_on", settings_med_on());   // since 1.7.0 (nvs2)
+    cJSON_AddBoolToObject(j, "app_on", net_app_on());
     return send_json(req, j);
 }
 
@@ -459,6 +487,8 @@ static esp_err_t h_settings_set(httpd_req_t *req)
         get_bool(in, "sd_archive", &s.sd_archive);
         get_bool(in, "ota_allowed", &s.ota_allowed);
         get_bool(in, "kcal_on", &s.kcal_on);
+        cJSON *mo = cJSON_GetObjectItem(in, "med_on");
+        if (cJSON_IsBool(mo)) settings_set_med_on(cJSON_IsTrue(mo));
         settings_set(&s);
         storage_settings_changed();
         cJSON_Delete(in);
@@ -489,6 +519,17 @@ static esp_err_t h_storage(httpd_req_t *req)
     cJSON_AddNumberToObject(j, "heap_free", (double)esp_get_free_heap_size());       // diagnosis: RAM is tight
     cJSON_AddNumberToObject(j, "heap_min", (double)esp_get_minimum_free_heap_size());
     cJSON_AddNumberToObject(j, "heap_block", (double)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+    {   // NVS fill level (24 KB main area, 64 KB nvs2 since 1.7.0): entries of 32 bytes
+        nvs_stats_t ns = {0};
+        if (nvs_get_stats(NULL, &ns) == ESP_OK) {
+            cJSON_AddNumberToObject(j, "nvs_used", (double)ns.used_entries);
+            cJSON_AddNumberToObject(j, "nvs_free", (double)ns.free_entries);
+        }
+        uint32_t u2, f2;
+        store2_stats(&u2, &f2);
+        cJSON_AddNumberToObject(j, "nvs2_used", u2);
+        cJSON_AddNumberToObject(j, "nvs2_free", f2);
+    }
     memwatch_t mw;
     memwatch_get(&mw);   // when RAM was lowest and what ran then
     cJSON *m = cJSON_AddObjectToObject(j, "heap_low");
@@ -570,7 +611,7 @@ static esp_err_t send_cat_pet(httpd_req_t *req, int pet)
     return send_json(req, j);
 }
 
-static esp_err_t send_cat(httpd_req_t *req) { return send_cat_pet(req, query_pet(req)); }
+static esp_err_t send_cat(httpd_req_t *req) { return send_cat_pet(req, web_query_pet(req)); }
 
 static esp_err_t h_cat_get(httpd_req_t *req) { return send_cat(req); }
 
@@ -598,7 +639,7 @@ static esp_err_t h_cat_set(httpd_req_t *req)
     cJSON *in = read_json(req);
     bool ok = in != NULL;
     cJSON *pj = in ? cJSON_GetObjectItem(in, "pet") : NULL;
-    int pet = query_pet(req);
+    int pet = web_query_pet(req);
     cJSON *n = in ? cJSON_GetObjectItem(in, "name") : NULL;
     if (ok && cJSON_IsNumber(pj)) {
         pet = pj->valueint;
@@ -805,7 +846,7 @@ static esp_err_t h_chips_set(httpd_req_t *req)
 
 static esp_err_t h_photo_get(httpd_req_t *req)
 {
-    const int dev = query_pet(req);
+    const int dev = web_query_pet(req);
     size_t len = catinfo_photo_len(dev, CATINFO_JPG);
     if (!len) return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "kein Foto");
     httpd_resp_set_type(req, "image/jpeg");
@@ -824,7 +865,7 @@ static esp_err_t h_photo_set(httpd_req_t *req)
 {
     char q[48], kind[8] = "jpg";
     if (httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK) httpd_query_key_value(q, "kind", kind, sizeof kind);
-    const int dev = query_pet(req);
+    const int dev = web_query_pet(req);
     catinfo_kind_t k = strcmp(kind, "thumb") == 0 ? CATINFO_THUMB : CATINFO_JPG;
     if (!catinfo_photo_begin(dev, k, req->content_len))
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Foto zu gross oder falsches Format");
@@ -847,7 +888,7 @@ static esp_err_t h_photo_set(httpd_req_t *req)
 
 static esp_err_t h_photo_delete(httpd_req_t *req)
 {
-    if (!catinfo_photo_clear(query_pet(req))) return httpd_resp_send_500(req);
+    if (!catinfo_photo_clear(web_query_pet(req))) return httpd_resp_send_500(req);
     return send_cat(req);
 }
 
@@ -1056,7 +1097,7 @@ static esp_err_t marked(httpd_req_t *req)
 void web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 36;
+    cfg.max_uri_handlers = 56;   // 35 here, the rest for web_health.c and web_diary.c
     cfg.recv_wait_timeout = 15;   // firmware upload over a busy radio
     cfg.stack_size = 6144;
     cfg.lru_purge_enable = true;
@@ -1102,12 +1143,14 @@ void web_start(void)
         {.uri = "/wifi", .method = HTTP_GET, .handler = h_setup_page},
         {.uri = "/wifi", .method = HTTP_POST, .handler = h_setup_save},
     };
-    _Static_assert(sizeof uris / sizeof uris[0] <= 36, "raise max_uri_handlers");
+    _Static_assert(sizeof uris / sizeof uris[0] <= 40, "raise max_uri_handlers");
     for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) {
         httpd_uri_t u = uris[i];   // every request goes through marked() for the memory watch
         u.user_ctx = (void *)u.handler;
         u.handler = marked;
         httpd_register_uri_handler(srv, &u);
     }
+    web_health_register(srv);   // since 1.7.0: extras, medication plans, litter, weight
+    web_diary_register(srv);    // since 1.7.0: diary and its photos (SD card)
     ESP_LOGI(TAG, "http server running");
 }

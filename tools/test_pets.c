@@ -27,6 +27,11 @@ int catinfo_chip_pet(const uint8_t c[7]) { return !g_assigned ? -1 : !memcmp(c, 
 int catinfo_chips_assigned(void) { return g_assigned; }
 uint32_t catinfo_version(void) { return g_cver; }
 uint32_t catinfo_chips_version(void) { return g_chver; }
+static char g_name0[48];
+static uint8_t g_learned[7];
+static int g_learned_pet = -9;
+bool catinfo_set_name(int p, const char *n) { if (p == 0) snprintf(g_name0, sizeof g_name0, "%s", n); if (n[0]) g_mask |= (uint8_t)(1 << p); return true; }
+bool catinfo_chip_assign(const uint8_t c[7], int p) { memcpy(g_learned, c, 7); g_learned_pet = p; return true; }
 
 // history (catlog), newest first; weights without tara
 static catlog_entry_t g_log[64];
@@ -222,6 +227,15 @@ int main(void)
           "ungueltiges Profil abgelehnt");
     pets_clear(1);
     CHECK((pets_get(1, &p), p.species == PET_CAT && p.weight_g == 0 && p.factor_pct == 100), "Tier geloescht: Profil zurueckgesetzt");
+    // "Chip anlernen" on the display: animal 1; without animal 1 it is created as the cat "Milow"
+    g_mask = 0; g_name0[0] = 0;
+    pets_set_profile(0, PET_DOG, 18000, 160, 0);
+    pets_learn_chip(CHIP_FREMD);
+    CHECK(!strcmp(g_name0, "Milow") && (g_mask & 1) && g_learned_pet == 0 && !memcmp(g_learned, CHIP_FREMD, 7) &&
+          (pets_get(0, &p), p.species == PET_CAT), "Chip anlernen ohne Tier 1: Katze Milow angelegt, Chip gehoert ihr");
+    snprintf(g_name0, sizeof g_name0, "Mimi"); g_learned_pet = -9;
+    pets_learn_chip(CHIP_AAYLA);
+    CHECK(!strcmp(g_name0, "Mimi") && g_learned_pet == 0 && !memcmp(g_learned, CHIP_AAYLA, 7), "Chip anlernen mit Tier 1: Name bleibt, Chip gehoert Tier 1");
     CHECK(host_sem == 0, "alle Sperren freigegeben");
     printf(fails ? "%d Fehler\n" : "alles ok\n", fails);
     return fails ? 1 : 0;

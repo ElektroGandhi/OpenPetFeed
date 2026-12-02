@@ -69,6 +69,10 @@ uint32_t pets_goal(int pet);        // kcal per day (set by hand or computed; 0 
 // Animal of a record (see the rules at the top); -1 = strange animal or unknown
 int pets_meal_pet(const catlog_entry_t *e);
 
+// "Chip anlernen" on the display: the chip belongs to animal 1 from now on; without animal 1 it is created as the
+// cat "Milow" (default name)
+void pets_learn_chip(const uint8_t chip[7]);
+
 typedef struct {
     int32_t kcal10;                // kcal*10 eaten today (local day)
     int32_t g10;                   // grams*10 eaten today
