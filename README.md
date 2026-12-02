@@ -100,9 +100,9 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 
 ## Bilder
 
-| Augen hinter der Sonnenbrille | Antippen: die Zahlen | Statistik mit Name und Foto |
+| Augen hinter der Sonnenbrille | Antippen: die Zahlen | Chip anlernen, ganz ohne App |
 |:---:|:---:|:---:|
-| <img src="docs/display/01_augen.png" width="270" alt="Display: Augen"> | <img src="docs/display/02_napf.png" width="270" alt="Display: Napf"> | <img src="docs/display/07_statistik.png" width="270" alt="Display: Statistik"> |
+| <img src="docs/display/01_augen.png" width="270" alt="Display: Augen"> | <img src="docs/display/02_napf.png" width="270" alt="Display: Napf"> | <img src="docs/display/30_hub_chip_anlernen.png" width="270" alt="Display: Chip anlernen"> |
 | **Zielgewicht nur per −/+** | **Verlauf** | **Einrichten: Passwort groß** |
 | <img src="docs/display/04_ziel_200g.png" width="270" alt="Display: Zielgewicht"> | <img src="docs/display/06_verlauf.png" width="270" alt="Display: Verlauf"> | <img src="docs/display/11_hub_wlan_einrichten.png" width="270" alt="Display: WLAN einrichten"> |
 

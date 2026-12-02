@@ -18,10 +18,17 @@ for (const scheme of ['light', 'dark']) {
   const pg = await ctx.newPage();
   await pg.goto(url); await pg.waitForTimeout(600);
   await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
-  for (const tab of ['home', 'timeline', 'insights', 'feeder']) {
-    await pg.click(`nav button[data-tab="${tab}"]`); await pg.waitForTimeout(250);
+  for (const tab of ['home', 'timeline', 'insights', 'tier', 'feeder', 'settings']) {   // since 3.0: Tier, settings behind the gear
+    if (tab === 'settings') await pg.click('#gear'); else await pg.click(`nav button[data-tab="${tab}"]`);
+    await pg.waitForTimeout(400);
     await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
     await pg.screenshot({ path: `${outdir}/${scheme}-${tab}.png` });
+    if (tab === 'tier') {   // the health part further down: nutrition (FEDIAF), litter box, medication, diary
+      await pg.evaluate(() => { const n = document.querySelector('[data-nutri]'); if (n) n.scrollIntoView({ block: 'start' }); window.scrollBy(0, -60); });
+      await pg.screenshot({ path: `${outdir}/${scheme}-gesundheit.png` });
+      await pg.evaluate(() => window.scrollTo(0, 0));
+    }
+    if (tab === 'settings') { await pg.click('[data-act="back"]'); await pg.waitForTimeout(200); }
   }
   await pg.click('nav button[data-tab="home"]'); await pg.click('[data-act="profile"] >> nth=0'); await pg.waitForTimeout(250);
   await pg.screenshot({ path: `${outdir}/${scheme}-profil.png` });
@@ -47,13 +54,14 @@ for (const [mode, file] of [['hund', 'hund-home'], ['mix', 'mix-home']]) {
   await pg.screenshot({ path: `${outdir}/${file}.png` });
   if (mode === 'mix') {
     // since 1.5.0: the shared page of all animals, the food history of a feeder (one change five days ago)
-    await pg.click('nav button[data-tab="alle"]'); await pg.waitForTimeout(300);
+    await pg.click('[data-home="alle"]'); await pg.waitForTimeout(300);
     await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
     await pg.screenshot({ path: `${outdir}/mix-alle.png` });
-    await pg.click('nav button[data-tab="feeder"]'); await pg.waitForTimeout(250);
+    await pg.click('nav button[data-tab="tier"]'); await pg.waitForTimeout(300);
+    await pg.click('[data-tierpet="0"]'); await pg.waitForTimeout(300);
     await pg.evaluate(() => { document.getElementById('demo').hidden = true; document.getElementById('futter').scrollIntoView({ block: 'start' }); window.scrollBy(0, -10); });
     await pg.screenshot({ path: `${outdir}/mix-futterverlauf.png` });
-    await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
+    await pg.click('[data-food="0"] >> nth=0'); await pg.waitForTimeout(300);
     await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
     await pg.screenshot({ path: `${outdir}/light-futter.png` });
   }

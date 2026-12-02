@@ -98,9 +98,9 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 ## Pictures
 
-| Eyes behind the sunglasses | Tap: the numbers | Statistics with name and photo |
+| Eyes behind the sunglasses | Tap: the numbers | Learning a chip, no app needed |
 |:---:|:---:|:---:|
-| <img src="docs/display/01_augen.png" width="270" alt="Display: eyes"> | <img src="docs/display/02_napf.png" width="270" alt="Display: bowls"> | <img src="docs/display/07_statistik.png" width="270" alt="Display: statistics"> |
+| <img src="docs/display/01_augen.png" width="270" alt="Display: eyes"> | <img src="docs/display/02_napf.png" width="270" alt="Display: bowls"> | <img src="docs/display/30_hub_chip_anlernen.png" width="270" alt="Display: learning a chip"> |
 | **Target weight via −/+ only** | **History** | **Setup: big password** |
 | <img src="docs/display/04_ziel_200g.png" width="270" alt="Display: target weight"> | <img src="docs/display/06_verlauf.png" width="270" alt="Display: history"> | <img src="docs/display/11_hub_wlan_einrichten.png" width="270" alt="Display: Wi-Fi setup"> |
 
