@@ -2,7 +2,7 @@
 # Animals and feeders are separate: up to 4 animals (exist = have a name) with chips, food history per feeder bowl,
 # every event carries its animal (`pet`, same rules as main/pets.c pets_meal_pet).
 #   OCF_MOCK_CHIPS=1     the feeder reports microchips (one own cat, one visitor), no animal yet
-#   GET /__scenario      two feeders, Milow (cat) and Ayla (dog), food change at feeder 1 in the middle of today
+#   GET /__scenario      two feeders, Milow (cat) and Aayla (dog), food change at feeder 1 in the middle of today
 #   GET /__board, /__down, /__up   state of the mock / board off / on
 import http.server, json, sys, time, os, datetime, zlib
 from urllib.parse import parse_qs
@@ -29,15 +29,15 @@ def today0():
     return int(datetime.datetime.combine(datetime.date.today(), datetime.time()).timestamp())
 
 def scenario_zwei():
-    """Two feeders; Milow (cat, chip ...a1a1) eats at feeder 1, Ayla (dog, chip ...b2b2) at feeder 2 and once today at
+    """Two feeders; Milow (cat, chip ...a1a1) eats at feeder 1, Aayla (dog, chip ...b2b2) at feeder 2 and once today at
     feeder 1. Feeder 1 left: 400 kcal/100 g, from 70 % of today on 300 kcal/100 g. 8 complete days before: Milow 2 x 30 g
-    a day at feeder 1 (240 kcal, goal 227 -> in range), Ayla 2 x 180 g at feeder 2 (1260 kcal, goal 979 -> more)."""
+    a day at feeder 1 (240 kcal, goal 227 -> in range), Aayla 2 x 180 g at feeder 2 (1260 kcal, goal 979 -> more)."""
     global EVENTS
     t = int(time.time()); T0 = today0(); span = max(600, t - T0)
     at = lambda f: T0 + int(span * f)
     PETS.clear(); CHIPS.clear()
     PETS[0] = {**NEW_PET(), 'name': 'Milow', 'species': 'cat', 'weight_g': 4800, 'factor_pct': 100}
-    PETS[1] = {**NEW_PET(), 'name': 'Ayla', 'species': 'dog', 'weight_g': 18000, 'factor_pct': 160}
+    PETS[1] = {**NEW_PET(), 'name': 'Aayla', 'species': 'dog', 'weight_g': 18000, 'factor_pct': 160}
     CHIPS.extend([{'chip': '0000000000a1a1', 'pet': 0}, {'chip': '0000000000b2b2', 'pet': 1}])
     DEVS.clear(); DEVS[0] = dict(STATE0); DEVS[1] = dict(STATE0, left_g=200.0, right_g=0.0, target_l=300, target_r=0)
     for d in range(4): FOOD[d] = [[], []]
@@ -52,7 +52,7 @@ def scenario_zwei():
         ev += [meal(day + 8 * 3600, 0, '0000000000a1a1', 30), meal(day + 19 * 3600, 0, '0000000000a1a1', 30),
                meal(day + 7 * 3600, 1, '0000000000b2b2', 180), meal(day + 18 * 3600, 1, '0000000000b2b2', 180)]
     ev.append(meal(T0 - 2 * 86400 + 12 * 3600, 0, '0c0c0c0c0c0c0c', 5))           # a strange cat
-    # today: Milow 10 g at 20 %, 40 %, 80 % (food change at 70 %), Ayla 10 g at feeder 1 at 50 %, 100 g at feeder 2 at 60 %
+    # today: Milow 10 g at 20 %, 40 %, 80 % (food change at 70 %), Aayla 10 g at feeder 1 at 50 %, 100 g at feeder 2 at 60 %
     ev += [meal(at(0.2), 0, '0000000000a1a1', 10), meal(at(0.4), 0, '0000000000a1a1', 10), meal(at(0.8), 0, '0000000000a1a1', 10),
            meal(at(0.5), 0, '0000000000b2b2', 10), meal(at(0.6), 1, '0000000000b2b2', 100)]
     EVENTS = sorted(ev, key=lambda e: -e['t'])

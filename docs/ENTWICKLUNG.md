@@ -41,7 +41,8 @@
 
 ## Nächste Schritte
 
-0. Firmware 1.5.0 läuft auf dem Board (02.12.2026, per WLAN, selbst bestätigt; Milow, Chip, Gewicht, Futter,
+0. Firmware 1.5.1 läuft auf dem Board (02.12.2026, per WLAN; 74 KB frei statt 30 KB, Speicherwächter in
+   `/api/storage` → `heap_low` ein paar Tage beobachten). Davor 1.5.0 (per WLAN, selbst bestätigt; Milow, Chip, Gewicht, Futter,
    Einstellungen, 235 Einträge übernommen, Kalorien-Schalter am Board an/aus geprüft). Offen: Seite „Alle“ und
    Tierverwaltung mit einem zweiten echten Tier/Napf, Augen-Ruckler nach einer Mahlzeit beobachten (die Tageswerte
    werden dann neu gerechnet). Vorher 1.4.0 (02.12.2026, per WLAN; Verlauf, Kopplung, Name erhalten). Offen: Sperre und

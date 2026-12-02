@@ -24,7 +24,7 @@ int64_t g_sim_us = 1000000;
 
 static hub_dev_info_t g_dev, g_dev2;   // feeder 1 and feeder 2
 static bool g_have, g_have2;
-static char g_name2[CATINFO_NAME_MAX] = "Ayla";
+static char g_name2[CATINFO_NAME_MAX] = "Aayla";
 static int32_t g_kcal10 = 1834;      // 183.4 kcal today
 static bool g_kcal_known = true;
 static uint32_t g_goal = 239;
@@ -39,8 +39,8 @@ static uint32_t g_cat_ver = 1;
 static uint8_t *g_thumb;
 static catstats_t g_stats;
 static settings_t g_set = {.brightness = 80, .kcal_on = true};
-static bool g_pet2;                // animal 2 (Ayla) exists
-static bool g_ayla_at1;            // Ayla also eats at feeder 1
+static bool g_pet2;                // animal 2 (Aayla) exists
+static bool g_aayla_at1;            // Aayla also eats at feeder 1
 static bool g_four;                // four animals (worst case for the page "Heute")
 
 bool hub_get_dev(int idx, hub_dev_info_t *out) {
@@ -88,7 +88,7 @@ bool catinfo_pet_exists(int pet) { return pet == 0 ? g_name[0] != 0 : pet == 1 &
 void catlog_stats(int dev, catstats_t *out) { if (dev == 0) *out = g_stats; else memset(out, 0, sizeof *out); }
 uint32_t pets_goal(int pet) { return pet == 0 ? g_goal : pet == 1 ? 979 : pet == 2 ? 230 : 0; }
 void pets_food_clear(int dev) { (void)dev; }
-// today: Milow (animal 1) at feeder 1, Ayla (animal 2) at feeder 2 and sometimes at feeder 1
+// today: Milow (animal 1) at feeder 1, Aayla (animal 2) at feeder 2 and sometimes at feeder 1
 void pets_summary(pets_summary_t *o) {
     memset(o, 0, sizeof *o);
     o->pets = (g_name[0] ? 1 : 0) | (g_pet2 ? 2 : 0) | (g_four ? 12 : 0);
@@ -96,9 +96,9 @@ void pets_summary(pets_summary_t *o) {
     o->pet[3] = (pets_day_t){.kcal10 = 0, .g10 = 0, .meals = 0, .known = true, .last_dev = -1};
     o->pet[0] = (pets_day_t){.kcal10 = g_kcal10, .g10 = 486, .meals = 4, .known = g_kcal_known, .last_t = 1795000000, .last_dev = 0};
     o->pet[1] = (pets_day_t){.kcal10 = 6120, .g10 = 1750, .meals = 2, .known = true, .last_t = 1795003600, .last_dev = 1};
-    o->dev[0].pets = 1 | (g_ayla_at1 ? 2 : 0);
-    o->dev[0].kcal10 = g_kcal10 + (g_ayla_at1 ? 700 : 0); o->dev[0].g10 = 486 + (g_ayla_at1 ? 200 : 0);
-    o->dev[0].meals = 4 + g_ayla_at1; o->dev[0].known = g_kcal_known;
+    o->dev[0].pets = 1 | (g_aayla_at1 ? 2 : 0);
+    o->dev[0].kcal10 = g_kcal10 + (g_aayla_at1 ? 700 : 0); o->dev[0].g10 = 486 + (g_aayla_at1 ? 200 : 0);
+    o->dev[0].meals = 4 + g_aayla_at1; o->dev[0].known = g_kcal_known;
     o->dev[1].pets = 2; o->dev[1].kcal10 = 5420; o->dev[1].g10 = 1550; o->dev[1].meals = 1; o->dev[1].known = true; }
 
 // ---------------------------------------------------------------- the real UI
@@ -478,7 +478,7 @@ int main(int argc, char **argv)
     scene("26c_heute_vier_tiere", 4, false);
     g_four = false;
     g_kcal10 = 1834;
-    g_ayla_at1 = true;                                      // Ayla also eats at feeder 1
+    g_aayla_at1 = true;                                      // Aayla also eats at feeder 1
     s_cat_ver = UINT32_MAX;
     scene("27_statistik_zwei_tiere_am_napf", 3, false);
     lock_apply(true);

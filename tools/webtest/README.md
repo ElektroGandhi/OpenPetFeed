@@ -5,7 +5,7 @@
 jedes Ereignis mit seinem Tier (`pet`, gleiche Regeln wie `main/pets.c`), `/api/state` mit `devs[].pets` und
 `pets[]`. Uploads prüft er wie die Firmware (Vorschaubild genau 18432 B, JPEG beginnt mit FF D8, max. 104 KB).
 `/__board` zeigt den Mock-Zustand, `/__down` und `/__up` schalten das „Board“ aus und wieder ein, `/__scenario`
-stellt zwei Näpfe mit Milow (Katze) und Ayla (Hund) her, mit einem Futterwechsel an Napf 1 mitten am heutigen Tag.
+stellt zwei Näpfe mit Milow (Katze) und Aayla (Hund) her, mit einem Futterwechsel an Napf 1 mitten am heutigen Tag.
 
 ```sh
 tools/webtest/run.sh               # alle Tests

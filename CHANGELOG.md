@@ -3,6 +3,16 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 2.1.1 – 2026-12-02
+Firmware 1.5.1 (per WLAN installierbar). **Mehr freier Arbeitsspeicher und ein Speicherwächter.**
+- **WLAN-Code aus dem Arbeitsspeicher in den Flash:** 46,5 KB mehr frei (IRAM 138 → 91 KB). Dazu 16 statt 32
+  WLAN-Sendepuffer und keine Sende-Bündelung (AMPDU): kleinere Spitzen, wenn App und Home Assistant gleichzeitig
+  fragen. Das WLAN wird dadurch etwas langsamer; bei den kleinen Datenmengen des Boards merkt man das nicht.
+- **Speicherwächter:** Das Board merkt sich, wann der freie Speicher am tiefsten war und was da lief (Web-Anfrage mit
+  Pfad, MQTT, Statistik, SD-Karte; „-“ = nichts davon, also WLAN, Funk oder Display). `/api/storage` meldet es unter
+  `heap_low`, dazu den größten freien Block. Test: `tools/test_memwatch.sh`.
+- **Der Beispielhund heißt Aayla** (vorher falsch „Ayla“): Demo, Tests und Bilder.
+
 ## 2.1.0 – 2026-12-02
 **Tiere nach Chipnummer, gemeinsame Seite, Kalorien-Schalter.** Firmware 1.5.0 (per WLAN installierbar, die
 Partitionstabelle bleibt gleich). Milow, ihr Chip, Profil, Futter und Verlauf werden beim ersten Start übernommen.
@@ -25,7 +35,7 @@ Partitionstabelle bleibt gleich). Milow, ihr Chip, Profil, Futter und Verlauf we
 
 ## 2.0.1 – 2026-12-02
 Firmware 1.4.1: nur die eingebettete Web-App ist neu, sonst wie 1.4.0 (per WLAN installierbar).
-- **Beispielhund Ayla:** Der Hund in Demo, Tests und Bildern heißt jetzt Ayla (vorher „Bello“) und ist einem echten Hund
+- **Beispielhund Aayla:** Der Hund in Demo, Tests und Bildern heißt jetzt Aayla (vorher „Bello“; in 2.0.1 bis 2.1.0 falsch „Ayla“ geschrieben) und ist einem echten Hund
   nachgezeichnet: Stehohren, gestromtes Fell, weiße gesprenkelte Blesse, rotes Halsband. Gilt für das Logo im
   Hunde-Look, die Stimmungsgesichter und den schlafenden Hund. Demo-Gewicht 18 kg statt 12 kg.
 

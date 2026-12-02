@@ -1,4 +1,5 @@
 #include "storage.h"
+#include "memwatch.h"
 
 #include <dirent.h>
 #include <stdlib.h>
@@ -163,7 +164,15 @@ static bool archive_open_check(void)
 }
 
 // Copy records from flash that are not on the card yet. Caller holds s_lock.
-static bool archive_sync(void)
+static bool archive_sync_(void);
+static bool archive_sync(void)   // marked for the memory watch
+{
+    memwatch_begin(MW_SD, NULL);
+    bool ok = archive_sync_();
+    memwatch_end(MW_SD);
+    return ok;
+}
+static bool archive_sync_(void)
 {
     if (!archive_open_check()) return false;
     if (catlog_newest_seq() <= s_last_seq) return true;

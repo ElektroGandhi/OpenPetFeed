@@ -32,9 +32,9 @@ check(len(disc) == 42 and all(d[3] == "1" for d in disc), f'{len(disc)} Discover
 n2 = [d for d in disc if '/opencatfeed_131415_n2/' in d[1]]
 c2 = {d[1].split('/')[3]: json.loads(d[2]) for d in n2}
 check(len(n2) == 14 and c2['cat']['name'] == 'Hund am Napf' and c2['cat']['icon'] == 'mdi:dog'
-      and c2['weight_l']['device']['name'] == 'OpenCatFeed Napf 2 Ayla' and c2['weight_l']['state_topic'] == 'opencatfeed/131415/n2/state'
+      and c2['weight_l']['device']['name'] == 'OpenCatFeed Napf 2 Aayla' and c2['weight_l']['state_topic'] == 'opencatfeed/131415/n2/state'
       and c2['tare']['command_topic'] == 'opencatfeed/131415/n2/cmd/tare' and c2['weight_l']['unique_id'] == 'opencatfeed_131415_n2_weight_l',
-      'Napf 2 (Hund Ayla): eigenes Gerät, eigene Topics, Hund statt Katze')
+      'Napf 2 (Hund Aayla): eigenes Gerät, eigene Topics, Hund statt Katze')
 c1 = {d[1].split('/')[3]: json.loads(d[2]) for d in disc if '/opencatfeed_131415/' in d[1]}
 check(c1['weight_l']['unique_id'] == 'opencatfeed_131415_weight_l' and c1['weight_l']['state_topic'] == 'opencatfeed/131415/state'
       and c1['cat']['name'] == 'Katze am Napf', 'Napf 1: Kennungen und Topics wie vor 1.4.0 (Home Assistant behält die Entitäten)')
@@ -52,7 +52,7 @@ got1 = {k: r(t1[k], tier1) for k in want1}
 check(got1 == want1, f'Milow heute (Vorlagen auf dem Zustand): {got1}')
 got2 = {k: r(t2[k], tier2) for k in ('g_today', 'kcal_today', 'kcal_goal', 'last_feeder')}
 check(got2 == {'g_today': '30', 'kcal_today': 'None', 'kcal_goal': 'None', 'last_feeder': '2'},
-      f'Ayla: Futter unbekannt, kein Ziel -> unbekannt statt 0: {got2}')
+      f'Aayla: Futter unbekannt, kein Ziel -> unbekannt statt 0: {got2}')
 for _, topic, payload, retain in disc:
     obj = topic.split('/')[3]
     if '_n2/' in topic or '_tier' in topic: continue   # values are checked for feeder 1 (animals above)
@@ -87,8 +87,8 @@ meals = [json.loads(l.split('\t')[2]) for l in lines if l.startswith('PUB\topenc
 want = [(10.1, 8.6, 1.5, 95, '0102030405060f', 33.4, 1, 'Milow'), (1.0, 1.0, 0, 40, None, 3.8, 1, 'Milow'), (6.0, 6.0, 0, 50, None, 22.5, 1, 'Milow')]
 got = [(m['eaten_g'], m['eaten_l'], m['eaten_r'], m['secs'], m.get('chip'), m.get('kcal'), m.get('pet'), m.get('pet_name')) for m in meals]
 meals2 = [json.loads(l.split('\t')[2]) for l in lines if l.startswith('PUB\topencatfeed/131415/n2/meal\t')]
-check(len(meals2) == 1 and meals2[0]['eaten_g'] == 30.0 and 'kcal' not in meals2[0] and meals2[0].get('pet_name') == 'Ayla',
-      f'Napf 2: Mahlzeit unter /n2/meal, Tier Ayla, ohne Futter keine kcal: {meals2}')
+check(len(meals2) == 1 and meals2[0]['eaten_g'] == 30.0 and 'kcal' not in meals2[0] and meals2[0].get('pet_name') == 'Aayla',
+      f'Napf 2: Mahlzeit unter /n2/meal, Tier Aayla, ohne Futter keine kcal: {meals2}')
 check(got == want, f'Mahlzeit-Meldungen: {got} (nur echte Mahlzeiten wie in der Statistik: Nettogewicht nach Tara, '
                    'große Schale = eine Schale, Chip; nicht Nachfüllen/Schnuppern/Alt-Eintrag)')
 # calorie tracking off: kcal entities removed, other entities stay, states without kcal

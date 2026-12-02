@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <time.h>
 #include "../main/pets.c"
+void memwatch_begin(mw_act_t a, const char *d) { (void)a; (void)d; }   // memory watch: tested in test_memwatch.c
+void memwatch_end(mw_act_t a) { (void)a; }
 
 host_blob_t g_blobs[16];
 int g_nvs_writes;
@@ -18,10 +20,10 @@ static int fails;
 // animals and chips (catinfo): which animals exist, which chip belongs to whom
 static uint8_t g_mask = 0x1;
 static uint32_t g_cver, g_chver;
-static const uint8_t CHIP_MILOW[7] = {1, 2, 3, 4, 5, 6, 7}, CHIP_AYLA[7] = {8, 8, 8, 8, 8, 8, 8}, CHIP_FREMD[7] = {9, 9, 9, 9, 9, 9, 9};
+static const uint8_t CHIP_MILOW[7] = {1, 2, 3, 4, 5, 6, 7}, CHIP_AAYLA[7] = {8, 8, 8, 8, 8, 8, 8}, CHIP_FREMD[7] = {9, 9, 9, 9, 9, 9, 9};
 bool catinfo_pet_exists(int p) { return p >= 0 && p < 4 && (g_mask >> p & 1); }
 static int g_assigned = 2;
-int catinfo_chip_pet(const uint8_t c[7]) { return !g_assigned ? -1 : !memcmp(c, CHIP_MILOW, 7) ? 0 : !memcmp(c, CHIP_AYLA, 7) ? 1 : -1; }
+int catinfo_chip_pet(const uint8_t c[7]) { return !g_assigned ? -1 : !memcmp(c, CHIP_MILOW, 7) ? 0 : !memcmp(c, CHIP_AAYLA, 7) ? 1 : -1; }
 int catinfo_chips_assigned(void) { return g_assigned; }
 uint32_t catinfo_version(void) { return g_cver; }
 uint32_t catinfo_chips_version(void) { return g_chver; }
@@ -117,7 +119,7 @@ int main(void)
     CHECK(!pets_set_food(0, 2, 0, 1, "x") && !pets_set_food(4, 0, 0, 1, "x") && !pets_set_food(0, 0, 0, 9001, "x") &&
           !pets_set_food(0, 0, 0, 1, "a\nb"), "ungueltige Schale, Napf, Energie, Name abgelehnt");
 
-    // ---- meals: Milow (animal 1) and Ayla (animal 2) at two feeders
+    // ---- meals: Milow (animal 1) and Aayla (animal 2) at two feeders
     pets_food_clear(0);
     pets_food_clear(1);
     pets_set_food(0, 0, (uint32_t)(day0 - 86400), 4000, "Trocken Napf 1");                 // 400 kcal/100 g
@@ -127,11 +129,11 @@ int main(void)
     meal(0, day0 - 3600, 10, 0, CHIP_MILOW);                // yesterday: not today
     meal(0, day0 + 3600, 10, 0, CHIP_MILOW);                // 01:00 feeder 1, 10 g * 400 = 40 kcal
     meal(0, day0 + 3600 * 3, 20, 0, CHIP_MILOW);            // 03:00 feeder 1, 20 g * 300 = 60 kcal (food changed)
-    meal(1, day0 + 3600 * 4, 100, 0, CHIP_AYLA);            // Ayla at feeder 2: 100 g * 350 = 350 kcal
-    meal(0, day0 + 3600 * 5, 10, 0, CHIP_AYLA);             // Ayla also at feeder 1: 10 g * 300 = 30 kcal
+    meal(1, day0 + 3600 * 4, 100, 0, CHIP_AAYLA);            // Aayla at feeder 2: 100 g * 350 = 350 kcal
+    meal(0, day0 + 3600 * 5, 10, 0, CHIP_AAYLA);             // Aayla also at feeder 1: 10 g * 300 = 30 kcal
     meal(0, day0 + 3600 * 6, 15, 0, CHIP_FREMD);            // strange cat: nobody's
     meal(0, day0 + 3600 * 7, 5, 0, NULL);                   // no chip, two animals: nobody's
-    meal(1, day0 + 3600 * 8, 0, 4, CHIP_AYLA);              // right bowl of feeder 2: food unknown
+    meal(1, day0 + 3600 * 8, 0, 4, CHIP_AAYLA);              // right bowl of feeder 2: food unknown
     fresh();
     pets_summary_t s;
     pets_summary(&s);
@@ -139,9 +141,9 @@ int main(void)
     CHECK(s.pet[0].kcal10 == 1000 && s.pet[0].g10 == 300 && s.pet[0].meals == 2 && s.pet[0].known,
           "Milow: 40 + 60 kcal, jede Mahlzeit mit dem Futter, das damals in der Schale war");
     CHECK(s.pet[1].kcal10 == 3800 && s.pet[1].g10 == 1140 && s.pet[1].meals == 3 && !s.pet[1].known,
-          "Ayla: Mahlzeiten an beiden Naepfen gezaehlt (350 + 30 kcal), Futter einer Schale unbekannt");
+          "Aayla: Mahlzeiten an beiden Naepfen gezaehlt (350 + 30 kcal), Futter einer Schale unbekannt");
     CHECK(s.pet[0].last_dev == 0 && s.pet[1].last_dev == 1 && s.pet[1].last_t == (uint32_t)(day0 + 3600 * 8), "letzte Mahlzeit und Napf je Tier");
-    CHECK(s.dev[0].pets == 0x3 && s.dev[1].pets == 0x2, "Napf 1: Milow und Ayla fressen dort; Napf 2: nur Ayla");
+    CHECK(s.dev[0].pets == 0x3 && s.dev[1].pets == 0x2, "Napf 1: Milow und Aayla fressen dort; Napf 2: nur Aayla");
     CHECK(s.dev[0].kcal10 == 1300 && s.dev[0].meals == 3 && s.dev[1].kcal10 == 3500 && !s.dev[1].known,
           "je Napf: alle eigenen Tiere zusammen, fremde und unklare zaehlen nicht");
 
@@ -150,7 +152,7 @@ int main(void)
     fresh();
     pets_summary(&s);
     CHECK(s.pets == 0x1 && s.pet[0].meals == 3 && s.pet[0].g10 == 350 && s.pet[1].meals == 0,
-          "nur ein Tier: Mahlzeit ohne Chip gehoert ihm (alte Eintraege), Ayla-Chip zaehlt fuer kein Tier mehr");
+          "nur ein Tier: Mahlzeit ohne Chip gehoert ihm (alte Eintraege), Aayla-Chip zaehlt fuer kein Tier mehr");
     catlog_entry_t e = g_log[0];
     CHECK(pets_meal_pet(&e) == -1 && (memset(e.chip, 0, 7), pets_meal_pet(&e) == 0), "pets_meal_pet: geloeschtes Tier -1, ohne Chip das einzige Tier");
 

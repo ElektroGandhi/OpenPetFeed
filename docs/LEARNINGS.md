@@ -104,6 +104,11 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 - Firmware: Alte NVS-Schlüssel beim Update **nicht löschen**, solange die neue Version nicht bestätigt ist: der
   gescheiterte 1.5.0-Start fiel auf 1.4.0 zurück, und Milows Gewicht und Futter waren nur deshalb noch da.
   Den 48-KB-Pool lassen.
+- Firmware: Der Arbeitsspeicher wurde unter 1.5.0 knapp (30 KB frei, Tiefstwert nach einigen Stunden 3,4 KB).
+  Größter Posten war Code im IRAM, der auf dem ESP32-C6 vom selben RAM abgeht: allein die WLAN-Optionen
+  `CONFIG_ESP_WIFI_*IRAM_OPT` belegten rund 46 KB. Abgeschaltet (1.5.1) waren danach 74 KB frei; das WLAN ist
+  etwas langsamer, für das Board egal. Messen mit `idf.py size` (Zeile `.text` unter DIRAM) und am Board mit
+  `/api/storage` → `heap_low` (wann am tiefsten, was lief da).
 - Gitea liefert in API-Antworten Links mit `localhost:3000` (ROOT_URL). Links von Hand korrigieren.
 - `tools/gitea.py` legt Pull-Requests und Releases an. Server und Repo kommen aus `GITEA_URL` und `GITEA_REPO`
   (nichts davon steht im Repo). Den Zugang liest es aus `~/.git-credentials` und gibt

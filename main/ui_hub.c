@@ -1059,7 +1059,7 @@ static void on_scroll(lv_event_t *e)
 }
 
 // ---------------------------------------------------------------- lock and feeder selection
-// Names of the animals that eat at a feeder ("Milow & Ayla"), else "Napf N"
+// Names of the animals that eat at a feeder ("Milow & Aayla"), else "Napf N"
 static void pet_label(int dev, char *out, size_t n)
 {
     pets_summary_t sum;

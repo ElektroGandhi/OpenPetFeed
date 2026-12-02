@@ -144,10 +144,10 @@ int main(void)
     nvs_blob_drop("chippet");
     reboot();
     CHECK(catinfo_chip_pet(chip) == 0, "Update von 1.4.x: Name passt nicht, aber nur ein Tier: Chip gehoert ihm");
-    CHECK(catinfo_set_name(1, "Ayla") && catinfo_pet_exists(1) && catinfo_chip_assign(chip2, 1) && catinfo_chip_pet(chip2) == 1 &&
+    CHECK(catinfo_set_name(1, "Aayla") && catinfo_pet_exists(1) && catinfo_chip_assign(chip2, 1) && catinfo_chip_pet(chip2) == 1 &&
           g_named_chips == 2, "zweites Tier, Chip zugeordnet: Verlauf kennt 2 Chips");
     n_c = catinfo_chips(c);
-    CHECK(n_c == 2 && !strcmp(c[1].name, "Ayla") && c[1].pet == 1, "Chip traegt den Namen seines Tiers");
+    CHECK(n_c == 2 && !strcmp(c[1].name, "Aayla") && c[1].pet == 1, "Chip traegt den Namen seines Tiers");
     CHECK(catinfo_set_name(1, "Aylani") && (catinfo_chips(c), !strcmp(c[1].name, "Aylani")), "Tier umbenannt: Chipname folgt");
     reboot();
     CHECK(catinfo_chip_pet(chip2) == 1 && catinfo_chip_pet(chip) == 0, "Zuordnung bleibt ueber Neustart");
@@ -163,11 +163,11 @@ int main(void)
     CHECK(catinfo_photo_begin(1, CATINFO_THUMB, sizeof thumb_b) && catinfo_photo_write(thumb_b, sizeof thumb_b) && catinfo_photo_end() &&
           catinfo_thumb(1) && !memcmp(catinfo_thumb(1), thumb_b, sizeof thumb_b), "Tier 2: Vorschaubild hochgeladen");
     CHECK(same(CATINFO_JPG, jpg_max, sizeof jpg_max) && catinfo_photo_len(0, CATINFO_THUMB) == 0, "Tier 1 bleibt unveraendert");
-    CHECK(catinfo_set_name(3, "Ayla") && catinfo_set_name(0, "Milow"), "Namen fuer Tier 1 und 4");
+    CHECK(catinfo_set_name(3, "Aayla") && catinfo_set_name(0, "Milow"), "Namen fuer Tier 1 und 4");
     reboot();
     char n1[CATINFO_NAME_MAX], n4[CATINFO_NAME_MAX], n2[CATINFO_NAME_MAX];
     catinfo_get_name(0, n1, sizeof n1); catinfo_get_name(3, n4, sizeof n4); catinfo_get_name(1, n2, sizeof n2);
-    CHECK(!strcmp(n1, "Milow") && !strcmp(n4, "Ayla") && !n2[0] && catinfo_thumb(1) && !memcmp(catinfo_thumb(1), thumb_b, sizeof thumb_b),
+    CHECK(!strcmp(n1, "Milow") && !strcmp(n4, "Aayla") && !n2[0] && catinfo_thumb(1) && !memcmp(catinfo_thumb(1), thumb_b, sizeof thumb_b),
           "nach Neustart: Namen und Foto je Tier getrennt");
     CHECK(catinfo_set_name(3, "") && (catinfo_get_name(3, n4, sizeof n4), !n4[0]) && catinfo_photo_clear(1) && !catinfo_thumb(1),
           "Napf vergessen: Name und Foto von Tier 4/2 geloescht");

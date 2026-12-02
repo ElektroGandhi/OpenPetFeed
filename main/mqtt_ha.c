@@ -1,3 +1,4 @@
+#include "memwatch.h"
 #include "mqtt_ha.h"
 
 #include <math.h>
@@ -66,7 +67,7 @@ static bool kcal_on(void)
     return st.kcal_on;
 }
 
-// "Milow & Ayla": names of the animals of a bit mask
+// "Milow & Aayla": names of the animals of a bit mask
 static void names_of(uint8_t mask, char *out, size_t n)
 {
     out[0] = 0;
@@ -127,13 +128,23 @@ static void pub(esp_mqtt_client_handle_t c, const char *sub, const char *payload
 
 static double r1(float v) { return roundf(v * 10.0f) / 10.0; }
 
+static void disco_(esp_mqtt_client_handle_t c, char *topic, size_t tsz, const char *id, int dev, const char *devname,
+                   const char *comp, const char *obj, const char *name, const char *extra);
 // One discovery entity. extra: additional JSON members (without braces), may be "".
 static void disco(esp_mqtt_client_handle_t c, int dev, const char *devname, const char *comp, const char *obj, const char *name,
                   const char *extra)
 {
-    char topic[128], *p, id[40];
+    char topic[128], id[40];
     dev_id(dev, id, sizeof id);
-    snprintf(topic, sizeof topic, "homeassistant/%s/%s/%s/config", comp, id, obj);
+    memwatch_begin(MW_MQTT, NULL);
+    disco_(c, topic, sizeof topic, id, dev, devname, comp, obj, name, extra);
+    memwatch_end(MW_MQTT);
+}
+static void disco_(esp_mqtt_client_handle_t c, char *topic, size_t tsz, const char *id, int dev, const char *devname,
+                   const char *comp, const char *obj, const char *name, const char *extra)
+{
+    char *p;
+    snprintf(topic, tsz, "homeassistant/%s/%s/%s/config", comp, id, obj);
     if (!devname) {   // remove the entity (feeder forgotten)
         esp_mqtt_client_publish(c, topic, "", 0, 1, 1);
         return;

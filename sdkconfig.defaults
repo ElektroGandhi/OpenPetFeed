@@ -37,3 +37,12 @@ CONFIG_ESP_WIFI_RX_BA_WIN=4
 
 # LVGL out of memory: restart (and roll back an update) instead of freezing - main/lvgl_cfg/lv_assert_reset.h
 CONFIG_LV_ASSERT_HANDLER_INCLUDE="lv_assert_reset.h"
+
+# RAM (1.5.1): Wi-Fi code runs from flash instead of IRAM (~40 KB more heap; throughput does not matter here),
+# fewer transmit buffers and no TX aggregation (smaller peaks when the app and Home Assistant ask at once)
+# CONFIG_ESP_WIFI_IRAM_OPT is not set
+# CONFIG_ESP_WIFI_EXTRA_IRAM_OPT is not set
+# CONFIG_ESP_WIFI_RX_IRAM_OPT is not set
+# CONFIG_ESP_WIFI_SLP_IRAM_OPT is not set
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=16
+# CONFIG_ESP_WIFI_AMPDU_TX_ENABLED is not set

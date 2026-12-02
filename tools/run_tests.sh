@@ -20,6 +20,7 @@ run "Statistik (Display = Web-App)" sh tools/test_catstats.sh
 run "Kalorien (Board = Web-App)"     sh tools/test_kcal.sh
 run "Name/Foto/Chip-Speicher"        sh tools/test_catinfo.sh
 run "Tiere, Futterverlauf, kcal/Tier" sh tools/test_pets.sh
+run "Speicherwächter"               sh tools/test_memwatch.sh
 run "MQTT / Home Assistant"          sh tools/test_mqtt_ha.sh
 if [ "$1" != schnell ]; then
     if [ -d managed_components/lvgl__lvgl/src ]; then

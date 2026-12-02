@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.1.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-2.1.1-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-printed%20%26%20running-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -121,8 +121,9 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- ✅ **Firmware 1.5.0 (2.1.0) runs on the real board** since 2026-12-02, installed over Wi-Fi and self-confirmed:
-  Milow, her chip, weight, food, settings and all 235 history entries were taken over, 30 KB of RAM free. The first
+- ✅ **Firmware 1.5.1 (2.1.1) runs on the real board** since 2026-12-02, installed over Wi-Fi: 74 KB of RAM free
+  (1.5.0: 30 KB, lowest 3.4 KB). With 1.5.0 (2.1.0) Milow, her chip, weight, food, settings and all 235 history
+  entries were taken over. The first
   build froze at start-up (LVGL memory, see docs/LEARNINGS.md); since then the board restarts in such a case and
   rolls back to the previous version by itself.
 - ✅ **Firmware 1.4.0 (2.0.0)** ran on the board before; history, pairing and name
@@ -139,12 +140,12 @@ Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.5.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.5.1** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.5.0-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.5.1-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history

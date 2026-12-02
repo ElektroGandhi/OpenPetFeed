@@ -21,6 +21,8 @@
 //   GET  /wifi, POST /wifi  Wi-Fi setup page (also served at / to everyone who comes in over the setup network)
 //   GET  /mqtt, POST /mqtt  Home Assistant / MQTT broker (password never shown again)
 // Full description: docs/API.md. There is no login: OpenCatFeed belongs into the own (home) Wi-Fi only.
+#include "memwatch.h"
+#include "esp_heap_caps.h"
 #include "web.h"
 
 #include <math.h>
@@ -488,6 +490,17 @@ static esp_err_t h_storage(httpd_req_t *req)
     cJSON_AddStringToObject(j, "build", ota_build_id());
     cJSON_AddNumberToObject(j, "heap_free", (double)esp_get_free_heap_size());       // diagnosis: RAM is tight
     cJSON_AddNumberToObject(j, "heap_min", (double)esp_get_minimum_free_heap_size());
+    cJSON_AddNumberToObject(j, "heap_block", (double)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+    memwatch_t mw;
+    memwatch_get(&mw);   // when RAM was lowest and what ran then
+    cJSON *m = cJSON_AddObjectToObject(j, "heap_low");
+    cJSON_AddNumberToObject(m, "min", mw.min);
+    cJSON_AddNumberToObject(m, "block", mw.block);
+    cJSON_AddNumberToObject(m, "up_s", mw.up_s);
+    cJSON_AddNumberToObject(m, "at", mw.at);
+    cJSON_AddStringToObject(m, "what", mw.what);
+    cJSON_AddNumberToObject(m, "below16k", mw.below16k);
+    cJSON_AddNumberToObject(m, "block_min", mw.block_min);
     cJSON_AddBoolToObject(j, "ota_allowed", s.ota_allowed);
     return send_json(req, j);
 }
@@ -975,6 +988,15 @@ static esp_err_t h_mqtt_save(httpd_req_t *req)
 }
 
 // ---------------------------------------------------------------- start
+static esp_err_t marked(httpd_req_t *req)
+{
+    esp_err_t (*h)(httpd_req_t *) = (esp_err_t (*)(httpd_req_t *))req->user_ctx;
+    memwatch_begin(MW_WEB, req->uri);
+    esp_err_t r = h(req);
+    memwatch_end(MW_WEB);
+    return r;
+}
+
 void web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
@@ -1024,6 +1046,11 @@ void web_start(void)
         {.uri = "/wifi", .method = HTTP_POST, .handler = h_setup_save},
     };
     _Static_assert(sizeof uris / sizeof uris[0] <= 36, "raise max_uri_handlers");
-    for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) httpd_register_uri_handler(srv, &uris[i]);
+    for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) {
+        httpd_uri_t u = uris[i];   // every request goes through marked() for the memory watch
+        u.user_ctx = (void *)u.handler;
+        u.handler = marked;
+        httpd_register_uri_handler(srv, &u);
+    }
     ESP_LOGI(TAG, "http server running");
 }

@@ -33,6 +33,7 @@
 #include "web.h"
 #include "storage.h"
 #include "ota.h"
+#include "memwatch.h"
 #include <sys/time.h>
 
 static const char *TAG = "main";
@@ -124,6 +125,7 @@ void app_main(void)
     for (int i = 0; i < 8; i++) addr[i] = eui[7 - i];   // big-endian EUI -> on-air order
 #endif
     time_from_build();
+    memwatch_start();                // when was RAM lowest, and what ran then (/api/storage)
     settings_init();
     catlog_init();                   // persistent history, read before the hub refills its view
     catinfo_init();                  // name/photo of the animals (NVS + 'photo' partition, pet1..3 behind it)

@@ -1,3 +1,4 @@
+#include "memwatch.h"
 #include "pets.h"
 
 #include <string.h>
@@ -294,6 +295,7 @@ void pets_summary(pets_summary_t *out)
     static struct { uint32_t seq, ver, cver, chv, day; uint8_t mask; int64_t at; } k;
     static catlog_entry_t e[16];   // RAM is tight: not on the stack
     xSemaphoreTake(s_sum_lock, portMAX_DELAY);
+    memwatch_begin(MW_STATS, NULL);
     const uint32_t seq = catlog_newest_seq(), ver = s_ver, cver = catinfo_version(), chv = catinfo_chips_version();
     const uint32_t day = day_start();
     const uint8_t mask = pets_mask();
@@ -333,5 +335,6 @@ void pets_summary(pets_summary_t *out)
         k.seq = seq; k.ver = ver; k.cver = cver; k.chv = chv; k.day = day; k.mask = mask; k.at = now;
     }
     *out = c;
+    memwatch_end(MW_STATS);
     xSemaphoreGive(s_sum_lock);
 }
