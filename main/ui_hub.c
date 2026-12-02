@@ -1,6 +1,8 @@
 // OpenCatFeed — touch UI for the local SurePet hub, landscape (the display sits behind the
 // sunglasses of a cat-shaped case).
-// Pages (swipe left/right): 0 Napf  1 Bedienung (Tara, Ziel)  2 Verlauf  3 Hub
+// Pages (swipe left/right): 0 Napf  1 Bedienung (Tara, Ziel)  2 Verlauf  3 Hub (Koppeln, Chip anlernen, App an/aus)
+// Since 1.7.0 the statistics pages ("Statistik", "Heute") are gone: the web app shows them, and the board works
+// without the app too (grams, target, tara, pairing and chip learning are all on the display).
 // Page 0 with the lid closed shows two cat eyes, one per bowl, each as far open as its bowl is
 // full (relative to the target weight, or to the last refill when no target is set).
 // Locked by default (since 1.4.0): swiping on the eyes switches between the feeders (the animal's name is shown
@@ -25,7 +27,6 @@
 #include "esp_app_desc.h"
 #include "eye_draw.h"
 #include "catinfo.h"
-#include "catlog.h"
 #include "pets.h"
 #include <math.h>
 #include <stdlib.h>
@@ -76,7 +77,7 @@ static lv_obj_t *s_lbl_total, *s_lbl_total_cap, *s_list_hist;
 static lv_obj_t *s_btn_pair, *s_lbl_pair, *s_lbl_devs, *s_lbl_radio, *s_lbl_net;
 static lv_obj_t *s_lbl_devs_setup, *s_lbl_setup_pw, *s_lbl_setup_ip;
 static lv_obj_t *s_toast_obj, *s_toast_lbl;
-#define NPAGES 6   // eyes/bowls, tara/target, history, statistics, today (all animals), hub
+#define NPAGES 4   // eyes/bowls, tara/target, history, hub
 static lv_obj_t *s_dots[NPAGES];
 static lv_obj_t *s_hdr, *s_page0, *s_btn_rot;
 
@@ -90,8 +91,7 @@ static lv_obj_t *s_hdr, *s_page0, *s_btn_rot;
 #define EYE_SPACING 84
 #define EYE_CASE_SHIFT 8
 #define HAPPY_MS 3000      // content "^ ^" after a meal
-#define HUB_TILE 5         // page with pairing and Wi-Fi
-#define TODAY_TILE 4       // all animals today (since 1.5.0)
+#define HUB_TILE 3         // page with pairing, chip learning and Wi-Fi
 #define IDLE_MS 15000      // normal view returns to the eyes after this long without touch
 #define TINT_NORMAL  90    // how dark the glasses are (0..250)
 #define TINT_EXCITED 60    // cat is eating: the glasses get lighter
@@ -214,6 +214,26 @@ static void toast(const char *txt)
     }
     lv_timer_reset(s_toast_timer);
     lv_timer_resume(s_toast_timer);
+}
+
+// UTF-8 name -> ASCII for the built-in fonts (ä -> ae, ß -> ss, other non-ASCII dropped)
+static void ascii_name(const char *in, char *out, size_t n)
+{
+    size_t o = 0;
+    for (const unsigned char *s = (const unsigned char *)in; *s && o + 3 < n; s++) {
+        if (*s < 0x80) { out[o++] = (char)*s; continue; }
+        if (*s == 0xC3 && s[1]) {
+            static const struct { unsigned char c; const char *t; } map[] = {
+                {0xA4, "ae"}, {0xB6, "oe"}, {0xBC, "ue"}, {0x84, "Ae"}, {0x96, "Oe"}, {0x9C, "Ue"}, {0x9F, "ss"},
+                {0xA9, "e"}, {0xA8, "e"}, {0xA1, "a"}, {0xA0, "a"}, {0xB3, "o"}, {0xAD, "i"}, {0xA7, "c"}};
+            for (size_t i = 0; i < sizeof map / sizeof map[0]; i++)
+                if (map[i].c == s[1]) { for (const char *t = map[i].t; *t && o + 1 < n; t++) out[o++] = *t; break; }
+            s++;
+            continue;
+        }
+        while ((s[1] & 0xC0) == 0x80) s++;   // skip other multi-byte characters
+    }
+    out[o] = 0;
 }
 
 static void fmt_ago(char *buf, size_t n, int64_t t_us)
@@ -525,8 +545,13 @@ static const char *fw_version(void) { return esp_app_get_description()->version;
 
 // Long press on the Wi-Fi card: restart into the setup window (the feeder radio pauses meanwhile).
 // During the window a long press ends it (without new Wi-Fi data: back to the stored Wi-Fi, or none).
+// With the app switched off there is no Wi-Fi at all (net.c never starts it): the gesture only points to the switch.
 static void on_wifi_setup(lv_event_t *e)
 {
+    if (!net_app_on()) {
+        toast("Erst App einschalten");
+        return;
+    }
     if (net_setup_active()) {
         toast("WLAN-Setup beendet");
         net_setup_end();
@@ -537,9 +562,172 @@ static void on_wifi_setup(lv_event_t *e)
     net_open_setup_and_restart();
 }
 
-// Hub page (5): a column of full-width cards, scrolls vertically
+// ---------------------------------------------------------------- "Chip anlernen" (since 1.7.0)
+// A tap opens a window of LEARN_S seconds: the next microchip a feeder reports belongs to animal 1 (main.c:
+// pets_learn_chip; without animal 1 it is created as "Milow"). A second tap stops the window. The hub only learns
+// whose chip it is; which chips open the lid, the feeder learns with its own button (not by radio).
+#define LEARN_S     120
+#define LEARNED_MS  10000      // "Chip gelernt" stays this long
+static lv_obj_t *s_btn_learn, *s_lbl_learn, *s_card_learn, *s_lbl_learn_info, *s_lbl_learn_hint;
+static bool s_learning;            // a window of ours is open, the result is still to come
+static bool s_learn_had;           // hub_learn_last() had a chip before the window started ...
+static uint8_t s_learn_prev[7];    // ... this one
+static bool s_learn_evt;           // hub event "Chip angelernt" (hub task, under s_lock)
+static int64_t s_learned_until;    // "Chip gelernt" shown until then (0 = no)
+static int s_learn_shown = -1;     // state shown (see refresh_learn)
+
+// Name of animal 1 for the built-in fonts; "Milow" when there is no animal 1 yet (pets_learn_chip creates it)
+static void pet1_name(char *out, size_t n)
+{
+    char raw[CATINFO_NAME_MAX];
+    catinfo_get_name(0, raw, sizeof raw);
+    ascii_name(raw, out, n);
+    if (!out[0]) snprintf(out, n, "Milow");
+}
+
+static void learn_begin(void)
+{
+    s_learn_had = hub_learn_last(s_learn_prev);
+    taskENTER_CRITICAL(&s_lock);
+    s_learn_evt = false;
+    taskEXIT_CRITICAL(&s_lock);
+    s_learned_until = 0;
+    s_learning = true;
+}
+
+static void refresh_learn(void);
+
+static void on_learn(lv_event_t *e)
+{
+    if (hub_learn_remaining() > 0) {   // second tap: stop
+        hub_learn_start(0);
+        s_learning = false;
+        toast("Anlernen gestoppt");
+    } else if (!hub_dev_count()) {
+        toast("Kein Napf gekoppelt");
+        return;
+    } else {
+        learn_begin();
+        hub_learn_start(LEARN_S);
+    }
+    refresh_learn();
+}
+
+// The display stays on the hub page while a window is open or its result is shown (like during a tara)
+static bool learn_busy(void) { return hub_learn_remaining() > 0 || esp_timer_get_time() < s_learned_until; }
+
+static void refresh_learn(void)
+{
+    const int rem = hub_learn_remaining();
+    const int64_t now = esp_timer_get_time();
+    if (rem > 0 && !s_learning) learn_begin();   // window opened elsewhere: show it all the same
+    if (s_learning) {
+        bool evt;
+        taskENTER_CRITICAL(&s_lock);
+        evt = s_learn_evt;
+        s_learn_evt = false;
+        taskEXIT_CRITICAL(&s_lock);
+        uint8_t chip[7];
+        const bool fresh = hub_learn_last(chip) && (!s_learn_had || memcmp(chip, s_learn_prev, sizeof chip));
+        if (evt || fresh) {             // the event also covers the same chip learned again
+            s_learning = false;
+            s_learned_until = now + (int64_t)LEARNED_MS * 1000;
+            if (current_tile() != HUB_TILE) toast(LV_SYMBOL_OK " Chip gelernt");
+        } else if (!rem) {
+            s_learning = false;
+            toast("Kein Chip erkannt");
+        }
+    }
+    // 0 idle, 1 learning, 2 learned, 3 idle without a feeder (looks disabled, like the tara)
+    const int state = s_learning ? 1 : now < s_learned_until ? 2 : hub_dev_count() > 0 ? 0 : 3;
+    if (state == 1) lv_label_set_text_fmt(s_lbl_learn, "Anlernen: %d s", rem);
+    if (state == s_learn_shown) return;
+    s_learn_shown = state;
+    if (state == 0 || state == 3) {
+        lv_label_set_text(s_lbl_learn, "Chip anlernen");
+        lv_obj_set_style_bg_color(s_btn_learn, lv_color_hex(state == 0 ? C_BTN : C_LINE), 0);
+        lv_obj_set_style_text_color(s_lbl_learn, lv_color_hex(state == 0 ? C_TEXT : C_MUTED), 0);
+        lv_obj_add_flag(s_card_learn, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    char name[CATINFO_NAME_MAX];
+    pet1_name(name, sizeof name);
+    const uint32_t col = state == 1 ? C_WARN : C_OK;
+    lv_obj_set_style_bg_color(s_btn_learn, lv_color_hex(col), 0);
+    lv_obj_set_style_text_color(s_lbl_learn, lv_color_hex(C_BG), 0);
+    lv_obj_set_style_border_color(s_card_learn, lv_color_hex(col), 0);
+    if (state == 1) {
+        lv_label_set_text_fmt(s_lbl_learn_info, "Tier an den Napf lassen: der Chip gehoert dann %s.", name);
+        lv_obj_set_style_text_color(s_lbl_learn_info, lv_color_hex(C_TEXT), 0);
+        lv_label_set_text(s_lbl_learn_hint, "Nochmal tippen: abbrechen");
+    } else {
+        lv_label_set_text(s_lbl_learn, LV_SYMBOL_OK " Gelernt");
+        lv_label_set_text_fmt(s_lbl_learn_info, "Chip gelernt: gehoert %s", name);
+        lv_obj_set_style_text_color(s_lbl_learn_info, lv_color_hex(C_OK), 0);
+        lv_label_set_text(s_lbl_learn_hint, "Klappe freigeben: Taste am Napf");
+    }
+    lv_obj_clear_flag(s_card_learn, LV_OBJ_FLAG_HIDDEN);
+}
+
+// ---------------------------------------------------------------- "App" switch (since 1.7.0)
+// Off = no Wi-Fi at all (no web app, no Home Assistant); feeder and display keep working. Switching restarts the
+// board, so it asks first: the second tap within 4 s switches (net_app_set_and_restart does not return).
+#define APP_ASK_US 4000000
+static lv_obj_t *s_btn_app, *s_lbl_app;
+static int64_t s_app_armed_until;
+
+static void refresh_app(void)
+{
+    static int shown = -1;
+    const bool ask = s_app_armed_until && esp_timer_get_time() < s_app_armed_until;
+    if (!ask) s_app_armed_until = 0;
+    const int state = ask ? 2 : net_app_on();
+    if (state == shown) return;
+    shown = state;
+    lv_label_set_text(s_lbl_app, ask ? "Nochmal tippen: Neustart" : net_app_on() ? LV_SYMBOL_POWER " App: an" : LV_SYMBOL_POWER " App: aus");
+    lv_obj_set_style_bg_color(s_btn_app, lv_color_hex(ask ? C_WARN : C_BTN), 0);
+    lv_obj_set_style_text_color(s_lbl_app, lv_color_hex(ask ? C_BG : C_TEXT), 0);
+}
+
+static void on_app(lv_event_t *e)
+{
+    const int64_t now = esp_timer_get_time();
+    if (s_app_armed_until && now < s_app_armed_until) {
+        s_app_armed_until = 0;
+        const bool on = !net_app_on();
+        toast(on ? "App an: Neustart ..." : "App aus: Neustart ...");
+        lv_refr_now(NULL);
+        net_app_set_and_restart(on);
+    } else {
+        s_app_armed_until = now + APP_ASK_US;
+    }
+    refresh_app();
+}
+
+static lv_obj_t *btn_row(lv_obj_t *p)
+{
+    lv_obj_t *row = lv_obj_create(p);
+    lv_obj_set_size(row, W - 12, 34);
+    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(row, 0, 0);
+    lv_obj_set_style_pad_all(row, 0, 0);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    return row;
+}
+
+static lv_obj_t *wrap_label(lv_obj_t *parent, uint32_t color)
+{
+    lv_obj_t *l = label(parent, &lv_font_montserrat_14, color, "");
+    lv_obj_set_width(l, LV_PCT(100));
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    return l;
+}
+
+// Hub page (3): a column of full-width cards, scrolls vertically. Everything the board needs without the app.
 //   [setup network: name, password, address]   only during the setup window
-//   [Koppeln] [rotate 180]
+//   [Koppeln] [Chip anlernen]
+//   [learning: what to do / chip learned]       only while learning and ~10 s after
+//   [App: an/aus] [rotate 180]
 //   [Wi-Fi status]                               long press: setup window (see on_wifi_setup)
 //   [feeder + radio diagnostics]
 //   [Entkoppeln (long press)]
@@ -554,263 +742,47 @@ static void build_page_hub(lv_obj_t *p)
     lv_obj_set_flex_flow(s_card_setup, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s_card_setup, 0, 0);
     lv_obj_set_style_border_color(s_card_setup, lv_color_hex(C_WARN), 0);
-    s_lbl_devs_setup = label(s_card_setup, &lv_font_montserrat_14, C_TEXT, "");
-    lv_obj_set_width(s_lbl_devs_setup, LV_PCT(100));
-    lv_label_set_long_mode(s_lbl_devs_setup, LV_LABEL_LONG_WRAP);
+    s_lbl_devs_setup = wrap_label(s_card_setup, C_TEXT);
     s_lbl_setup_pw = label(s_card_setup, &lv_font_montserrat_28, C_WARN, "");    // setup password, large
-    s_lbl_setup_ip = label(s_card_setup, &lv_font_montserrat_14, C_TEXT, "dann im Browser: 192.168.4.1");
-    lv_obj_set_width(s_lbl_setup_ip, LV_PCT(100));
-    lv_label_set_long_mode(s_lbl_setup_ip, LV_LABEL_LONG_WRAP);
+    s_lbl_setup_ip = wrap_label(s_card_setup, C_TEXT);
 
-    lv_obj_t *row = lv_obj_create(p);
-    lv_obj_set_size(row, W - 12, 34);
-    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(row, 0, 0);
-    lv_obj_set_style_pad_all(row, 0, 0);
-    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-    s_btn_pair = button(row, 0, 0, 208, 34, C_ACCENT, LV_SYMBOL_WIFI " Koppeln", &s_lbl_pair);
+    lv_obj_t *row = btn_row(p);
+    s_btn_pair = button(row, 0, 0, 151, 34, C_ACCENT, LV_SYMBOL_WIFI " Koppeln", &s_lbl_pair);
     lv_obj_add_event_cb(s_btn_pair, on_pair, LV_EVENT_CLICKED, NULL);
+    s_btn_learn = button(row, 157, 0, 151, 34, C_BTN, "Chip anlernen", &s_lbl_learn);   // see on_learn
+    lv_obj_add_event_cb(s_btn_learn, on_learn, LV_EVENT_CLICKED, NULL);
+
+    s_card_learn = card(p, 0, 0, W - 12, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(s_card_learn, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(s_card_learn, 2, 0);
+    s_lbl_learn_info = wrap_label(s_card_learn, C_TEXT);
+    s_lbl_learn_hint = wrap_label(s_card_learn, C_MUTED);
+    lv_obj_add_flag(s_card_learn, LV_OBJ_FLAG_HIDDEN);
+
+    row = btn_row(p);
+    s_btn_app = button(row, 0, 0, 208, 34, C_BTN, "", &s_lbl_app);   // see on_app
+    lv_obj_add_event_cb(s_btn_app, on_app, LV_EVENT_CLICKED, NULL);
     s_btn_rot = button(row, 214, 0, W - 12 - 214, 34, C_BTN, LV_SYMBOL_LOOP " 180", NULL);
     lv_obj_set_style_text_color(lv_obj_get_child(s_btn_rot, 0), lv_color_hex(C_TEXT), 0);
     lv_obj_add_event_cb(s_btn_rot, on_rotate, LV_EVENT_CLICKED, NULL);
 
     s_card_net = card(p, 0, 0, W - 12, LV_SIZE_CONTENT);
-    s_lbl_net = label(s_card_net, &lv_font_montserrat_14, C_TEXT, "");     // Wi-Fi status
-    lv_obj_set_width(s_lbl_net, LV_PCT(100));
-    lv_label_set_long_mode(s_lbl_net, LV_LABEL_LONG_WRAP);
+    s_lbl_net = wrap_label(s_card_net, C_TEXT);     // Wi-Fi status
     lv_obj_add_event_cb(s_card_net, on_wifi_setup, LV_EVENT_LONG_PRESSED, NULL);
     lv_obj_add_event_cb(s_card_setup, on_wifi_setup, LV_EVENT_LONG_PRESSED, NULL);
 
     lv_obj_t *c = card(p, 0, 0, W - 12, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(c, 2, 0);
-    s_lbl_devs = label(c, &lv_font_montserrat_14, C_TEXT, "");
-    lv_obj_set_width(s_lbl_devs, LV_PCT(100));
-    lv_label_set_long_mode(s_lbl_devs, LV_LABEL_LONG_WRAP);
+    s_lbl_devs = wrap_label(c, C_TEXT);
     s_lbl_radio = label(c, &lv_font_unscii_8, C_MUTED, "");
 
     lv_obj_t *f = button(p, 0, 0, W - 12, 34, C_BTN, "Napf entkoppeln (lange druecken)", NULL);   // see on_forget
     lv_obj_set_style_text_color(lv_obj_get_child(f, 0), lv_color_hex(C_MUTED), 0);
     lv_obj_add_event_cb(f, on_forget, LV_EVENT_LONG_PRESSED, NULL);
     lv_obj_add_event_cb(f, on_forget, LV_EVENT_SHORT_CLICKED, NULL);
-}
 
-// ---------------------------------------------------------------- statistics (page 4)
-// Lifetime numbers from the log, same formulas as the web app's "Einblicke" (main/catstats.c).
-// The built-in fonts have no umlauts or "Ø", so the captions avoid them and the name is transliterated.
-#define NSTAT 12
-static lv_obj_t *s_stat_val[NSTAT], *s_stat_cap[2];
-static lv_obj_t *s_lbl_catname, *s_img_cat, *s_lbl_catinit;
-static lv_img_dsc_t s_cat_dsc;
-static uint32_t s_cat_ver = UINT32_MAX;
-static uint32_t s_stat_hash = UINT32_MAX;
-
-static void build_page_stats(lv_obj_t *p)
-{
-    lv_obj_t *c = card(p, 6, 0, W - 12, 56);
-    s_img_cat = lv_img_create(c);
-    lv_img_set_size_mode(s_img_cat, LV_IMG_SIZE_MODE_REAL);
-    lv_img_set_pivot(s_img_cat, 0, 0);
-    lv_img_set_zoom(s_img_cat, 112);                       // 96 px -> 42 px
-    lv_obj_set_pos(s_img_cat, 0, 0);
-    lv_obj_add_flag(s_img_cat, LV_OBJ_FLAG_HIDDEN);
-    s_lbl_catinit = label(c, &lv_font_montserrat_28, C_ACCENT, "?");   // no photo: initial
-    lv_obj_set_pos(s_lbl_catinit, 10, 2);
-    s_lbl_catname = label(c, &lv_font_montserrat_28, C_TEXT, "");
-    lv_obj_set_pos(s_lbl_catname, 52, 2);
-    lv_obj_set_width(s_lbl_catname, W - 12 - 12 - 52);
-    lv_label_set_long_mode(s_lbl_catname, LV_LABEL_LONG_DOT);
-
-    static const char *caps[NSTAT] = {"Kalorien heute", "Tagesziel", "Liebling, leer in", "Schnitt/Mahlzeit", "Max. Mahlzeit", "Min. Mahlzeit",
-                                      "Mit Futtern", "Nur geschnuppert", "Gesamt gefuttert", "Klappe auf/zu",
-                                      "Futterzeit Schnitt", "Rekord-Festmahl"};
-    for (int i = 0; i < NSTAT; i++) {
-        lv_obj_t *k = card(p, 6 + (i % 2) * 157, 62 + (i / 2) * 56, 151, 50);
-        lv_obj_clear_flag(k, LV_OBJ_FLAG_CLICKABLE);
-        s_stat_val[i] = label(k, &lv_font_montserrat_20, C_TEXT, "-");
-        lv_obj_align(s_stat_val[i], LV_ALIGN_TOP_LEFT, 0, -3);
-        lv_obj_t *cap = label(k, &lv_font_montserrat_14, C_MUTED, caps[i]);
-        lv_obj_align(cap, LV_ALIGN_BOTTOM_LEFT, 0, 3);
-        if (i < 2) s_stat_cap[i] = cap;
-    }
-}
-
-// ---------------------------------------------------------------- today: all animals (since 1.5.0)
-// One label, one line per animal ("Milow   183 kcal  76%"; red above 110 % of the goal, by LVGL's in-line
-// recolouring). A single object on purpose: the LVGL pool is 48 KB, and the first 1.5.0 build with cards and bars
-// here ran it out at start-up (white display, see main/lvgl_cfg/lv_assert_reset.h).
-static void ascii_name(const char *in, char *out, size_t n);
-static lv_obj_t *s_today_lbl;
-static uint32_t s_today_hash = UINT32_MAX;
-
-static void build_page_today(lv_obj_t *p)
-{
-    s_today_lbl = label(p, &lv_font_montserrat_20, C_TEXT, "");
-    lv_obj_set_pos(s_today_lbl, 12, 0);
-    lv_obj_set_width(s_today_lbl, W - 24);
-    lv_label_set_recolor(s_today_lbl, true);
-    lv_obj_set_style_text_line_space(s_today_lbl, 1, 0);   // title + 4 animals fit into the page
-}
-
-static void refresh_today(void)
-{
-    if (current_tile() != TODAY_TILE) return;
-    pets_summary_t sum;
-    pets_summary(&sum);
-    settings_t set;
-    settings_get(&set);
-    uint32_t h = set.kcal_on ? 7u : 3u, goal[PETS_MAX] = {0};
-    for (int i = 0; i < PETS_MAX; i++) {
-        if (!(sum.pets >> i & 1)) continue;
-        if (set.kcal_on) goal[i] = pets_goal(i);
-        h = h * 31u + (uint32_t)sum.pet[i].kcal10 * 7u + (uint32_t)sum.pet[i].g10 + goal[i] * 3u + sum.pet[i].meals + (uint32_t)i * 977u;
-    }
-    h += catinfo_version() * 13u;
-    if (h == s_today_hash) return;
-    s_today_hash = h;
-    static char t[6 * 64];   // not on the stack
-    size_t o = (size_t)snprintf(t, sizeof t, "#7b8a9a %s#", set.kcal_on ? "Heute: kcal vom Ziel" : "Heute gefuttert");
-    int rows = 0;
-    for (int i = 0; i < PETS_MAX && o < sizeof t; i++) {
-        if (!(sum.pets >> i & 1)) continue;
-        const pets_day_t *pd = &sum.pet[i];
-        char raw[CATINFO_NAME_MAX], name[24];
-        catinfo_get_name(i, raw, sizeof raw);
-        ascii_name(raw, name, sizeof name);
-        for (char *c = name; *c; c++) if (*c == '#') *c = ' ';   // '#' would start a colour command
-        if (!name[0]) snprintf(name, sizeof name, "Tier %d", i + 1);
-        if (strlen(name) > 11) strcpy(name + 10, ".");   // one line per animal, also with four of them
-        if (set.kcal_on && goal[i] && pd->known) {
-            const int pct = (int)(pd->kcal10 / 10 * 100 / (int32_t)goal[i]);
-            o += (size_t)snprintf(t + o, sizeof t - o, pct > 110 ? "\n#ff6b6b %s  %ld kcal  %d%%#" : "\n%s  %ld kcal  %d%%",
-                                  name, (long)((pd->kcal10 + 5) / 10), pct);
-        } else if (set.kcal_on && !pd->known && pd->meals) {
-            o += (size_t)snprintf(t + o, sizeof t - o, "\n%s  Futter fehlt", name);
-        } else {
-            o += (size_t)snprintf(t + o, sizeof t - o, "\n%s  %ld g  %ux", name, (long)((pd->g10 + 5) / 10), (unsigned)pd->meals);
-        }
-        rows++;
-    }
-    if (!rows) snprintf(t, sizeof t, "#7b8a9a Noch kein Tier#\n#7b8a9a eingetragen (App)#");
-    lv_label_set_text(s_today_lbl, t);
-}
-
-// UTF-8 name -> ASCII for the built-in fonts (ä -> ae, ß -> ss, other non-ASCII dropped)
-static void ascii_name(const char *in, char *out, size_t n)
-{
-    size_t o = 0;
-    for (const unsigned char *s = (const unsigned char *)in; *s && o + 3 < n; s++) {
-        if (*s < 0x80) { out[o++] = (char)*s; continue; }
-        if (*s == 0xC3 && s[1]) {
-            static const struct { unsigned char c; const char *t; } map[] = {
-                {0xA4, "ae"}, {0xB6, "oe"}, {0xBC, "ue"}, {0x84, "Ae"}, {0x96, "Oe"}, {0x9C, "Ue"}, {0x9F, "ss"},
-                {0xA9, "e"}, {0xA8, "e"}, {0xA1, "a"}, {0xA0, "a"}, {0xB3, "o"}, {0xAD, "i"}, {0xA7, "c"}};
-            for (size_t i = 0; i < sizeof map / sizeof map[0]; i++)
-                if (map[i].c == s[1]) { for (const char *t = map[i].t; *t && o + 1 < n; t++) out[o++] = *t; break; }
-            s++;
-            continue;
-        }
-        while ((s[1] & 0xC0) == 0x80) s++;   // skip other multi-byte characters
-    }
-    out[o] = 0;
-}
-
-static void fmt_g(char *b, size_t n, double g) { snprintf(b, n, "%.0f g", g < 0 ? 0 : g); }
-static void fmt_dur(char *b, size_t n, unsigned s)
-{
-    if (s < 60) snprintf(b, n, "%u s", s);
-    else if (s % 60) snprintf(b, n, "%u min %u s", s / 60, s % 60);
-    else snprintf(b, n, "%u min", s / 60);
-}
-
-static void pet_label(int dev, char *out, size_t n);
-
-static void refresh_stats(const hub_dev_info_t *d, bool have)
-{
-    if (current_tile() != 3) return;
-    pets_summary_t sum;
-    pets_summary(&sum);
-    const uint8_t mask = sum.dev[s_sel].pets & sum.pets;
-    int first = -1, count = 0;
-    for (int i = 0; i < PETS_MAX; i++) if (mask >> i & 1) { if (first < 0) first = i; count++; }
-    uint32_t v = catinfo_version() * 7u + (uint32_t)s_sel + (uint32_t)mask * 131u;
-    if (v != s_cat_ver) {
-        s_cat_ver = v;
-        char name[64];
-        pet_label(s_sel, name, sizeof name);   // the animals that eat at this feeder
-        lv_label_set_text(s_lbl_catname, name);
-        const uint8_t *th = first >= 0 ? catinfo_thumb(first) : NULL;
-        if (th) {
-            s_cat_dsc = (lv_img_dsc_t){.header.cf = LV_IMG_CF_TRUE_COLOR, .header.w = CATINFO_THUMB_W,
-                                       .header.h = CATINFO_THUMB_H, .data_size = CATINFO_THUMB_BYTES, .data = th};
-            lv_img_set_src(s_img_cat, &s_cat_dsc);
-            lv_obj_clear_flag(s_img_cat, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(s_lbl_catinit, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            char ini[2] = {name[0] ? name[0] : '?', 0};
-            lv_label_set_text(s_lbl_catinit, ini);
-            lv_obj_add_flag(s_img_cat, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(s_lbl_catinit, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-    catstats_t st;
-    catlog_stats(s_sel, &st);
-    bool one = have && d->bowls == 1;
-    settings_t set;
-    settings_get(&set);
-    const bool kon = set.kcal_on;
-    bool kknown = sum.dev[s_sel].known;
-    int32_t k10 = kon ? sum.dev[s_sel].kcal10 : sum.dev[s_sel].g10;
-    uint32_t goal = kon && count == 1 ? pets_goal(first) : 0;   // a goal belongs to one animal
-    uint32_t h = (uint32_t)k10 * 131u + (kon ? 1u : 2u) * 65537u + (uint32_t)count * 4099u + sum.dev[s_sel].meals * 13u + goal * 7u + (uint32_t)s_sel * 977u + st.visits * 31u + st.lid_cycles * 7u + (uint32_t)st.sum_l10 * 3u + (uint32_t)st.sum_r10 + (one ? 99u : 0u) +
-                 st.empty_n[0] * 101u + st.empty_n[1] * 103u;
-    if (h == s_stat_hash) return;   // relabel only when something changed
-    s_stat_hash = h;
-    char b[NSTAT][24];
-    char (*sb)[24] = b + 2;   // the lifetime numbers follow the two kcal fields
-    lv_label_set_text(s_stat_cap[0], kon ? "Kalorien heute" : "Heute gefuttert");
-    lv_label_set_text(s_stat_cap[1], kon ? "Tagesziel" : "Mahlzeiten heute");
-    if (!kon) {   // calorie tracking off: grams and meals of today at this feeder
-        fmt_g(b[0], 24, k10 / 10.0);
-        snprintf(b[1], 24, "%u", (unsigned)sum.dev[s_sel].meals);
-    } else {
-        if (kknown) snprintf(b[0], 24, "%ld kcal", (long)((k10 + 5) / 10));
-        else snprintf(b[0], 24, "Futter fehlt");          // food of a bowl not set in the app
-        if (goal && kknown) snprintf(b[1], 24, "%lu kcal %ld%%", (unsigned long)goal, (long)((k10 / 10) * 100 / (int32_t)goal));
-        else if (goal) snprintf(b[1], 24, "%lu kcal", (unsigned long)goal);
-        else if (count > 1) snprintf(b[1], 24, "je Tier: Heute");   // several animals: see the page "Heute"
-        else snprintf(b[1], 24, "-");
-    }
-    double tot = (st.sum_l10 + st.sum_r10) / 10.0;
-    // favourite = eaten empty fastest after a refill; without such a cycle yet: the larger share
-    uint32_t avg = 0;
-    int fav = catstats_favourite(&st, &avg);
-    const char *side = fav == 1 ? "Rechts" : "Links";
-    if (one) snprintf(sb[0], 24, "Eine");
-    else if (fav < 0) snprintf(sb[0], 24, "-");
-    else if (avg >= 36000) snprintf(sb[0], 24, "%s %lu h", side, (unsigned long)((avg + 1800) / 3600));
-    else if (avg >= 3600) snprintf(sb[0], 24, "%s %lu,%lu h", side, (unsigned long)(avg / 3600), (unsigned long)(avg % 3600 / 360));
-    else if (avg > 0) snprintf(sb[0], 24, "%s %lu min", side, (unsigned long)((avg + 30) / 60));
-    else snprintf(sb[0], 24, "%s %.0f %%", side, tot > 0 ? 100.0 * (fav ? st.sum_r10 : st.sum_l10) / 10.0 / tot : 0);
-    if (st.meals) {
-        fmt_g(sb[1], 24, tot / st.meals);
-        fmt_g(sb[2], 24, st.max_meal10 / 10.0);
-        fmt_g(sb[3], 24, st.min_meal10 / 10.0);
-    } else {
-        strcpy(sb[1], "-"); strcpy(sb[2], "-"); strcpy(sb[3], "-");
-    }
-    snprintf(sb[4], 24, "%u", (unsigned)st.meals);
-    snprintf(sb[5], 24, "%u", (unsigned)(st.visits - st.meals));
-    if (tot >= 1000) {
-        snprintf(sb[6], 24, "%.1f kg", tot / 1000.0);
-        char *dot = strchr(sb[6], '.');
-        if (dot) *dot = ',';   // German decimal comma, as in the web app
-    }
-    else fmt_g(sb[6], 24, tot);
-    snprintf(sb[7], 24, "%u", (unsigned)st.lid_cycles);
-    fmt_dur(sb[8], 24, st.meals ? (unsigned)((st.secs_sum + st.meals / 2) / st.meals) : 0);
-    fmt_dur(sb[9], 24, st.secs_max);
-    for (int i = 0; i < NSTAT; i++) lv_label_set_text(s_stat_val[i], b[i]);
+    refresh_app();
 }
 
 // ---------------------------------------------------------------- eyes behind sunglasses
@@ -991,8 +963,8 @@ static void refresh_eyes(const hub_dev_info_t *d, bool have)
     bool cat_in = have && d->lid_open && d->lid_animal;
     bool setup = net_setup_active();   // show the setup data instead of the eyes
     bool eyes_mode = !setup && s_eyes_ok && have && d->decoded && (!d->lid_open || cat_in);
-    // 15 s without touch: back to page 1 and the eyes (not while a tara is running)
-    if (lv_disp_get_inactive_time(NULL) > IDLE_MS && !s_tara_sent_at && !s_scrolling) {
+    // 15 s without touch: back to page 1 and the eyes (not while a tara runs or a chip is being learned)
+    if (lv_disp_get_inactive_time(NULL) > IDLE_MS && !s_tara_sent_at && !learn_busy() && !s_scrolling) {
         s_peek = false;
         if (eyes_mode && current_tile() != 0) lv_obj_set_tile_id(s_tv, 0, 0, LV_ANIM_OFF);
         if (setup && current_tile() != HUB_TILE) lv_obj_set_tile_id(s_tv, HUB_TILE, 0, LV_ANIM_OFF);
@@ -1099,8 +1071,6 @@ static void select_feeder(int step)
     s_sel = n;
     s_was_cat_in = false;    // the eye moods belonged to the other feeder
     s_happy_until = 0;
-    s_stat_hash = UINT32_MAX;
-    s_cat_ver = UINT32_MAX;
     char name[CATINFO_NAME_MAX + 8];
     pet_label(s_sel, name, sizeof name);
     toast(name);
@@ -1398,6 +1368,12 @@ static void refresh_hub_page(const hub_dev_info_t *d, bool have)
     lv_label_set_text_fmt(s_lbl_radio, "OpenCatFeed %s\nFunk: Kanal %u, PAN %04X\nrx %lu  tx %lu  Fehler %lu", fw_version(),
                           radio_get_channel(), radio_get_pan(), (unsigned long)rx, (unsigned long)tx, (unsigned long)txf);
 
+    refresh_learn();
+    refresh_app();
+    if (!net_app_on()) {   // no Wi-Fi at all (net_state() is NET_OFF), the board works with feeder and display
+        lv_label_set_text(s_lbl_net, LV_SYMBOL_WIFI " Kein WLAN: App ist aus\nNapf und Display laufen weiter.");
+        return;
+    }
     switch (net_state()) {
     case NET_SETUP:
         lv_label_set_text(s_lbl_net, LV_SYMBOL_WIFI " Setup-WLAN offen\nLang druecken: beenden");
@@ -1455,7 +1431,7 @@ static void refresh_cb(lv_timer_t *t)
     // lock: on as soon as a feeder is paired (not during the Wi-Fi setup); 15 s without touch locks again
     if (!lock_wanted()) {
         if (!s_unlocked) lock_apply(false);
-    } else if (s_unlocked && lv_disp_get_inactive_time(NULL) > IDLE_MS && !s_tara_sent_at && !s_scrolling) {
+    } else if (s_unlocked && lv_disp_get_inactive_time(NULL) > IDLE_MS && !s_tara_sent_at && !learn_busy() && !s_scrolling) {
         lock_apply(true);
     }
     // shortly after the start: nothing paired yet or Wi-Fi to set up -> show the hub page with the steps
@@ -1467,8 +1443,6 @@ static void refresh_cb(lv_timer_t *t)
     refresh_bowl(&d, have);
     refresh_eyes(&d, have);
     refresh_history();
-    refresh_stats(&d, have);
-    refresh_today();
     refresh_hub_page(&d, have);
 
     char msg[48];
@@ -1495,6 +1469,7 @@ void ui_hub_event(const char *line)
     if (strstr(line, "bestaetigt Befehl 0d")) s_tara_acked = true;   // toast via refresh_tara()
     else if (strstr(line, "bestaetigt Befehl 09")) t = LV_SYMBOL_OK " Ziel ok";
     else if (strstr(line, "Gekoppelt")) t = LV_SYMBOL_OK " Gekoppelt";
+    else if (strstr(line, "Chip angelernt")) s_learn_evt = true;     // shown by refresh_learn()
     if (t) {
         strncpy(s_toast, t, sizeof s_toast - 1);
         s_toast_new = true;
@@ -1525,16 +1500,12 @@ void ui_hub_init(void)
     lv_obj_t *p0 = lv_tileview_add_tile(s_tv, 0, 0, LV_DIR_RIGHT);
     lv_obj_t *p1 = lv_tileview_add_tile(s_tv, 1, 0, LV_DIR_LEFT | LV_DIR_RIGHT);
     lv_obj_t *p2 = lv_tileview_add_tile(s_tv, 2, 0, LV_DIR_LEFT | LV_DIR_RIGHT);
-    lv_obj_t *p3 = lv_tileview_add_tile(s_tv, 3, 0, LV_DIR_LEFT | LV_DIR_RIGHT);
-    lv_obj_t *p4 = lv_tileview_add_tile(s_tv, 4, 0, LV_DIR_LEFT | LV_DIR_RIGHT);
-    lv_obj_t *p5 = lv_tileview_add_tile(s_tv, 5, 0, LV_DIR_LEFT);
-    lv_obj_t *pages[] = {p0, p1, p2, p3, p4, p5};
+    lv_obj_t *p3 = lv_tileview_add_tile(s_tv, HUB_TILE, 0, LV_DIR_LEFT);
+    lv_obj_t *pages[] = {p0, p1, p2, p3};
     for (int i = 0; i < NPAGES; i++) lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(p2, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(p3, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(p3, LV_DIR_VER);
-    lv_obj_add_flag(p5, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(p5, LV_DIR_VER);
     lv_obj_add_event_cb(s_tv, on_tile, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(s_tv, on_scroll, LV_EVENT_SCROLL_BEGIN, NULL);
     lv_obj_add_event_cb(s_tv, on_scroll, LV_EVENT_SCROLL_END, NULL);
@@ -1544,9 +1515,7 @@ void ui_hub_init(void)
     build_page_bowl(p0);
     build_page_target(p1);
     build_page_history(p2);
-    build_page_stats(p3);
-    build_page_today(p4);
-    build_page_hub(p5);
+    build_page_hub(p3);
 
     for (int i = 0; i < NPAGES; i++) {   // page dots
         s_dots[i] = lv_obj_create(scr);

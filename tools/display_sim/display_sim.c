@@ -1,6 +1,7 @@
 // PC simulator for the board's display UI: runs the real main/ui_hub.c (and the eye renderer)
 // with LVGL 8.4 and fake hub/Wi-Fi/log data, renders every page in several states into PNG
-// files and checks that no text is cut off. Build and run: tools/display_sim/run.sh <outdir>
+// files, checks that no text is cut off, checks the flows of the hub page (chip learning, app switch)
+// and the LVGL memory peak. Build and run: tools/display_sim/run.sh <outdir>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,9 +26,6 @@ int64_t g_sim_us = 1000000;
 static hub_dev_info_t g_dev, g_dev2;   // feeder 1 and feeder 2
 static bool g_have, g_have2;
 static char g_name2[CATINFO_NAME_MAX] = "Aayla";
-static int32_t g_kcal10 = 1834;      // 183.4 kcal today
-static bool g_kcal_known = true;
-static uint32_t g_goal = 239;
 static hub_feed_t g_feeds[12];
 static int g_nfeeds;
 static uint32_t g_pair_rem;
@@ -35,13 +33,15 @@ static net_state_t g_net = NET_CONNECTED;
 static uint8_t g_fail;             // failed connects to the home Wi-Fi
 static char g_ssid[33] = "FRITZ!Box 7590 XY";
 static char g_name[CATINFO_NAME_MAX] = "";
-static uint32_t g_cat_ver = 1;
-static uint8_t *g_thumb;
-static catstats_t g_stats;
 static settings_t g_set = {.brightness = 80, .kcal_on = true};
 static bool g_pet2;                // animal 2 (Aayla) exists
 static bool g_aayla_at1;            // Aayla also eats at feeder 1
-static bool g_four;                // four animals (worst case for the page "Heute")
+static bool g_app = true;          // "App" switch (Wi-Fi on)
+static int g_app_restarts = -1;    // last net_app_set_and_restart(on) (-1 = not called)
+static int g_setup_restarts;       // net_open_setup_and_restart() calls
+static int64_t g_learn_until;      // "Chip anlernen" window (hub.c), 0 = off
+static bool g_learned;             // hub_learn_last()
+static uint8_t g_chip[7];
 
 bool hub_get_dev(int idx, hub_dev_info_t *out) {
     if (idx == 0 && g_have) { *out = g_dev; return true; }
@@ -53,7 +53,7 @@ int hub_dev_next(int idx, int step) {
     return -1; }
 void hub_forget(int idx) { if (idx == 0) g_have = false; if (idx == 1) g_have2 = false; }
 int hub_get_feeds(hub_feed_t *out, int max) { int n = g_nfeeds < max ? g_nfeeds : max; memcpy(out, g_feeds, n * sizeof *out); return n; }
-void hub_totals(int dev, float *eaten_g, int *meals) { (void)dev; *eaten_g = (g_stats.sum_l10 + g_stats.sum_r10) / 10.0f; *meals = (int)g_stats.meals; }
+void hub_totals(int dev, float *eaten_g, int *meals) { (void)dev; *eaten_g = 2864.0f; *meals = 71; }
 void hub_pairing_open(uint32_t s) { g_pair_rem = s; }
 uint32_t hub_pairing_remaining(void) { return g_pair_rem; }
 bool hub_cmd_zero(int dev, uint8_t which) { (void)dev; (void)which; return g_have; }
@@ -62,6 +62,10 @@ bool hub_cmd_close_delay(int dev, uint16_t ms) { (void)dev; (void)ms; return g_h
 bool hub_cmd_get(int dev, uint8_t t) { (void)dev; (void)t; return g_have; }
 uint32_t hub_tare_acks(void) { return 0; }
 void hub_forget_all(void) { g_have = false; }
+// same semantics as hub.c
+void hub_learn_start(int seconds) { g_learn_until = seconds > 0 ? g_sim_us + (int64_t)seconds * 1000000 : 0; }
+int hub_learn_remaining(void) { return g_learn_until && g_sim_us < g_learn_until ? (int)((g_learn_until - g_sim_us + 999999) / 1000000) : 0; }
+bool hub_learn_last(uint8_t chip[7]) { if (g_learned) memcpy(chip, g_chip, 7); return g_learned; }
 void radio_stats(uint32_t *rx, uint32_t *tx, uint32_t *f) { *rx = 48211; *tx = 9120; *f = 3; }
 uint8_t radio_get_channel(void) { return 15; }
 uint16_t radio_get_pan(void) { return 0x3421; }
@@ -74,35 +78,34 @@ bool net_setup_active(void) { return g_net == NET_SETUP; }
 uint32_t net_setup_remaining(void) { return g_net == NET_SETUP ? 541 : 0; }
 uint8_t net_failed_attempts(void) { return g_fail; }
 void net_setup_end(void) {}
-void net_open_setup_and_restart(void) {}
+void net_open_setup_and_restart(void) { g_setup_restarts++; }
 void net_forget_and_restart(void) {}
+bool net_app_on(void) { return g_app; }
+void net_app_set_and_restart(bool on) { g_app_restarts = on; }   // the board restarts here
 void settings_get(settings_t *out) { *out = g_set; }
 bool settings_night_now(void) { return false; }
 void board_set_backlight(uint8_t p) { (void)p; }
-void catinfo_get_name(int pet, char *out, size_t n) { snprintf(out, n, "%s", pet == 0 ? g_name : pet == 1 ? g_name2 : pet == 2 ? "Prinzessin Schnurrhäschen" : pet == 3 ? "Bo" : ""); }
-bool catinfo_set_name(int pet, const char *name) { if (pet == 0) snprintf(g_name, sizeof g_name, "%s", name); return true; }
-bool catinfo_photo_clear(int pet) { if (pet == 0) g_thumb = NULL; return true; }
-uint32_t catinfo_version(void) { return g_cat_ver; }
-const uint8_t *catinfo_thumb(int pet) { return pet == 0 ? g_thumb : NULL; }
-bool catinfo_pet_exists(int pet) { return pet == 0 ? g_name[0] != 0 : pet == 1 && g_pet2; }
-void catlog_stats(int dev, catstats_t *out) { if (dev == 0) *out = g_stats; else memset(out, 0, sizeof *out); }
-uint32_t pets_goal(int pet) { return pet == 0 ? g_goal : pet == 1 ? 979 : pet == 2 ? 230 : 0; }
+void catinfo_get_name(int pet, char *out, size_t n) { snprintf(out, n, "%s", pet == 0 ? g_name : pet == 1 ? g_name2 : ""); }
 void pets_food_clear(int dev) { (void)dev; }
-// today: Milow (animal 1) at feeder 1, Aayla (animal 2) at feeder 2 and sometimes at feeder 1
+// Milow (animal 1) eats at feeder 1, Aayla (animal 2) at feeder 2 and sometimes at feeder 1
 void pets_summary(pets_summary_t *o) {
     memset(o, 0, sizeof *o);
-    o->pets = (g_name[0] ? 1 : 0) | (g_pet2 ? 2 : 0) | (g_four ? 12 : 0);
-    o->pet[2] = (pets_day_t){.kcal10 = 2410, .g10 = 512, .meals = 3, .known = true, .last_dev = 0};
-    o->pet[3] = (pets_day_t){.kcal10 = 0, .g10 = 0, .meals = 0, .known = true, .last_dev = -1};
-    o->pet[0] = (pets_day_t){.kcal10 = g_kcal10, .g10 = 486, .meals = 4, .known = g_kcal_known, .last_t = 1795000000, .last_dev = 0};
-    o->pet[1] = (pets_day_t){.kcal10 = 6120, .g10 = 1750, .meals = 2, .known = true, .last_t = 1795003600, .last_dev = 1};
+    o->pets = (g_name[0] ? 1 : 0) | (g_pet2 ? 2 : 0);
     o->dev[0].pets = 1 | (g_aayla_at1 ? 2 : 0);
-    o->dev[0].kcal10 = g_kcal10 + (g_aayla_at1 ? 700 : 0); o->dev[0].g10 = 486 + (g_aayla_at1 ? 200 : 0);
-    o->dev[0].meals = 4 + g_aayla_at1; o->dev[0].known = g_kcal_known;
-    o->dev[1].pets = 2; o->dev[1].kcal10 = 5420; o->dev[1].g10 = 1550; o->dev[1].meals = 1; o->dev[1].known = true; }
+    o->dev[1].pets = 2; }
 
 // ---------------------------------------------------------------- the real UI
 #include "../../main/ui_hub.c"
+
+// what hub.c + pets_learn_chip do when a chip is learned: animal 1 (created as "Milow"), event line to the UI
+static void sim_learn_chip(uint8_t last_byte)
+{
+    memcpy(g_chip, (uint8_t[7]){0x91, 0x2c, 0x00, 0x3e, 0x7a, 0x10, last_byte}, 7);
+    g_learned = true;
+    g_learn_until = 0;
+    if (!g_name[0]) snprintf(g_name, sizeof g_name, "%s", "Milow");
+    ui_hub_event("..3a4d Chip angelernt");
+}
 
 // ---------------------------------------------------------------- display driver
 #define PW 172   // physical panel (portrait), the UI rotates by 90 degrees like on the board
@@ -270,12 +273,19 @@ static void mem_note(const char *where)
     if (getenv("SIM_MEM")) printf("  LVGL-Speicher %-30s %6zu B, Spitze %6zu B\n", where, s_mem_cur, s_mem_max);
 }
 
+// Behaviour checks (not only pictures): a failed one counts as a problem like cut-off text
+static void check(bool ok, const char *what)
+{
+    if (ok) return;
+    printf("  ! Ablauf: %s\n", what);
+    s_problems++;
+}
+
 static void scene(const char *name, int page, bool eyes)
 {
     s_peek = !eyes;
     if (page != current_tile()) lv_obj_set_tile_id(s_tv, page, 0, LV_ANIM_OFF);
     s_hist_shown = -1;
-    s_stat_hash = 0;
     run_ms(1200);
     char n[64];
     snprintf(n, sizeof n, "%s", name);
@@ -296,24 +306,6 @@ static void feed(int i, int ago_min, uint8_t action, int secs, float l_from, flo
     f->secs = (uint16_t)secs;
     f->l_from = l_from; f->l_to = l_to; f->r_from = r_from; f->r_to = r_to;
     f->eaten_l = l_from - l_to; f->eaten_r = r_from - r_to;
-    catstats_add(&g_stats, (uint32_t)f->unix_t, action, (uint16_t)secs, false, true, (int32_t)(l_from * 10), (int32_t)(l_to * 10),
-                 (int32_t)(r_from * 10), (int32_t)(r_to * 10));
-}
-
-static void make_thumb(void)
-{
-    g_thumb = malloc(CATINFO_THUMB_BYTES);
-    for (int y = 0; y < CATINFO_THUMB_H; y++)
-        for (int x = 0; x < CATINFO_THUMB_W; x++) {
-            int dx = x - 48, dy = y - 52, r2 = dx * dx + dy * dy;
-            int stripe = ((x + y / 2) / 8) & 1;
-            uint8_t r = r2 < 40 * 40 ? (stripe ? 0x7a : 0x3a) : 0xd8, g = r2 < 40 * 40 ? (stripe ? 0x4a : 0x22) : 0xcc,
-                    b = r2 < 40 * 40 ? (stripe ? 0x23 : 0x10) : 0xb0;
-            if ((dx + 14) * (dx + 14) + (dy + 8) * (dy + 8) < 30 || (dx - 14) * (dx - 14) + (dy + 8) * (dy + 8) < 30) r = g = 200, b = 60;
-            uint16_t v = (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
-            g_thumb[(y * CATINFO_THUMB_W + x) * 2] = v & 0xff;          // LVGL byte order (no swap here)
-            g_thumb[(y * CATINFO_THUMB_W + x) * 2 + 1] = v >> 8;
-        }
 }
 
 static void watchdog(int sig)
@@ -356,21 +348,13 @@ int main(int argc, char **argv)
     feed(3, 300, 2, 8, 25.0f, 25.0f, 41.0f, 41.0f);
     feed(4, 410, 1, 1234, 60.0f, 25.0f, 60.0f, 41.0f);
     g_nfeeds = 5;
-    // older history: 20 days, refilled every morning, the left bowl is eaten empty after about 3.5 h
-    for (int d = 0; d < 20; d++) {
-        uint32_t t0 = 1793000000u + d * 86400u;
-        catstats_add(&g_stats, t0, 5, 20, false, true, 20, 600, 100, 500);
-        for (int m = 0; m < 3; m++)
-            catstats_add(&g_stats, t0 + 3600u * (m + 1) + (m == 2 ? 1800u : 0u), 1, 120 + d + m, false, true, 600 - m * 200,
-                         m == 2 ? 10 : 400 - m * 200, 500 - m * 60, 440 - m * 60);
-    }
     snprintf(g_name, sizeof g_name, "%s", "Milow");
-    make_thumb();
 
     ui_hub_init();
     mem_note("nach ui_hub_init");
     run_ms(300);
 
+    // pages since 1.7.0: 0 Napf, 1 Ziel, 2 Verlauf, 3 Hub (the statistics pages are gone)
     scene("01_augen", 0, true);
     scene("02_napf", 0, false);
     scene("03_ziel", 1, false);
@@ -384,27 +368,23 @@ int main(int argc, char **argv)
     s_tara_acked = true;   // the feeder confirms
     scene("05c_tara_ok", 1, false);
     scene("06_verlauf", 2, false);
-    scene("07_statistik", 3, false);
-    lv_obj_scroll_to_y(lv_tileview_get_tile_act(s_tv), 200, LV_ANIM_OFF);
-    scene("08_statistik_unten", 3, false);
-    lv_obj_scroll_to_y(lv_tileview_get_tile_act(s_tv), 0, LV_ANIM_OFF);
-    scene("09_hub", 5, false);
+    scene("09_hub", HUB_TILE, false);
     lv_obj_scroll_to_y(lv_tileview_get_tile_act(s_tv), 400, LV_ANIM_OFF);
-    scene("09b_hub_unten", 5, false);
+    scene("09b_hub_unten", HUB_TILE, false);
     lv_obj_scroll_to_y(lv_tileview_get_tile_act(s_tv), 0, LV_ANIM_OFF);
     g_pair_rem = 117;
-    scene("10_hub_koppeln", 5, false);
+    scene("10_hub_koppeln", HUB_TILE, false);
     g_pair_rem = 0;
     g_net = NET_SETUP;
-    scene("11_hub_wlan_einrichten", 5, false);
+    scene("11_hub_wlan_einrichten", HUB_TILE, false);
     g_net = NET_CONNECTING;
     snprintf(g_ssid, sizeof g_ssid, "%s", "Sehr langer WLAN-Name 12345678");
-    scene("12_hub_verbinde_langer_name", 5, false);
+    scene("12_hub_verbinde_langer_name", HUB_TILE, false);
     g_fail = 4;
-    scene("12b_hub_wlan_nicht_erreichbar", 5, false);
+    scene("12b_hub_wlan_nicht_erreichbar", HUB_TILE, false);
     g_fail = 0;
     g_net = NET_OFF;
-    scene("12c_hub_ohne_wlan", 5, false);
+    scene("12c_hub_ohne_wlan", HUB_TILE, false);
     g_net = NET_CONNECTED;
     // target page: no target set, "Ohne Ziel" asks first
     g_dev.target_l = 0;
@@ -418,12 +398,8 @@ int main(int argc, char **argv)
     lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_TEXT), 0);
     g_dev.target_l = 40;
     seg_update();
-    // single bowl, big numbers, long name with umlauts, no photo
-    snprintf(g_name, sizeof g_name, "%s", "Prinzessin Schnurrhäschen");
-    g_cat_ver++;
-    free(g_thumb); g_thumb = NULL;
+    // single bowl, big numbers
     g_dev.left_g = 1234; g_dev.target_l = 200;
-    scene("13_statistik_langer_name", 3, false);
     scene("14_napf_grosse_zahl", 0, false);
     g_dev.bowls = 1;
     scene("15_ein_napf", 0, false);
@@ -437,67 +413,108 @@ int main(int argc, char **argv)
     scene("17_napf_offline", 0, false);
     g_have = false;
     scene("18_nicht_gekoppelt", 0, false);
-    scene("19_hub_ohne_napf", 5, false);
+    scene("19_hub_ohne_napf", HUB_TILE, false);
+    on_learn(NULL);                                         // no feeder: nothing starts
+    check(hub_learn_remaining() == 0, "Chip anlernen ohne Napf darf nicht starten");
     s_rot = 1; apply_rotation();
     g_have = true; g_dev.online = true; g_dev.decoded = true; g_dev.left_g = 31.4f;
     scene("20_gedreht_augen", 0, true);
     if (getenv("SIM_MEM")) printf("  Auge L cur %.2f goal %.2f, R cur %.2f goal %.2f\n", s_eye[0].cur, s_eye[0].goal, s_eye[1].cur, s_eye[1].goal);
 
-    // since 1.4.0: lock with countdown, a second feeder (dog), kcal on the statistics page
+    // since 1.4.0: lock with countdown, a second feeder (dog)
     s_rot = 0; apply_rotation();
-    snprintf(g_name, sizeof g_name, "%s", "Milow");
-    g_cat_ver++;
-    make_thumb();
     lock_apply(true);                                       // 15 s without touch: locked again
     lv_label_set_text(s_lock_lbl, "Halten  3");          // finger held for about 2 s
     lv_obj_clear_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
     lv_obj_center(s_lock_lbl);
     scene("21_sperre_countdown", 0, true);
     lv_obj_add_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
-    scene("22_statistik_kalorien", 3, false);
-    g_kcal_known = false;
-    scene("22b_statistik_futter_fehlt", 3, false);
-    g_kcal_known = true;
-    scene("22c_heute_ein_tier", 4, false);                  // page "Heute" with one animal
     g_have2 = true;
     g_pet2 = true;
     g_dev2 = g_dev; g_dev2.ext[0] = 0x51; g_dev2.left_g = 140; g_dev2.right_g = 0; g_dev2.target_l = 250; g_dev2.bowls = 1;
     select_feeder(1);                                       // swipe on the eyes: next feeder, its name for a moment
     scene("23_zweiter_napf_name", 0, true);
     run_ms(3000);                                           // the name disappears again
-    scene("24_zweiter_napf_hub", 5, false);
+    scene("24_zweiter_napf_hub", HUB_TILE, false);
     select_feeder(1);
     scene("25_zurueck_napf_1", 0, true);
-
-    // since 1.5.0: animals by microchip, page "Heute", calorie switch
     run_ms(3000);
-    scene("26_heute_zwei_tiere", 4, false);
-    g_kcal10 = 2900;                                        // Milow ate more than recommended: red bar
-    scene("26b_heute_ueber_ziel", 4, false);
-    g_four = true;                                          // four animals, one with a long name: everything fits
-    scene("26c_heute_vier_tiere", 4, false);
-    g_four = false;
-    g_kcal10 = 1834;
     g_aayla_at1 = true;                                      // Aayla also eats at feeder 1
-    s_cat_ver = UINT32_MAX;
-    scene("27_statistik_zwei_tiere_am_napf", 3, false);
     lock_apply(true);
     select_feeder(1);
     select_feeder(1);                                       // round trip: the name of feeder 1 with both animals
     scene("28_napf1_zwei_tiere_name", 0, true);
     run_ms(3000);
     lock_apply(false);
-    g_set.kcal_on = false;                                  // calorie tracking off: grams and meals instead
-    s_stat_hash = UINT32_MAX;
-    scene("29_heute_ohne_kalorien", 4, false);
-    scene("29b_statistik_ohne_kalorien", 3, false);
-    g_set.kcal_on = true;
+    g_aayla_at1 = false;
 
-    printf("%d Bilder in %s, %d Textproblem(e), LVGL-Speicher Spitze %zu B (64-Bit-PC, auf dem C6 weniger)\n",
+    // since 1.7.0: chip learning and the app switch on the hub page (the board works without the app)
+    on_learn(NULL);                                         // tap: 120 s window for animal 1
+    check(hub_learn_remaining() == LEARN_S, "Chip anlernen startet nicht");
+    scene("30_hub_chip_anlernen", HUB_TILE, false);
+    check(!lv_obj_has_flag(s_card_learn, LV_OBJ_FLAG_HIDDEN), "Anleitung zum Anlernen fehlt");
+    check(learn_busy(), "Anzeige wuerde waehrend des Anlernens zu den Augen springen");
+    on_learn(NULL);                                         // second tap: stops
+    check(hub_learn_remaining() == 0, "Zweites Tippen stoppt das Anlernen nicht");
+    run_ms(600);
+    check(lv_obj_has_flag(s_card_learn, LV_OBJ_FLAG_HIDDEN), "Anleitung bleibt nach dem Stopp stehen");
+    run_ms(3000);                                           // toast gone
+    snprintf(g_name, sizeof g_name, "%s", "");             // no animal 1 yet: the chip creates "Milow"
+    on_learn(NULL);
+    scene("30b_hub_chip_anlernen_ohne_tier", HUB_TILE, false);
+    sim_learn_chip(0x01);                                   // the animal comes to the feeder
+    scene("31_hub_chip_gelernt", HUB_TILE, false);
+    check(s_learned_until > 0 && !s_learning, "Chip gelernt wird nicht erkannt");
+    run_ms(LEARNED_MS);
+    check(lv_obj_has_flag(s_card_learn, LV_OBJ_FLAG_HIDDEN), "\"Chip gelernt\" verschwindet nicht nach 10 s");
+    snprintf(g_name, sizeof g_name, "%s", "Prinzessin Schnurrhäschen");   // long name with umlauts
+    on_learn(NULL);
+    scene("31b_hub_chip_anlernen_langer_name", HUB_TILE, false);
+    sim_learn_chip(0x01);                                   // the same chip again: the hub event counts
+    scene("31c_hub_chip_gelernt_langer_name", HUB_TILE, false);
+    check(s_learned_until > 0, "Derselbe Chip noch einmal gelernt wird nicht erkannt");
+    run_ms(LEARNED_MS);
+    on_learn(NULL);
+    g_learn_until = g_sim_us + 300000;                     // window runs out without a chip
+    run_ms(1200);
+    check(!s_learning && !s_learned_until && lv_obj_has_flag(s_card_learn, LV_OBJ_FLAG_HIDDEN), "Ablauf ohne Chip wird nicht erkannt");
+    run_ms(3000);
+    snprintf(g_name, sizeof g_name, "%s", "Milow");
+
+    g_app = false;                                          // app switched off: no Wi-Fi at all
+    g_net = NET_OFF;
+    scene("32_hub_app_aus", HUB_TILE, false);
+    on_wifi_setup(NULL);                                    // long press on the Wi-Fi text: only a hint
+    check(g_setup_restarts == 0, "WLAN-Setup startet, obwohl die App aus ist");
+    run_ms(3000);
+    on_app(NULL);                                           // first tap: asks
+    scene("33_hub_app_frage", HUB_TILE, false);
+    check(g_app_restarts < 0, "App-Schalter schaltet schon beim ersten Tippen");
+    on_app(NULL);                                           // second tap within 4 s: on, restart
+    check(g_app_restarts == 1, "App-Schalter schaltet beim zweiten Tippen nicht ein");
+    run_ms(3000);
+    g_app_restarts = -1;
+    on_app(NULL);
+    run_ms(4500);                                           // no second tap: the question goes away
+    on_app(NULL);
+    check(g_app_restarts < 0, "Rueckfrage des App-Schalters laeuft nicht ab");
+    g_app = true;
+    g_net = NET_CONNECTED;
+    s_app_armed_until = 0;
+    run_ms(600);
+    on_app(NULL);
+    scene("33b_hub_app_an_frage", HUB_TILE, false);
+    on_app(NULL);
+    check(g_app_restarts == 0, "App-Schalter schaltet beim zweiten Tippen nicht aus");
+    run_ms(3000);
+
+    printf("%d Bilder in %s, %d Problem(e) (Text, Ablauf), LVGL-Speicher Spitze %zu B (64-Bit-PC, auf dem C6 weniger)\n",
            s_shots, s_out, s_problems, s_mem_max);
     // The board has a fixed 48 KB LVGL pool. Firmware 1.4.0 peaked at 52 693 B here and runs; the first 1.5.0 build
-    // peaked at 58 119 B and froze the board at start-up (02.12.2026). Budget: at most 54 000 B on this 64-bit PC.
-    const size_t budget = 54000;
+    // peaked at 58 119 B and froze the board at start-up (02.12.2026). 1.6.0 peaked at 53 508 B; 1.7.0 dropped the
+    // pages "Statistik" and "Heute" and peaks at 43 784 B. Budget: that peak + 1.5 KB, so a change that needs
+    // noticeably more LVGL memory shows up here first (raise it on purpose, never above 54 000 B).
+    const size_t budget = 45300;
     if (s_mem_max > budget) printf("  ! LVGL-Speicher ueber dem Budget (%zu > %zu B): auf dem Board droht ein Haenger beim Start\n", s_mem_max, budget);
     return s_problems || s_mem_max > budget ? 1 : 0;
 }
