@@ -7,11 +7,11 @@ typedef int nvs_handle_t;
 #define NVS_READONLY 0
 #define NVS_READWRITE 1
 typedef struct { char k[16]; unsigned char v[2048]; size_t n; } host_blob_t;
-extern host_blob_t g_blobs[16];
+extern host_blob_t g_blobs[24];
 extern int g_nvs_writes;
 static inline int host_blob(const char *k, int make) {
-    for (int i = 0; i < 16; i++) if (g_blobs[i].n && !strcmp(g_blobs[i].k, k)) return i;
-    if (make) for (int i = 0; i < 16; i++) if (!g_blobs[i].n) { strncpy(g_blobs[i].k, k, 15); g_blobs[i].k[15] = 0; return i; }
+    for (int i = 0; i < 24; i++) if (g_blobs[i].n && !strcmp(g_blobs[i].k, k)) return i;
+    if (make) for (int i = 0; i < 24; i++) if (!g_blobs[i].n) { strncpy(g_blobs[i].k, k, 15); g_blobs[i].k[15] = 0; return i; }
     return -1; }
 static inline int nvs_open(const char *ns, int m, nvs_handle_t *h) { (void)ns; (void)m; *h = 1; return ESP_OK; }
 static inline int nvs_get_blob(nvs_handle_t h, const char *k, void *o, size_t *n) { (void)h; int i = host_blob(k, 0);

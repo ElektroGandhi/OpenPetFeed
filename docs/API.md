@@ -26,7 +26,7 @@ Kalorien in App, Display und Home Assistant; Futter und Profile bleiben gespeich
 
 | Methode | Pfad | Inhalt |
 |---|---|---|
-| GET | `/api/state?dev=N` | `dev, devs: [{dev, online, pets: [N…]}]` (alle gekoppelten Näpfe mit den Tieren, die dort in den letzten 14 Tagen gefressen haben), `pets: [{pet, name, species, photo, g_today, meals_today, last_t, last_dev}]` (alle Tiere, heute; mit `kcal_on` auch `kcal_today, kcal_known, kcal_goal`), `kcal_on`, `pairing` (Sekunden, 0 = aus), mit `kcal_on` für den Napf `dev`: `kcal_today, kcal_known` (alle eigenen Tiere zusammen; `kcal_known`: Futter aller heutigen Mahlzeiten bekannt), dazu für den Napf `dev`: `paired, online, decoded, need_restart, battery_v, fw` (Napf-Firmware), `bowls` (1/2), `left_g, right_g, target_l, target_r, lid_open, close_delay` (`fast/normal/slow/unknown`), `tare_acks, now, version` (Hub-Firmware). Bei einer großen Schale (`bowls` 1) steht das Gesamtgewicht in `left_g`, `right_g` ist 0 |
+| GET | `/api/state?dev=N` | `dev, devs: [{dev, online, pets: [N…]}]` (alle gekoppelten Näpfe mit den Tieren, die dort in den letzten 14 Tagen gefressen haben), `pets: [{pet, name, species, photo, g_today, meals_today, last_t, last_dev}]` (alle Tiere, heute; mit `kcal_on` auch `kcal_today, kcal_known, kcal_goal`), `kcal_on`, `v` (ändert sich bei jeder Änderung von Namen, Fotos, Profilen, Futter, „Meinen Sorten“ oder Chips), `pairing` (Sekunden, 0 = aus), mit `kcal_on` für den Napf `dev`: `kcal_today, kcal_known` (alle eigenen Tiere zusammen; `kcal_known`: Futter aller heutigen Mahlzeiten bekannt), dazu für den Napf `dev`: `paired, online, decoded, need_restart, battery_v, fw` (Napf-Firmware), `bowls` (1/2), `left_g, right_g, target_l, target_r, lid_open, close_delay` (`fast/normal/slow/unknown`), `tare_acks, now, version` (Hub-Firmware). Bei einer großen Schale (`bowls` 1) steht das Gesamtgewicht in `left_g`, `right_g` ist 0 |
 | GET | `/api/events?limit=N` | Verlauf aller Näpfe, neueste zuerst (Standard 3000): `[{t, dev, pet (Tier nach den Regeln oben, -1 = fremd/unbekannt), action, secs, l_from, l_to, r_from, r_to, chip, big}]` – `action` 1 Katze, 2 fremde Katze, 5 von Hand; `chip` (14 Hex-Ziffern), wenn der Napf eine Chipnummer gemeldet hat (Einträge ab 23.11.2026); `big: 1` im Modus „eine große Schale“ |
 | POST | `/api/tare` | `{}` → `{ok, tare_acks}`; erledigt, sobald `tare_acks` in `/api/state` größer ist (der Napf bestätigt beim nächsten Kontakt, ~5–10 s) |
 | POST | `/api/target` | `{bowl: 0\|1, grams: 0…500}` → `{ok}` |
@@ -35,13 +35,14 @@ Kalorien in App, Display und Home Assistant; Futter und Profile bleiben gespeich
 | GET | `/api/settings` | `{brightness 5…100, night_on, night_from "HH:MM", night_to, wet_l, wet_r, sd_archive, ota_allowed, kcal_on}` |
 | POST | `/api/settings` | beliebige Teilmenge davon → alle Einstellungen |
 | GET | `/api/cat?pet=N` | Tier: `{pet, name, photo, thumb, v, jpg_max, species ("cat"/"dog"), weight_g, factor_pct, goal_set (0 = berechnet), goal (kcal/Tag), chips: ["14 Hex-Ziffern", …]}`; `v` ändert sich bei jeder Änderung |
-| POST | `/api/cat?pet=N` | beliebige Teilmenge: `{name}` (UTF-8, höchstens 48 Byte, keine Steuerzeichen), `{species, weight_g (≤ 65 000), factor_pct (40…250), goal_set (0…9000)}`. `{pet: -1, name, …}` legt ein neues Tier auf dem ersten freien Platz an (400, wenn alle 4 belegt) → wie GET |
+| POST | `/api/cat?pet=N` | beliebige Teilmenge: `{name}` (UTF-8, höchstens 48 Byte, keine Steuerzeichen), `{species, weight_g (≤ 65 000), factor_pct (40…250), goal_set (0…9000)}`. `{pet: -1, name, …}` legt ein neues Tier auf dem ersten freien Platz an (400, wenn alle 4 belegt); ohne `name` oder mit leerem `name` heißt ein Hund „Aayla“, eine Katze „Milow“ (ist der Name vergeben: „Milow 2“ usw.; seit 1.6.0) → wie GET |
 | POST | `/api/pet/delete` | `{pet}` – Tier löschen: Name, Foto, Profil und seine Chips; der Verlauf bleibt (seine Mahlzeiten zählen dann als fremd) → `{ok}` |
 | GET | `/api/food?dev=N` | Futter des Napfs: `{dev, v, food: [[links], [rechts]]}` – je Schale bis zu 10 Futterwechsel `{since, kcal (je 100 g), name}`, älteste zuerst. Vor dem ersten Eintrag gilt das erste Futter |
 | POST | `/api/food?dev=N` | `{bowl 0\|1, kcal 0…900, name (≤ 39 Byte), since?}` – neues Futter ab `since` (ohne: ab jetzt), wird nach Zeit einsortiert; ein Eintrag innerhalb von 10 min wird ersetzt (Korrektur); voll: der älteste fällt weg. `{bowl, delete: since}` entfernt einen falschen Eintrag → wie GET |
 | POST | `/api/pair` | `{seconds: 0…600}` (Standard 120) – Koppeln eines weiteren Napfs öffnen → `{ok, pairing}` |
 | POST | `/api/forget` | `{dev}` – Napf entkoppeln; sein Futter wird gelöscht, die Tiere und der Verlauf bleiben |
-| GET | `/futter.json` | Futterdatenbank (Hund und Katze, Open Pet Food Facts, ODbL): `{quelle, lizenz, futter: [{n, m, a, t, k, s, c, de}]}` – siehe `tools/futter/futter_bauen.py` |
+| GET | `/api/sorts` | Liste „Meine Sorten“ (seit 1.6.0): `{v, max: 16, sorts: [{name, kcal}]}` in der Reihenfolge des Speicherns. Der erste Start von 1.6.0 füllt die Liste aus den Futterlisten der Näpfe (neueste zuerst; ohne Richtwerte, Mischungen und Futter ohne kcal) |
+| POST | `/api/sorts` | `{name (≤ 39 Byte), kcal 0,1…900}` speichert (gleicher Name: neue kcal), `{delete: name}` löscht → wie GET; 400, wenn ungültig oder alle 16 Plätze belegt. Der Futterverlauf der Näpfe hat eigene Kopien: Ändern oder Löschen einer Sorte wirkt sich nicht auf alte Mahlzeiten aus. Eine Mischung trägt die App als normales Futter ein (`name` „Mix: A 60 % + B 40 %“, kcal nach Gewichtsanteil) |
 | GET | `/api/photo?pet=N` | JPEG (404, wenn keins). Alle Foto-Aufrufe nehmen `?pet=N` |
 | POST | `/api/photo?kind=jpg` | Rohdaten JPEG, höchstens `jpg_max` (40 KB bei 128 KB `photo`) → wie `GET /api/cat` |
 | POST | `/api/photo?kind=thumb` | 96×96 RGB565, big-endian, genau 18 432 Byte (Vorschaubild fürs Display) |
@@ -55,6 +56,7 @@ Kalorien in App, Display und Home Assistant; Futter und Profile bleiben gespeich
 | GET/POST | `/wifi` | WLAN-Seite (Formular `ssid`, `pass`); speichert und startet neu |
 | GET/POST | `/mqtt` | Home-Assistant-Seite (Formular `uri`, `user`, `pass`); das Passwort wird nie angezeigt, leer lassen = unverändert |
 | GET | `/` | Web-App; über das Setup-WLAN die WLAN-Seite |
+| GET | `/manifest.webmanifest`, `/icon-180.png`, `/icon-512.png` | Homescreen-App |
 
 Fehler: `400` mit kurzem Text (z. B. Name zu lang, Foto falsches Format), `500` bei Flash-Fehlern. Zu lange
 Formulareingaben werden abgelehnt, nicht abgeschnitten.
@@ -117,10 +119,10 @@ App und Statistik rechnen gleich, Test: `tools/test_catstats.sh`).
 | Bereich | Inhalt |
 |---|---|
 | NVS `hub` | Kopplung, letzter Zustand, Tara, Zähler |
-| NVS `net` | WLAN-Name/Passwort, Passwort des Setup-WLANs (`setup_pw`, beim ersten Start zufällig erzeugt) |
+| NVS `net` | WLAN-Name/Passwort, Passwort des Setup-WLANs (`setup_pw`, beim ersten Start zufällig erzeugt), Merker `setup` und `offline` |
 | NVS `ui` | Bilddrehung, Display-Einstellungen (seit 1.5.0 unter `set4`; `set` bleibt für einen Rückfall auf 1.4.x) |
 | NVS `cat`, `mqtt` | Namen (`name` = Tier 1, `name1`…`name3`) und Versionszähler / MQTT-Broker, Benutzer, Passwort |
-| NVS `pets` (`t0`…`t3`, `f0`…`f3`) | je Tier: Art, Gewicht, Faktor, Tagesziel; je Napf und Schale bis zu 10 Futterwechsel mit Zeit, kcal/100 g und Name. Firmware 1.4.x hatte beides in `p0`…`p3` (Tier N = Napf N); 1.5.0 übernimmt das beim ersten Start und lässt `p0`…`p3` stehen, damit ein Rückfall auf 1.4.x nichts verliert |
+| NVS `pets` (`t0`…`t3`, `f0`…`f3`, `sorts`, `m0`…`m3`) | je Tier: Art, Gewicht, Faktor, Tagesziel; je Napf und Schale bis zu 10 Futterwechsel mit Zeit, kcal/100 g und Name; `sorts`: „Meine Sorten“ (seit 1.6.0, 16 × kcal × 10 und Name). Firmware 1.4.x hatte Tier und Futter in `p0`…`p3` (Tier N = Napf N); 1.5.0 übernimmt das beim ersten Start und erneut, wenn 1.4.x es nach einem Rückfall geändert hat (Prüfsumme in `m0`…`m3`), und lässt `p0`…`p3` stehen, damit ein Rückfall auf 1.4.x nichts verliert |
 | NVS `cat`/`chips`, `cat`/`chippet` | Chipnummern mit Namen und ihr Tier (1.5.0 ordnet vorhandene Chips beim ersten Start zu: Name = Tiername, sonst das einzige Tier) |
 | `otadata` (0x10000), `ota_0` (0x20000, 2,9 MB), `ota_1` (0x310000, 3 MB) | zwei Programmbereiche: einer läuft, der andere nimmt das Update auf |
 | Partition `catlog` (0x610000, 1 MB) | Verlauf, Ringspeicher aus 32-Byte-Einträgen mit Prüfsumme, Chipnummer und Napf-Nummer (~32 000 Ereignisse) |

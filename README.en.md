@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.1.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-2.2.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-printed%20%26%20running-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -59,7 +59,7 @@ Rendered with the actual firmware code.</sub></p>
 | 📱 **Home-screen app** | Today, history, insights and feeder settings, with your cat's name and photo – every phone shows the same cat. Light and dark, small screens too. |
 | 🐶 **Cat, dog or both** | Up to 4 animals and 4 feeders on one hub. An animal may use several feeders and several animals one feeder: every meal counts for the animal whose microchip the feeder read. The app looks like a cat app, a dog app or – with both at home – neutral. |
 | 👥 **Shared page** | From two animals on: who ate how much today, who was at which feeder when, and who eats more or less than recommended on average. On the display as the page "Heute" with one bar per animal. |
-| 🔥 **Calories** (switch, off by default) | Food per bowl from a checked database (103 dog and cat foods) or typed in from the pack, with a history: a food change can be added later, every meal is counted with the food of its time. Compared with the daily goal from the body weight. |
+| 🔥 **Calories** (switch, off by default) | Food per bowl: enter your own sorts once from the pack (kcal or constituents), after that one tap is enough; mixes of up to 4 sorts in percent; without a pack a guide value for dry or wet food. With a history: a food change can be added later, every meal is counted with the food of its time. Compared with the daily goal from the body weight. |
 | 🔒 **Display lock** | Children's hands and paws change nothing: the menu opens only after holding 5 s, a countdown shows it. Swiping over the eyes switches the feeder and shows the name. |
 | 🔌 **No cloud** | No account, no original hub, no internet needed. Everything stays in your own Wi-Fi. |
 | 🏠 **Home Assistant** | Optional via MQTT discovery: weights, last meal, meal duration, lid, animal at the bowl, calories, tare, target weight – one device per feeder and per animal. |
@@ -122,7 +122,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
 - ✅ **Firmware 1.5.1 (2.1.1) runs on the real board** since 2026-12-02, installed over Wi-Fi: 74 KB of RAM free
-  (1.5.0: 30 KB, lowest 3.4 KB). With 1.5.0 (2.1.0) Milow, her chip, weight, food, settings and all 235 history
+  (1.5.0: 30 KB, lowest 3.4 KB). With 1.5.0 (2.1.0) Milow, his chip, weight, food, settings and all 235 history
   entries were taken over. The first
   build froze at start-up (LVGL memory, see docs/LEARNINGS.md); since then the board restarts in such a case and
   rolls back to the previous version by itself.
@@ -140,12 +140,12 @@ Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.5.1** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.6.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.5.1-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.6.0-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history
@@ -192,20 +192,20 @@ idf.py -p /dev/ttyACM0 flash monitor
 
 | Command | Checks |
 |---|---|
-| **`tools/run_tests.sh [schnell]`** | **all tests below at once** (`schnell` skips the display simulator and web app); plus `tools/check_docs.py`: dead links, versions, checksums, credentials |
+| **`tools/run_tests.sh [schnell]`** | **all C, Python and web tests below at once** (not the eye preview and case checks; `schnell` skips the display simulator and web app); plus `tools/check_docs.py`: dead links, versions, checksums, credentials, guide values |
 | `tools/display_sim/run.sh [dir]` | real display UI (LVGL) on the PC: pictures of all pages, no clipped text |
 | `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | eye renderer: animation and all states |
 | `tools/test_catstats.sh` | statistics on the display = formulas of the web app, also with random histories |
 | `tools/test_kcal.sh` | calories: board (`main/kcal.c`) = web app, 128 cases, daily goal, energy formula |
-| `python3 tools/futter/futter_bauen.py` | food database `web/futter.json` rebuilt from Open Pet Food Facts (checked, energy recomputed) |
 | `tools/test_catinfo.sh` | name/photo/chip storage: A/B slots, aborted upload, power loss, chip → animal, update from 1.4 |
-| `tools/test_pets.sh` | animals and food: update from 1.4, food history (sorted, correction, delete), kcal per animal by chip at several feeders |
+| `tools/test_pets.sh` | animals and food: update from 1.4, food history (sorted, correction, delete), kcal per animal by chip at several feeders, own sorts (save, full at 16, delete, taken over from the feeders) |
+| `tools/test_memwatch.sh` | memory watch (`main/memwatch.c`): lowest free heap, when, what ran |
 | `tools/test_mqtt_ha.sh` | MQTT: discovery JSON, HA templates (Jinja2), commands, client restart |
 | `tools/webtest/run.sh` | web app against a board mock: upload, second phone, offline, 320 px, contrast, touch targets, storage, update, big bowl, chips |
 | `python3 tools/test_surepet.py` | radio protocol: decoder/encoder |
 | `hardware/gehaeuse/generator/` | `wall_check.py`, `insertion_test.py`, `bambu/support_check.py`: walls, snap fits, supports |
 
-Needs: gcc, zlib, Python 3 with `jinja2`; for the display simulator run `idf.py build` first (fetches LVGL); for the web tests Node.js,
+Needs: gcc, zlib, Node.js, Python 3 with `jinja2`, ESP-IDF (cJSON for the MQTT test); for the display simulator run `idf.py build` first (fetches LVGL); for the web tests
 `npm install` in `tools/webtest/` and Chromium (`npx playwright install chromium-headless-shell`).
 </details>
 
@@ -214,7 +214,7 @@ Needs: gcc, zlib, Python 3 with `jinja2`; for the display simulator run `idf.py 
 
 | | |
 |---|---|
-| `main/` | firmware: radio (`radio.c`, `surepet_proto.c`, `hub.c`), UI and eyes (`ui_hub.c`, `eye_draw.c`), Wi-Fi and app (`net.c`, `web.c`), history and statistics (`catlog.c`, `catstats.c`), name/photo/chips (`catinfo.c`), MQTT (`mqtt_ha.c`), updates (`ota.c`), SD card (`storage.c`), USB console (`console.c`) |
+| `main/` | firmware: radio (`radio.c`, `surepet_proto.c`, `hub.c`), UI and eyes (`ui_hub.c`, `eye_draw.c`), Wi-Fi and app (`net.c`, `web.c`), history and statistics (`catlog.c`, `catstats.c`), name/photo/chips (`catinfo.c`), animals, food, own sorts (`pets.c`, `kcal.c`), settings (`settings.c`), memory watch (`memwatch.c`), MQTT (`mqtt_ha.c`), updates (`ota.c`), SD card (`storage.c`), USB console (`console.c`) |
 | `web/` | the app – a single HTML file, embedded in the firmware |
 | `hardware/gehaeuse/` | 3MF, STL, pictures and the generator everything is made from ([README](hardware/gehaeuse/README.md)) |
 | `docs/` | [assembly](docs/AUFBAU.md), [parts](docs/STUECKLISTE.md), [API](docs/API.md), [radio protocol](docs/PROTOKOLL.md), [development](docs/ENTWICKLUNG.md) (German) |

@@ -9,7 +9,7 @@
 void memwatch_begin(mw_act_t a, const char *d) { (void)a; (void)d; }   // memory watch: tested in test_memwatch.c
 void memwatch_end(mw_act_t a) { (void)a; }
 
-host_blob_t g_blobs[16];
+host_blob_t g_blobs[24];
 int g_nvs_writes;
 int64_t g_now_us = 1000000;
 static bool g_synced = true;
@@ -53,7 +53,9 @@ void catlog_eaten10(const catlog_entry_t *e, int32_t *l10, int32_t *r10)
     *r10 = lroundf((e->r_from - e->r_to) * 10);
 }
 
-static void reboot(void) { memset(s_p, 0, sizeof s_p); memset(s_f, 0, sizeof s_f); pets_init(); }
+static void reboot(void) { memset(s_p, 0, sizeof s_p); memset(s_f, 0, sizeof s_f); memset(s_sorts, 0x55, sizeof s_sorts); s_nsorts = 0; pets_init(); }
+static pets_sort_t g_s[PETS_SORTS];
+static int sorts(void) { return pets_sorts_get(g_s); }
 static void fresh(void) { g_now_us += 61000000; }   // the summary cache times out after 60 s
 
 int main(void)
@@ -74,6 +76,8 @@ int main(void)
     pets_food_get(0, &f);
     CHECK(p.factor_pct == 120 && p.weight_g == 4800 && f.food[0][0].kcal10 == 3750 && !strcmp(f.food[1][0].name, "Nass B"),
           "Update von 1.4.x: Profil von Tier 1 und Futter von Napf 1 uebernommen");
+    CHECK(sorts() == 2 && !strcmp(g_s[0].name, "Trocken A") && g_s[0].kcal10 == 3750 && !strcmp(g_s[1].name, "Nass B"),
+          "erster Start von 1.6.0: Meine Sorten aus den Futterlisten der Naepfe uebernommen");
     CHECK(host_blob("p0", 0) >= 0 && host_blob("t0", 0) >= 0 && host_blob("f0", 0) >= 0,
           "t0/f0 geschrieben, p0 bleibt (1.4.x findet seine Daten nach einem Rueckfall des Updates)");
     reboot();
@@ -181,6 +185,35 @@ int main(void)
     pets_set_food(0, 0, (uint32_t)(day0 + 3600 * 2), 3500, "Wechsel korrigiert");   // within 10 min of 02:00: correction
     pets_summary(&s);
     CHECK(s.pet[0].kcal10 == 400 + 700 + 350, "Futter korrigiert: alte Mahlzeiten sofort neu gerechnet");
+
+    // ---- own sorts ("Meine Sorten")
+    while (sorts()) pets_sort_delete(g_s[0].name);
+    CHECK(pets_sort_save("Huhn", 3800) && pets_sort_save("Lachs", 900) && pets_sort_save("Huhn", 3900) &&
+          sorts() == 2 && !strcmp(g_s[0].name, "Huhn") && g_s[0].kcal10 == 3900, "Sorte gespeichert; gleicher Name: neue kcal statt Doppel");
+    CHECK(!pets_sort_save("", 3000) && !pets_sort_save("x", 0) && !pets_sort_save("x", 9001) && !pets_sort_save("a\nb", 3000) &&
+          !pets_sort_save("0123456789012345678901234567890123456789", 3000) && sorts() == 2, "ungueltige Sorte abgelehnt");
+    char nm[8];
+    for (int i = 2; i < PETS_SORTS; i++) { snprintf(nm, sizeof nm, "S%d", i); pets_sort_save(nm, 1000); }
+    CHECK(sorts() == PETS_SORTS && !pets_sort_save("zu viel", 1000) && pets_sort_save("Lachs", 950), "Liste voll: neue Sorte abgelehnt, vorhandene aenderbar");
+    reboot();
+    CHECK(sorts() == PETS_SORTS && g_s[1].kcal10 == 950, "Sorten nach Neustart da");
+    CHECK(pets_sort_delete("Huhn") && !pets_sort_delete("Huhn") && sorts() == PETS_SORTS - 1 && !strcmp(g_s[0].name, "Lachs"), "Sorte geloescht");
+    while (sorts()) pets_sort_delete(g_s[0].name);
+    reboot();
+    CHECK(sorts() == 0, "leere Liste bleibt leer (keine neue Uebernahme aus den Naepfen)");
+    nvs_erase_key(0, "sorts");
+    for (int d = 0; d < PETS_FEEDERS; d++) pets_food_clear(d);
+    pets_set_food(3, 0, 5000, 3750, "Richtwert trocken");
+    pets_set_food(3, 0, 9000, 2000, "Mix: Huhn 50 % + Lachs 50 %");
+    pets_set_food(3, 1, 7000, 800, "Pastete");
+    pets_set_food(3, 1, 8000, 0, "ohne kcal");
+    pets_set_food(2, 0, 6000, 3000, "Trocken alt");
+    reboot();
+    CHECK(sorts() == 2 && !strcmp(g_s[0].name, "Pastete") && !strcmp(g_s[1].name, "Trocken alt"), "Uebernahme: neueste zuerst, ueber alle Naepfe");
+    bool clean = true;
+    for (int i = 0; i < sorts(); i++) clean = clean && strncmp(g_s[i].name, "Richtwert", 9) && strncmp(g_s[i].name, "Mix", 3) && strcmp(g_s[i].name, "ohne kcal");
+    CHECK(clean, "Uebernahme ohne Richtwerte, Mischungen und Futter ohne kcal");
+    pets_food_clear(3);
 
     // profiles
     CHECK(pets_set_profile(1, PET_DOG, 18000, 160, 0) && pets_goal(1) == kcal_goal(18000, 160) &&

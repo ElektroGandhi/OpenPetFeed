@@ -71,41 +71,82 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
   check(await pg.isVisible('[data-act="food-setup"]'), 'ohne Futter: Startseite bittet um „Futter eintragen“');
   await pg.click('[data-act="food-setup"]'); await pg.waitForTimeout(400);
   await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
-  const n0 = await pg.$$eval('#fl [data-pick]', l => l.length);
-  await pg.fill('#fq', 'royal'); await pg.waitForTimeout(200);
-  const hits = await pg.$$eval('#fl [data-pick]', l => l.map(x => x.textContent));
-  check(n0 > 3 && hits.length && hits.every(h => /royal/i.test(h)), `Datenbank: ${n0} Katzen-Trockenfutter, Suche „royal“ findet ${hits.length}`);
-  await pg.fill('#fq', ''); await pg.waitForTimeout(150);
-  await pg.click('#fl [data-pick]'); await pg.waitForTimeout(700);
+  let sh = await pg.textContent('.sheet');
+  check(/Noch keine eigene Sorte/.test(sh) && await pg.$$eval('[data-guide]', l => l.map(x => x.textContent)).then(t => t.length === 2 && /375 kcal/.test(t[0]) && /77 kcal/.test(t[1])),
+        'Futter-Fenster ohne Datenbank: Meine Sorten leer, Richtwerte Katze trocken 375 / nass 77');
+  const box = id => pg.$eval(id, e => e.getBoundingClientRect().top);
+  check(await pg.$eval('.sheet', e => e.getBoundingClientRect().top >= 0 && e.scrollHeight >= e.clientHeight), 'Fenster ragt nicht über den Bildschirm (scrollt innen)');
+  await pg.click('summary:has-text("Bestandteilen")'); await pg.click('summary:has-text("früher")'); await pg.waitForTimeout(100);
+  await pg.focus('#fn');
+  check(await pg.$eval('.sheet', e => e.getBoundingClientRect().top >= 0) && await pg.$eval('#fn', e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }),
+        'alles aufgeklappt: Fenster bleibt im Bildschirm, das Namensfeld ist sichtbar');
+  check(await box('#fn') < await box('[data-guide="0"]') && await box('#fn') < await box('[data-act="food-own"]'), 'Name steht direkt über kcal und Speichern, vor den Richtwerten');
+  await pg.fill('#fn', 'Trocken Huhn'); await pg.fill('#fk', '390');
+  await pg.click('[data-act="food-own"]'); await pg.waitForTimeout(800);
   s = await board();
-  check(s.food[0].length === 1 && s.food[0][0].kcal >= 280 && s.food[0][0].kcal <= 480, `Futter links an Napf 1: ${JSON.stringify(s.food[0][0])}`);
+  check(s.food[0].length === 1 && s.food[0][0].kcal === 390 && s.food[0][0].name === 'Trocken Huhn' && s.sorts.length === 1 && s.sorts[0].name === 'Trocken Huhn',
+        `neue Sorte: links eingefüllt und in Meine Sorten gemerkt (${JSON.stringify(s.sorts)})`);
   await pg.click('[data-food="1"]'); await pg.waitForTimeout(300);
-  await pg.click('details summary'); await pg.waitForTimeout(100);
+  check(/Trocken Huhn/.test(await pg.textContent('[data-sort="0"]')), 'Meine Sorten zeigt die gemerkte Sorte');
+  await pg.click('summary:has-text("Bestandteilen")'); await pg.waitForTimeout(100);
   await pg.fill('#fn', 'Nassfutter Huhn');
   for (const [id, v] of [['pp', '11'], ['pf', '5'], ['pi', '0,5'], ['pa', '2'], ['pw', '80']]) await pg.fill('#' + id, v);
   await pg.waitForTimeout(100);
   check(await pg.inputValue('#fk') === '86' && /86 kcal/.test(await pg.textContent('#fcalc')),
         'eigenes Futter: aus 11 % Protein, 5 % Fett, 0,5 % Faser, 2 % Asche, 80 % Feuchte -> 86 kcal/100 g (FEDIAF)');
-  await pg.click('[data-act="food-own"]'); await pg.waitForTimeout(700);
+  await pg.click('[data-act="food-own"]'); await pg.waitForTimeout(800);
   s = await board();
-  check(s.food[1].length === 1 && s.food[1][0].kcal === 86 && s.food[1][0].name === 'Nassfutter Huhn', 'eigenes Futter rechts am Board gespeichert');
+  check(s.food[1].length === 1 && s.food[1][0].kcal === 86 && s.food[1][0].name === 'Nassfutter Huhn' && s.sorts.length === 2, 'eigenes Futter rechts am Board gespeichert, 2 Sorten gemerkt');
+  // ein Tipp auf eine gemerkte Sorte reicht
+  await pg.click('[data-food="1"]'); await pg.waitForTimeout(300);
+  await pg.click('[data-sort="0"]'); await pg.waitForTimeout(800);
+  s = await board();
+  check(s.food[1][s.food[1].length - 1].name === 'Trocken Huhn', 'ein Tipp auf „Trocken Huhn“ füllt rechts ein');
+  // Mischung: höchstens 4 Sorten, zusammen 100 %, kcal nach Gewichtsanteil
+  await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
+  await pg.click('[data-fmode="mix"]'); await pg.waitForTimeout(150);
+  await pg.selectOption('[data-mixsel="0"]', '0'); await pg.selectOption('[data-mixsel="1"]', '1');
+  await pg.fill('[data-mixpct="0"]', '60'); await pg.fill('[data-mixpct="1"]', '30'); await pg.waitForTimeout(100);
+  check(/Zusammen 90 %/.test(await pg.textContent('#mixsum')), 'Mischung: Summe 90 % wird angemahnt');
+  const before = (await board()).food[0].length;
+  await pg.click('[data-act="food-mix"]'); await pg.waitForTimeout(500);
+  check((await board()).food[0].length === before, 'Mischung mit 90 % wird nicht gespeichert');
+  await pg.fill('[data-mixpct="1"]', '40'); await pg.waitForTimeout(100);
+  check(/268,4 kcal/.test(await pg.textContent('#mixsum')), `Mischung 60 % × 390 + 40 % × 86 = 268,4 kcal (${await pg.textContent('#mixsum')})`);
+  for (let i = 0; i < 2; i++) { await pg.click('[data-mixadd]'); await pg.waitForTimeout(100); }
+  check(await pg.$$eval('[data-mixsel]', l => l.length) === 4 && !(await pg.$('[data-mixadd]')), 'Mischung: höchstens 4 Sorten');
+  await pg.click('[data-mixdel="3"]'); await pg.click('[data-mixdel="2"]'); await pg.waitForTimeout(100);
+  await pg.click('[data-act="food-mix"]'); await pg.waitForTimeout(800);
+  s = await board();
+  const mx = s.food[0][s.food[0].length - 1];
+  check(mx.kcal === 268.4 && /^Mix: \S.*\S 60 % \+ \S.*\S 40 %$/.test(mx.name) && !/  /.test(mx.name) && new TextEncoder().encode(mx.name).length <= 39, `Mischung eingefüllt: ${JSON.stringify(mx)}`);
+  // Sorte aus Meine Sorten löschen (zweimal tippen), der Verlauf bleibt
+  await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
+  await pg.click('[data-fmode="one"]'); await pg.waitForTimeout(150);
+  await pg.click('[data-sortdel="1"]'); await pg.waitForTimeout(300);
+  check((await board()).sorts.length === 2, 'Sorte löschen: erster Tipp löscht noch nichts');
+  await pg.click('[data-sortdel="1"]'); await pg.waitForTimeout(700);
+  s = await board();
+  check(s.sorts.length === 1 && s.food[1].some(f => f.name === 'Nassfutter Huhn'), 'zweiter Tipp: Sorte weg, Futterverlauf rechts unverändert');
+  await pg.click('.sheet [data-act="close"]'); await pg.waitForTimeout(150);
   // Futterverlauf: Wechsel mit Datum in der Vergangenheit, dann den falschen Eintrag löschen (zweimal tippen)
   const past = new Date(); past.setDate(past.getDate() - 3); past.setHours(8, 0, 0, 0);
   await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
+  await pg.click('summary:has-text("früher")'); await pg.waitForTimeout(100);
   await pg.fill('#fsince', localInput(past));
-  await pg.click('#fl [data-pick] >> nth=1'); await pg.waitForTimeout(800);
+  await pg.click('[data-guide="0"]'); await pg.waitForTimeout(1500);   // the refresh after saving must be done before the first tap
   s = await board();
   const since = Math.round(past.getTime() / 1000);
-  check(s.food[0].length === 2 && s.food[0][0].since === since && s.food[0][1].since > since,
+  check(s.food[0].length === 3 && s.food[0][0].since === since && s.food[0][0].name === 'Richtwert trocken' && s.food[0][1].since > since,
         `Futterwechsel mit Datum (vor 3 Tagen, 8 Uhr) einsortiert: ${s.food[0].map(f => f.since).join(', ')}`);
   const rows = await pg.$$eval('[data-fdel^="0:"]', l => l.length);
   const dstr = past.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' });
-  check(rows === 2 && (await main()).includes(`seit ${dstr}, 08:00 Uhr`) && /jetzt/.test(await main()), `Verlauf links zeigt 2 Einträge, einer „seit ${dstr}, 08:00 Uhr“`);
+  check(rows === 3 && (await main()).includes(`seit ${dstr}, 08:00 Uhr`) && /jetzt/.test(await main()), `Verlauf links zeigt 3 Einträge, einer „seit ${dstr}, 08:00 Uhr“`);
   await pg.click(`[data-fdel="0:${since}"]`); await pg.waitForTimeout(400);
-  check((await board()).food[0].length === 2 && /Nochmal tippen/.test(await pg.textContent(`[data-fdel="0:${since}"]`)), 'Löschen: erster Tipp löscht noch nichts');
+  check((await board()).food[0].length === 3 && /Nochmal tippen/.test(await pg.textContent(`[data-fdel="0:${since}"]`)), 'Löschen: erster Tipp löscht noch nichts');
   await pg.click(`[data-fdel="0:${since}"]`); await pg.waitForTimeout(800);
   s = await board();
-  check(s.food[0].length === 1 && s.food[0][0].since !== since, 'Löschen: zweiter Tipp entfernt den Eintrag am Board');
+  check(s.food[0].length === 2 && s.food[0][0].since !== since, 'Löschen: zweiter Tipp entfernt den Eintrag am Board');
   // Tagesziel
   await pg.fill('[data-pet="weight"][data-p="0"]', '4,5'); await pg.press('[data-pet="weight"][data-p="0"]', 'Tab'); await pg.waitForTimeout(600);
   await pg.selectOption('[data-pet="factor"][data-p="0"]', '120'); await pg.waitForTimeout(700);
@@ -117,30 +158,34 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
   check(/· \d+ kcal/.test(await main()), 'Verlauf: kcal je Mahlzeit');
   await tab('insights');
   check(/Ø Kalorien pro Tag/.test(await main()), 'Einblicke: Kalorien-Kachel');
-  // Hund: Aussehen und Futtersuche wechseln
+  // Hund: Aussehen und Richtwerte wechseln
   await tab('feeder');
   await pg.click('[data-species="dog"][data-p="0"]'); await pg.waitForTimeout(900);
   s = await board();
   check(s.pets[0].species === 'dog' && await pg.getAttribute('html', 'data-look') === 'dog' && (await pg.title()) === 'OpenDogFeed', 'Hund gewählt: Board, Hunde-Look, Titel');
   await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
-  check(/Hundefutter wird angezeigt/.test(await pg.textContent('.sheet')), 'Futtersuche zeigt jetzt Hundefutter');
+  check(/347 kcal/.test(await pg.textContent('[data-guide="0"]')) && /90 kcal/.test(await pg.textContent('[data-guide="1"]')), 'Hund: Richtwerte trocken 347 / nass 90');
   await pg.click('.sheet [data-act="close"]'); await pg.waitForTimeout(150);
   await pg.click('[data-act="pair"]'); await pg.waitForTimeout(500);
   check((await board()).log.includes('pair') && /Koppeln läuft/.test(await main()), 'weiteren Napf koppeln: Board öffnet das Koppeln');
   // zweites Tier (Katze): gemischter Look, Seite „Alle“ erscheint; löschen mit zwei Tipps
   check(!(await pg.isVisible('nav button[data-tab="alle"]')), 'ein Tier: keine Seite „Alle“');
   await pg.click('[data-act="pet-new"]'); await pg.waitForTimeout(200);
-  await pg.fill('#nm', 'Kira'); await pg.click('[data-newsp="cat"]'); await pg.click('[data-act="save-name"]'); await pg.waitForTimeout(900);
+  await pg.click('[data-newsp="cat"]');
+  check(await pg.getAttribute('#nm', 'placeholder') === 'Milow', 'neues Tier: Feld zeigt den Standardnamen Milow (Katze)');
+  await pg.click('[data-newsp="dog"]');
+  check(await pg.getAttribute('#nm', 'placeholder') === 'Aayla', 'Hund gewählt: Standardname Aayla');
+  await pg.click('[data-newsp="cat"]'); await pg.click('[data-act="save-name"]'); await pg.waitForTimeout(900);
   s = await board();
-  check(s.pets[1] && s.pets[1].name === 'Kira' && s.pets[1].species === 'cat' && await pg.getAttribute('html', 'data-look') === 'mix',
-        'zweites Tier Kira (Katze) angelegt: gemischter Look');
+  check(s.pets[1] && s.pets[1].name === 'Milow' && s.pets[1].species === 'cat' && await pg.getAttribute('html', 'data-look') === 'mix',
+        'zweites Tier ohne Namen (Katze) heißt Milow: gemischter Look');
   check(await pg.isVisible('nav button[data-tab="alle"]'), 'zwei Tiere: Seite „Alle“ in der Leiste');
   await pg.click('[data-act="pet-del"][data-p="1"]'); await pg.waitForTimeout(400);
   check((await board()).pets[1], 'Tier löschen: erster Tipp löscht noch nichts');
   await pg.click('[data-act="pet-del"][data-p="1"]'); await pg.waitForTimeout(900);
   s = await board();
   check(!s.pets[1] && s.log.includes('pet_delete') && !(await pg.isVisible('nav button[data-tab="alle"]')) && await pg.getAttribute('html', 'data-look') === 'dog',
-        'zweiter Tipp: Kira gelöscht, „Alle“ wieder weg, Hunde-Look');
+        'zweiter Tipp: Milow gelöscht, „Alle“ wieder weg, Hunde-Look');
   // Kalorien wieder aus: nirgends Kalorien oder Futterauswahl
   await pg.click('[data-toggle="kcal_on"]'); await pg.waitForTimeout(900);
   check((await board()).settings.kcal_on === false && !(await pg.$('[data-food]')) && !(await pg.$('[data-pet="goal"]')), 'Kalorien aus: Futter und Tagesziel verschwinden');

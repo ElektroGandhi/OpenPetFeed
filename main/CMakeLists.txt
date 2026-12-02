@@ -6,7 +6,7 @@ idf_component_register(SRCS "main.c" "board.c" "radio.c" "surepet_proto.c" "hub.
                                 app_update fatfs sdmmc esp_driver_sdspi
                                 esp_lcd_jd9853 esp_lcd_touch_axs5106
                        EMBED_FILES "../web/index.html" "../web/manifest.webmanifest"
-                                   "../web/icon-180.png" "../web/icon-512.png" "../web/futter.json")
+                                   "../web/icon-180.png" "../web/icon-512.png")
 
 # The eye renderer runs per pixel on a CPU without FPU: always optimise it for speed,
 # also in debug builds (-Og would make it ~3x slower and the animation choppy).

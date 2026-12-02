@@ -1,4 +1,4 @@
-// Name and photo of each animal (one per feeder, index = feeder index), stored on the board so every phone sees
+// Name and photo of each animal (index = animal 0..3, since 1.5.0 independent of the feeders), stored on the board so every phone sees
 // the same animals. Animal 1 keeps the storage of the single-cat firmware (name key "name", partition "photo").
 //   name  : NVS "cat"/"name" (UTF-8, up to CATINFO_NAME_MAX-1 bytes)
 //   photo : partition "photo" (128 KB or more) with two slots each for the 96x96 thumbnail of the display
@@ -12,7 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define CATINFO_PETS 4                // one animal per feeder (index = feeder index)
+#define CATINFO_PETS 4                // animals (since 1.5.0 not tied to a feeder)
 #define CATINFO_NAME_MAX 49           // 48 bytes UTF-8 (24 characters with umlauts) + NUL
 #define CATINFO_THUMB_W 96
 #define CATINFO_THUMB_H 96

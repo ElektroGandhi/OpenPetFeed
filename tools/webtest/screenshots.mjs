@@ -27,8 +27,8 @@ for (const scheme of ['light', 'dark']) {
   await pg.screenshot({ path: `${outdir}/${scheme}-profil.png` });
   await ctx.close();
 }
-// since 1.4.0: a dog household, cat + dog (neutral look with feeder selection), the food search. Served over
-// http (a page opened as a file may not load futter.json); without a board the app shows its demo households.
+// since 1.4.0: a dog household, cat + dog (neutral look with feeder selection), the food sheet. Served over
+// http; without a board the app shows its demo households.
 const http = await import('http');
 const srv = http.createServer((q, r) => {
   const f = path.join(root, 'web', decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');

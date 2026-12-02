@@ -3,6 +3,22 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
+## 2.2.0 – 2026-12-02
+Firmware 1.6.0 (per WLAN installierbar). **Eigene Sorten statt Futterdatenbank, Mischungen, Standardnamen.**
+- **Futterdatenbank entfernt** (`web/futter.json`, `tools/futter/`): Im Alltag füllt man fast immer dasselbe Futter ein.
+  Geblieben sind die Richtwerte für trocken und nass (Katze 375/77, Hund 347/90 kcal je 100 g).
+- **Meine Sorten:** Eine Sorte wird einmal von der Packung eingetragen (kcal oder Bestandteile) und liegt danach auf dem
+  Board (bis zu 16, alle Handys sehen sie); einmal Antippen füllt sie ein. Der erste Start von 1.6.0 übernimmt die Sorten,
+  die schon in den Näpfen eingetragen sind. Neu: `/api/sorts`.
+- **Mischung:** bis zu 4 Sorten je Schale, Anteil nach Gewicht in Prozent (zusammen 100 %); die App rechnet die kcal
+  je 100 g und trägt die Mischung als „Mix: Huhn 60 % + Lachs 40 %“ in den Futterverlauf ein.
+- **Futter-Fenster neu geordnet:** Meine Sorten oben, darunter Name und kcal einer neuen Sorte direkt über „Speichern“,
+  der frühere Zeitpunkt eingeklappt. Fehler behoben: ein hohes Fenster ragte über den oberen Bildschirmrand, das
+  Namensfeld war dann nicht erreichbar; Fenster scrollen jetzt innen.
+- **Tier ohne Namen:** Ein Hund heißt Aayla, eine Katze Milow (vergeben: „Milow 2“ …), in der App und am Board.
+- Tests: Sortenliste in `tools/test_pets.sh`, Futter-Fenster, Mischung und Standardnamen in `tools/webtest/test_tiere.mjs`;
+  `tools/check_docs.py` prüft die Richtwerte statt der Datenbank.
+
 ## 2.1.1 – 2026-12-02
 Firmware 1.5.1 (per WLAN installierbar). **Mehr freier Arbeitsspeicher und ein Speicherwächter.**
 - **WLAN-Code aus dem Arbeitsspeicher in den Flash:** 46,5 KB mehr frei (IRAM 138 → 91 KB). Dazu 16 statt 32

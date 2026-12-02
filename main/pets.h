@@ -38,6 +38,18 @@ typedef struct {
     pet_food_t food[2][PETS_FOOD_HIST];   // per bowl (big bowl: [0]), oldest first
 } feeder_food_t;
 
+// Own food sorts ("Meine Sorten", since 1.6.0): entered once, picked again with one tap, also as part of a mix.
+// The bowl history keeps its own copy of name and energy, so changing or deleting a sort changes no past meal.
+// NVS "pets"/"sorts". The first start of 1.6.0 fills it from the names already in the bowl histories.
+#define PETS_SORTS 16
+typedef struct {
+    uint16_t kcal10;               // kcal per 100 g * 10 (1..9000)
+    char name[PETS_FOOD_NAME];
+} pets_sort_t;
+int pets_sorts_get(pets_sort_t out[PETS_SORTS]);          // number of sorts, in the order they were saved
+bool pets_sort_save(const char *name, uint16_t kcal10);   // same name: new energy; else appended (full: false)
+bool pets_sort_delete(const char *name);
+
 void pets_init(void);               // after catinfo_init()
 void pets_get(int pet, pet_t *out);
 bool pets_set_profile(int pet, uint8_t species, uint16_t weight_g, uint8_t factor_pct, uint16_t goal_kcal);

@@ -12,8 +12,8 @@ Passwörter oder MQTT-Zugangsdaten unkenntlich machen.
 ## Änderungen
 1. Bauen: `idf.py build` muss ohne Warnungen aus `main/` durchlaufen.
 2. Tests, die ohne Board laufen: **`tools/run_tests.sh`** (alle auf einmal; Einzelheiten im README, Abschnitt
-   „Tests ohne Board“). Ohne LVGL und Chromium: `tools/run_tests.sh schnell`. Bei jedem Pull-Request läuft als CI der Teil, der ohne Compiler geht (`tools/run_tests.sh ci`:
-   Funkprotokoll und Doku); die übrigen Tests bitte lokal laufen lassen.
+   „Tests ohne Board“). Ohne LVGL und Chromium: `tools/run_tests.sh schnell`. CI: Gitea führt bei jedem Pull-Request `tools/run_tests.sh ci` aus
+   (Funkprotokoll und Doku), GitHub alle Tests außer dem Display-Simulator. Die übrigen Tests bitte lokal laufen lassen.
 3. Gehäuse: nur über den Generator (`hardware/gehaeuse/generator/`), nie die STL/3MF von Hand ändern; danach
    `wall_check.py`, `insertion_test.py` und `bambu/build_all.sh` laufen lassen.
 4. Die Regeln für Bedienung und Aussehen stehen in [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md) – bitte beachten

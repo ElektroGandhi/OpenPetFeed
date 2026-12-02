@@ -60,22 +60,13 @@ for f in files:
     if f.endswith(('.png', '.svg', '.gif')) and re.search(r'(?i)sure.?pet|surepet', f):
         err.append(f'Bild mit Markennamen: {f}')
 
-# 5. Futterdatenbank: Quelle und Lizenz genannt, jeder Eintrag plausibel (wie tools/futter/futter_bauen.py)
-import json
-try:
-    db = json.load(open('web/futter.json', encoding='utf-8'))
-    if 'ODbL' not in db.get('lizenz', '') or 'Open Pet Food Facts' not in db.get('quelle', ''):
-        err.append('web/futter.json: Quelle/Lizenz (Open Pet Food Facts, ODbL) fehlt')
-    rng = {'trocken': (280, 480), 'nass': (50, 160), 'snack': (150, 480)}
-    for f in db.get('futter', []):
-        lo, hi = rng.get(f.get('t'), (0, -1))
-        if f.get('a') not in ('katze', 'hund') or not lo <= f.get('k', 0) <= hi or not f.get('n'):
-            err.append(f'web/futter.json: unplausibler Eintrag {f}')
-    arten = {(f['a'], f['t']) for f in db.get('futter', []) if f.get('s') == 'richtwert'}
-    if not {('katze', 'trocken'), ('katze', 'nass'), ('hund', 'trocken'), ('hund', 'nass')} <= arten:
-        err.append('web/futter.json: Richtwerte für Katze/Hund trocken/nass fehlen')
-except (OSError, ValueError) as e:
-    err.append(f'web/futter.json nicht lesbar: {e}')
+# 5. Richtwerte der App (seit 2.2.0 statt der Futterdatenbank): Katze/Hund, trocken/nass, plausibel
+m = re.search(r"const GUIDE = \{ cat: \[\['Richtwert trocken', (\d+)\], \['Richtwert nass', (\d+)\]\], dog: \[\['Richtwert trocken', (\d+)\], \['Richtwert nass', (\d+)\]\] \}",
+              open('web/index.html', encoding='utf-8').read())
+if not m:
+    err.append('web/index.html: Richtwerte (GUIDE) für Katze/Hund trocken/nass fehlen')
+elif not (280 <= int(m[1]) <= 480 and 50 <= int(m[2]) <= 160 and 280 <= int(m[3]) <= 480 and 50 <= int(m[4]) <= 160):
+    err.append(f'web/index.html: Richtwerte unplausibel {m.groups()}')
 
 for e in err:
     print('FEHLER', e)

@@ -12,14 +12,14 @@
 | Eine große Schale (`/api/bowls`, Napf-Config `0x0c`) | Statistik, MQTT, Display-Simulator, Web-Test | **am echten Napf ungetestet** |
 | Chipnummer in jedem Verlaufseintrag, Namen je Chip | Statistik/MQTT/Web-Test mit fremdem Chip | im Betrieb noch nicht gesehen; 7 Byte → 15-stellige Nummer aus dem Heimtierausweis noch nicht entschlüsselt |
 | Firmware 1.2.0–1.3.0 (1.1.0 + Übergabe zusammengeführt) | alle PC-Tests grün (unten); **am echten Board per WLAN installiert und selbst bestätigt** (23.11.2026): Verlauf, Kopplung, Name, Chip erhalten. Ein erster Bau mit LVGL-Speicher aus dem Heap (`CONFIG_LV_MEM_CUSTOM`) hing in der Bilddrehung – der Rückfall griff, jetzt wieder der 48-KB-Pool | freien Heap im Dauerbetrieb beobachten (Konsole `status`) |
-| Mehrere Näpfe (bis 4), Tier je Napf, Fotos von Tier 2–4 im Flash hinter den Partitionen | `test_catinfo.sh` (Fotos/Namen je Tier getrennt, über Neustart), `test_mqtt_ha.sh` (2 Näpfe, eigene Geräte und Topics), Display-Simulator (2. Napf), Web-Test `test_tiere.mjs` (Napf-Auswahl) | **mit einem zweiten echten Napf ungetestet** (keiner vorhanden); Anmelden des Foto-Bereichs `esp_partition_register_external` am Board |
-| Kalorien, Futterdatenbank | `test_kcal.sh` (Board = App, 128 Fälle, am Fehlerfall geprüft), `check_docs.py` (jeder Datenbank-Eintrag plausibel), `test_tiere.mjs` (Futter wählen, eigenes Futter mit Formel, Ziel 260 kcal) | Werte gegen echte Packungen von Milows Futter |
+| Mehrere Näpfe (bis 4), Tiere getrennt von den Näpfen (Zuordnung nach Chip), Fotos von Tier 2–4 im Flash hinter den Partitionen | `test_catinfo.sh` (Fotos/Namen je Tier getrennt, über Neustart), `test_mqtt_ha.sh` (2 Näpfe, eigene Geräte und Topics), Display-Simulator (2. Napf), Web-Test `test_tiere.mjs` (Napf-Auswahl) | **mit einem zweiten echten Napf ungetestet** (keiner vorhanden); Anmelden des Foto-Bereichs `esp_partition_register_external` am Board |
+| Kalorien, Meine Sorten, Mischung | `test_kcal.sh` (Board = App, 128 Fälle, am Fehlerfall geprüft), `test_pets.sh` (Sortenliste: speichern, voll, löschen, Übernahme aus den Näpfen), `check_docs.py` (Richtwerte plausibel), `test_tiere.mjs` (Sorte eintragen und mit einmal Antippen wählen, Formel, Mischung 60/40 = 268,4 kcal, höchstens 4 Sorten, Fenster passt auf den Bildschirm, Ziel 260 kcal) | Werte gegen echte Packungen von Milows Futter |
 | Display-Sperre (5 s halten, Countdown), Augen je Napf wischen | Display-Simulator (Countdown, Name beim Wechsel, keine abgeschnittenen Texte) | Bedienung am echten Touch: Schwelle 15 px gegen Wischen, Gefühl der 5 s |
 | Display-Oberfläche | `tools/display_sim` (echte `ui_hub.c` mit LVGL am PC): alle Seiten, keine abgeschnittenen Texte | Ablesbarkeit am echten Display, Touch |
 | Augen | `tools/eye_preview.c`: alle Zustände; Rechenzeit gemessen (≈ 1,7 Mio. Befehle je Auge am PC) | Bildrate am C6, Lage hinter der Brille (Vorzeichen in `eye_cx()`) |
 | Statistik, Lieblingsschale | `tools/test_catstats.sh`: Display = Formeln der Web-App, auch mit Zufallsverläufen aus `tools/gen_catstats_events.py` (große Schale, fremde Chips) | – |
 | Name/Foto/Chip-Speicher | `tools/test_catinfo.sh`: A/B-Plätze, Abbruch, Stromausfall an jeder Stelle, 128-KB- und 256-KB-Partition, Chip → Tier, Übernahme aus 1.4 | – |
-| Tiere, Futterverlauf | `tools/test_pets.sh`: Übernahme aus 1.4, Futterverlauf sortiert/Korrektur/Löschen, kcal je Tier nach Chip an mehreren Näpfen, Cache | – |
+| Tiere, Futterverlauf, „Meine Sorten“ | `tools/test_pets.sh`: Übernahme aus 1.4, Futterverlauf sortiert/Korrektur/Löschen, kcal je Tier nach Chip an mehreren Näpfen, Cache, „Meine Sorten“ (speichern, voll bei 16, löschen, Übernahme aus den Näpfen) | – |
 | MQTT | `tools/test_mqtt_ha.sh`: Discovery, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients | echter Broker, Home Assistant |
 | Web-App | `tools/webtest/run.sh`: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen; `test_neu.mjs`: Speicher, Firmware-Update, große Schale, Chips; `test_tiere.mjs`: Hund/Katze, Futter, Kalorien, Kontrast im Hunde- und Misch-Look hell/dunkel | Safari/iPhone als Home-Bildschirm-App |
 | Gehäuse (Steckteile) | Wandstärken (`wall_check.py`), Einsteck-Simulation + Dehnung, keine Überschneidung Steckteil/Grundkörper außer den gewollten Quetschrippen, Stützen nicht in Hohlräumen (`bambu/support_check.py`), Bambu Studio slict alle 4 P1S-Projekte | **gedruckt und zusammengebaut (30.11.2026, Fotos im README)** – Passungen im Einzelnen noch nicht ausgewertet |
@@ -49,13 +49,13 @@
    Countdown am echten Touch, Futter eintragen, Kalorien am Display = App, später einen zweiten Napf koppeln.
    1.4.1 ändert nur die eingebettete App (Hundebilder), Aufspielen nur nötig, wenn ein Hund eingetragen ist.
 
-1. Firmware 1.3.1 läuft auf dem Board (25.11.2026, per WLAN). Freien Heap im Dauerbetrieb beobachten (Konsole `status`;
+1. Firmware 1.3.1 lief ab 25.11.2026 auf dem Board (per WLAN). Freien Heap im Dauerbetrieb beobachten (Konsole `status`;
    beim Start war er im Übergabe-Stand kurz ≈ 3 KB), Augen, Statistik-Seite, Web-App und MQTT ansehen.
 2. Chipnummer im Betrieb bestätigen und die 7 Byte in die 15-stellige Nummer aus dem Heimtierausweis übersetzen.
 3. SD-Karte (FAT32) testen: Archiv an, Update per Datei auf der Karte.
 4. Große Schale am echten Napf: umstellen, leere Schale tarieren.
 5. Zielgewicht/Schließverzögerung: nach „Batterien kurz raus“ im `/api/log` nachsehen, was der Napf meldet.
-6. Gehäuse drucken, Passungen (Brille, Hals, USB-Einsatz) prüfen, ggf. Überdeckungen in `build3.py` anpassen.
+6. USB-Halbschalen (seit 1.5.0) drucken, Passungen (Brille, Hals, USB-Einsatz) prüfen, ggf. Überdeckungen in `build3.py` anpassen.
 7. Lage der Augen hinter der Brille prüfen (`EYE_CASE_SHIFT`, Vorzeichen in `eye_cx()`).
 8. Protokoll: Schlüssel-Bytes 34/38 der FW 406 unsicher, ab Byte 42 unbekannt (lange Nachrichten nur teilweise
    lesbar); Napf-Nachrichten 10/11/16 deuten (`PROTOKOLL.md`, Abschnitt „Abfragen am echten Napf“).

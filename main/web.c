@@ -56,7 +56,6 @@ EMBED(index_html)
 EMBED(manifest_webmanifest)
 EMBED(icon_180_png)
 EMBED(icon_512_png)
-EMBED(futter_json)
 
 // ---------------------------------------------------------------- helpers
 static esp_err_t send_json(httpd_req_t *req, cJSON *j)
@@ -194,7 +193,6 @@ static esp_err_t h_manifest(httpd_req_t *req)
 }
 static esp_err_t h_icon180(httpd_req_t *req) { return send_blob(req, "image/png", icon_180_png_start, icon_180_png_end, true); }
 static esp_err_t h_icon512(httpd_req_t *req) { return send_blob(req, "image/png", icon_512_png_start, icon_512_png_end, true); }
-static esp_err_t h_futter(httpd_req_t *req) { return send_blob(req, "application/json", futter_json_start, futter_json_end, true); }
 
 // ---------------------------------------------------------------- API
 static esp_err_t h_state(httpd_req_t *req)
@@ -244,7 +242,7 @@ static esp_err_t h_state(httpd_req_t *req)
         cJSON_AddItemToArray(pl, o);
     }
     cJSON_AddBoolToObject(j, "kcal_on", kon);
-    // changes with every change of names, photos, profiles, food or chips: the app reloads /api/cat and /api/food only then
+    // changes with every change of names, photos, profiles, food, own sorts or chips: the app reloads /api/cat and /api/food only then
     cJSON_AddNumberToObject(j, "v", catinfo_version() + pets_version() + catinfo_chips_version());
     cJSON_AddBoolToObject(j, "paired", have);
     cJSON_AddBoolToObject(j, "online", have && d.online);
@@ -576,6 +574,23 @@ static esp_err_t send_cat(httpd_req_t *req) { return send_cat_pet(req, query_pet
 
 static esp_err_t h_cat_get(httpd_req_t *req) { return send_cat(req); }
 
+// Name of a new animal without one: Aayla (dog) or Milow (cat), "Milow 2" ... when the name is taken
+static void default_name(bool dog, char *out, size_t n)
+{
+    const char *base = dog ? "Aayla" : "Milow";
+    for (int k = 1; k <= PETS_MAX + 1; k++) {
+        if (k == 1) snprintf(out, n, "%s", base); else snprintf(out, n, "%s %d", base, k);
+        bool taken = false;
+        for (int i = 0; i < PETS_MAX && !taken; i++) {
+            char other[CATINFO_NAME_MAX];
+            if (!catinfo_pet_exists(i)) continue;
+            catinfo_get_name(i, other, sizeof other);
+            taken = !strcmp(other, out);
+        }
+        if (!taken) return;
+    }
+}
+
 // POST /api/cat?pet=N  {pet? (-1 = new animal in the first free place), name?, species? ("cat"/"dog"), weight_g?,
 //                       factor_pct?, goal_set?}
 static esp_err_t h_cat_set(httpd_req_t *req)
@@ -587,10 +602,17 @@ static esp_err_t h_cat_set(httpd_req_t *req)
     cJSON *n = in ? cJSON_GetObjectItem(in, "name") : NULL;
     if (ok && cJSON_IsNumber(pj)) {
         pet = pj->valueint;
-        if (pet == -1) {   // new animal: needs a name
+        if (pet == -1) {   // new animal in the first free place; without a name: Aayla (dog) or Milow (cat)
             pet = -2;
             for (int i = 0; i < PETS_MAX && pet < 0; i++) if (!catinfo_pet_exists(i)) pet = i;
-            ok = pet >= 0 && cJSON_IsString(n) && n->valuestring[0];
+            ok = pet >= 0 && (!n || cJSON_IsString(n));
+            if (ok && (!n || !n->valuestring[0])) {
+                cJSON *s0 = cJSON_GetObjectItem(in, "species");
+                char dn[CATINFO_NAME_MAX];
+                default_name(cJSON_IsString(s0) && !strcmp(s0->valuestring, "dog"), dn, sizeof dn);
+                ok = catinfo_set_name(pet, dn);
+                n = NULL;
+            }
             if (ok) pets_clear(pet);
         } else ok = pet >= 0 && pet < PETS_MAX;
     }
@@ -673,6 +695,40 @@ static esp_err_t h_food_set(httpd_req_t *req)
     cJSON_Delete(in);
     if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Futter ungueltig");
     return send_food(req, dev);
+}
+
+// Own food sorts: GET -> {v, max, sorts: [{name, kcal}]}; POST {name, kcal} saves (same name: new kcal), {delete: name}
+static esp_err_t send_sorts(httpd_req_t *req)
+{
+    static pets_sort_t s[PETS_SORTS];   // httpd runs one request at a time; RAM is tight
+    int n = pets_sorts_get(s);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "v", pets_version());
+    cJSON_AddNumberToObject(j, "max", PETS_SORTS);
+    cJSON *arr = cJSON_AddArrayToObject(j, "sorts");
+    for (int i = 0; i < n; i++) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "name", s[i].name);
+        cJSON_AddNumberToObject(o, "kcal", s[i].kcal10 / 10.0);
+        cJSON_AddItemToArray(arr, o);
+    }
+    return send_json(req, j);
+}
+
+static esp_err_t h_sorts_get(httpd_req_t *req) { return send_sorts(req); }
+
+static esp_err_t h_sorts_set(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *del = in ? cJSON_GetObjectItem(in, "delete") : NULL;
+    cJSON *fn = in ? cJSON_GetObjectItem(in, "name") : NULL, *k = in ? cJSON_GetObjectItem(in, "kcal") : NULL;
+    bool ok;
+    if (del) ok = cJSON_IsString(del) && pets_sort_delete(del->valuestring);
+    else ok = cJSON_IsString(fn) && cJSON_IsNumber(k) && k->valuedouble > 0 && k->valuedouble <= 900 &&
+              pets_sort_save(fn->valuestring, (uint16_t)(k->valuedouble * 10 + 0.5));
+    cJSON_Delete(in);
+    if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Sorte ungueltig oder Liste voll");
+    return send_sorts(req);
 }
 
 // Pairing a further feeder from the app: POST {"seconds": 120} (0 = close)
@@ -1039,7 +1095,8 @@ void web_start(void)
         {.uri = "/api/pet/delete", .method = HTTP_POST, .handler = h_pet_delete},
         {.uri = "/api/food", .method = HTTP_GET, .handler = h_food_get},
         {.uri = "/api/food", .method = HTTP_POST, .handler = h_food_set},
-        {.uri = "/futter.json", .method = HTTP_GET, .handler = h_futter},
+        {.uri = "/api/sorts", .method = HTTP_GET, .handler = h_sorts_get},
+        {.uri = "/api/sorts", .method = HTTP_POST, .handler = h_sorts_set},
         {.uri = "/mqtt", .method = HTTP_GET, .handler = h_mqtt_page},
         {.uri = "/mqtt", .method = HTTP_POST, .handler = h_mqtt_save},
         {.uri = "/wifi", .method = HTTP_GET, .handler = h_setup_page},

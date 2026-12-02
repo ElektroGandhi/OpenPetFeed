@@ -19,6 +19,7 @@ board = {'v': 0, 'log': [], 'down': False, 'pairing': 0, 'forgot': []}
 PETS = {}                                   # pet -> {name, species, weight_g, factor_pct, goal_set, jpg, thumb}
 FOOD = {d: [[], []] for d in range(4)}      # feeder -> [[left], [right]] of {since, kcal, name}, oldest first
 CHIPS = []                                  # [{chip, pet}]
+SORTS = []                                  # own food sorts [{name, kcal}] (/api/sorts, at most 16)
 DEVS = {0: dict(STATE0)}                    # paired feeders
 EVENTS = [{'t': now - 3600 * h, 'dev': 0, 'action': 1, 'secs': 40 + h, 'l_from': 40, 'l_to': 36, 'r_from': 30, 'r_to': 29} for h in range(1, 6)]
 if os.environ.get('OCF_MOCK_CHIPS'):
@@ -111,7 +112,7 @@ def state(dev):
     kon = SETTINGS['kcal_on']
     j = {'dev': dev, 'devs': [{'dev': d, 'online': True, 'pets': sorted(devs[d]['pets'])} for d in sorted(DEVS)], 'pets': [], 'kcal_on': kon,
          'pairing': board['pairing'], 'now': int(time.time()),
-         'v': zlib.crc32(json.dumps([PETS, CHIPS, FOOD], sort_keys=True, default=str).encode())}   # like the board: changes with every change
+         'v': zlib.crc32(json.dumps([PETS, CHIPS, FOOD, SORTS], sort_keys=True, default=str).encode())}   # like the board: changes with every change
     for p in sorted(pets):
         x = pets[p]
         o = {'pet': p, 'name': PETS[p]['name'], 'species': PETS[p]['species'], 'photo': bool(PETS[p]['jpg']), 'g_today': x['g10'] / 10,
@@ -123,7 +124,9 @@ def state(dev):
     return j
 def food(dev): return {'dev': dev, 'v': board['v'], 'food': FOOD[dev]}
 def food_set(dev, b, since, kcal, name):   # pets_set_food: within 10 min = correction, full = the oldest goes
-    if not since: since = int(time.time())
+    if not since:   # "from now on": always the newest entry (main/pets.c pets_set_food)
+        since = int(time.time())
+        if FOOD[dev][b] and since < FOOD[dev][b][-1]['since'] + 600: since = FOOD[dev][b][-1]['since'] + 600
     l = [f for f in FOOD[dev][b] if abs(f['since'] - since) >= 600]
     if len(l) >= 10: l = l[1:]
     l.append({'since': since, 'kcal': round(kcal * 10) / 10, 'name': name})
@@ -156,12 +159,12 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/api/photo':
             x = PETS.get(self.q('pet', 0))
             return self.send(200, x['jpg'], 'image/jpeg') if x and x['jpg'] else self.send(404, b'kein Foto', 'text/plain')
-        if p == '/futter.json': return self.send(200, open(os.path.join(WEB, 'futter.json'), 'rb').read())
+        if p == '/api/sorts': return self.send(200, {'v': board['v'], 'max': 16, 'sorts': SORTS})
         if p == '/__board':   # pet 0 at the top (older tests), everything else below
             x = PETS.get(0) or NEW_PET()
             return self.send(200, {**cat(0), 'jpg_len': len(x['jpg']), 'thumb_len': len(x['thumb']), 'log': board['log'], 'food': FOOD[0],
                                    'foods': FOOD, 'pets': {k: cat(k) for k in PETS if exists(k)}, 'devs': sorted(DEVS),
-                                   'bowls': (DEVS.get(0) or STATE0)['bowls'], 'chips': chips_out(), 'settings': SETTINGS, 'build': STORAGE['build']})
+                                   'bowls': (DEVS.get(0) or STATE0)['bowls'], 'chips': chips_out(), 'sorts': SORTS, 'settings': SETTINGS, 'build': STORAGE['build']})
         fp = os.path.join(WEB, p.lstrip('/'))
         if os.path.isfile(fp): return self.send(200, open(fp, 'rb').read(), 'application/octet-stream')
         self.send(404, b'', 'text/plain')
@@ -172,10 +175,14 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/api/cat':
             j = json.loads(body or b'{}')
             pet = j['pet'] if isinstance(j.get('pet'), int) else self.q('pet', 0)
-            if pet == -1:   # new animal in the first free place, needs a name
+            if pet == -1:   # new animal in the first free place; without a name: Aayla (dog) / Milow (cat), "Milow 2" if taken
                 pet = next((i for i in range(4) if not exists(i)), -2)
-                if pet < 0 or not j.get('name'): return bad()
+                if pet < 0: return bad()
                 PETS[pet] = NEW_PET(); board['log'].append('new')
+                if not j.get('name'):
+                    base = 'Aayla' if j.get('species') == 'dog' else 'Milow'
+                    taken = {PETS[k]['name'] for k in PETS if k != pet and exists(k)}
+                    j['name'] = next(n for n in [base] + [f'{base} {k}' for k in range(2, 6)] if n not in taken)
             if not 0 <= pet < 4: return bad()
             x = PETS.setdefault(pet, NEW_PET())
             if 'name' in j:
@@ -208,6 +215,20 @@ class H(http.server.BaseHTTPRequestHandler):
                 if not isinstance(k, (int, float)) or not 0 <= k <= 900 or not isinstance(n, str) or len(n.encode()) >= 40: return bad(b'Futter ungueltig')
                 food_set(dev, b, int(j.get('since') or 0), k, n); board['log'].append('food')
             board['v'] += 1; return self.send(200, food(dev))
+        if p == '/api/sorts':   # pets_sort_save / pets_sort_delete
+            j = json.loads(body or b'{}')
+            if 'delete' in j:
+                if not any(s['name'] == j['delete'] for s in SORTS): return bad(b'Sorte ungueltig')
+                SORTS[:] = [s for s in SORTS if s['name'] != j['delete']]; board['log'].append('sort_delete')
+            else:
+                k, n = j.get('kcal'), j.get('name')
+                if not isinstance(k, (int, float)) or not 0 < k <= 900 or not isinstance(n, str) or not n or len(n.encode()) >= 40: return bad(b'Sorte ungueltig')
+                old = next((s for s in SORTS if s['name'] == n), None)
+                if old: old['kcal'] = round(k * 10) / 10
+                elif len(SORTS) >= 16: return bad(b'Liste voll')
+                else: SORTS.append({'name': n, 'kcal': round(k * 10) / 10})
+                board['log'].append('sort')
+            board['v'] += 1; return self.send(200, {'v': board['v'], 'max': 16, 'sorts': SORTS})
         if p == '/api/photo':
             kind, pet = ('thumb' if 'kind=thumb' in q else 'jpg'), self.q('pet', 0)
             if not exists(pet): return bad(b'kein Tier')

@@ -83,17 +83,22 @@
   --accent: #8fc19a; --accent-soft: #21332a; --ink: #a8d6b2; --btn: #8fc19a; --on-btn: #0f2015; --paw: rgba(143,193,154,.06); --shadow: none;
     --right: #ffa255; --right-soft: #3b2a1e; --right-ink: #ffb070;
 }
-/* feeder selector (more than one feeder) and food search */
+/* feeder selector (more than one feeder) and food lists */
 .devsel { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: none; }
 .devsel button { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 8px; min-height: 48px; border-radius: 999px;
   background: var(--card); border: 1px solid var(--line); color: var(--text); font: inherit; font-weight: 650; }
 .devsel button.on { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
 .devsel svg { width: 32px; height: 32px; flex: none; }
 .foodlist { max-height: 44vh; overflow-y: auto; margin: 8px 0 12px; }
-.foodlist button { display: block; width: 100%; text-align: left; padding: 12px 10px; min-height: 48px; border: 0; border-bottom: 1px solid var(--line);
+.foodlist button:not(.chip) { display: block; width: 100%; text-align: left; padding: 12px 10px; min-height: 48px; border: 0; border-bottom: 1px solid var(--line);
   background: transparent; color: var(--text); font: inherit; }
-.foodlist button small { display: block; color: var(--muted); font-size: .85rem; }
-.foodlist button b { float: right; margin-left: 8px; }
+.foodlist button:not(.chip) small { display: block; color: var(--muted); font-size: .85rem; }
+.foodlist button:not(.chip) b { float: right; margin-left: 8px; }
+.sortrow { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.sortrow > button:first-child { border-bottom: 0; flex: 1; }
+.sortrow .chip { align-self: center; flex: none; }
+.mixrow { display: grid; grid-template-columns: 1fr 5.5em 48px; gap: 6px; align-items: center; margin-bottom: 8px; }
+.mixrow .field { margin: 0; }
 .kcalbar { height: 14px; border-radius: 7px; background: var(--line); overflow: hidden; margin-top: 10px; }
 .kcalbar i { display: block; height: 100%; background: var(--btn); border-radius: 7px; }
 .grid3in { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
@@ -229,7 +234,9 @@ nav button[hidden] { display: none; }
 /* sheet + toast */
 .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 8; }
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; background: var(--card);
-  border-radius: 24px 24px 0 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto; }
+  border-radius: 24px 24px 0 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto;
+  /* never taller than the screen: a long sheet scrolls inside, its top (title, name field) stays reachable */
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
 .grab { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 14px; }
 .sheet h3 { font-size: 1.3rem; margin: 0 0 14px; }
 .sheet .btn { margin-top: 10px; }
@@ -383,18 +390,19 @@ function demoData() {
     chips.push({ chip: MILOW, name: 'Milow', pet: 0 });
     st(0, 60, 35);
     // the dry food changed five days ago: the history shows both, older meals keep the old food
-    foods[0] = [[{ since: t40, kcal: 375, name: 'Richtwert trocken (17 Sorten)' }, { since: change, kcal: 390, name: 'Trockenfutter Huhn' }],
-      [{ since: t40, kcal: 77, name: 'Richtwert nass (50 Sorten)' }]];
+    foods[0] = [[{ since: t40, kcal: 375, name: 'Richtwert trocken' }, { since: change, kcal: 390, name: 'Trockenfutter Huhn' }],
+      [{ since: t40, kcal: 77, name: 'Richtwert nass' }]];
   }
   if (hasDog) {
     const p = hasCat ? 1 : 0;
     pets.push({ pet: p, name: 'Aayla', species: 'dog', photo: false, v: 1, weight_g: 18000, factor_pct: 160, goal_set: 0 });
     chips.push({ chip: AAYLA, name: 'Aayla', pet: p });
     st(dogDev, 300, 280);
-    foods[dogDev] = [[{ since: t40, kcal: 347, name: 'Richtwert trocken (13 Sorten)' }], [{ since: t40, kcal: 90, name: 'Richtwert nass (6 Sorten)' }]];
+    foods[dogDev] = [[{ since: t40, kcal: 347, name: 'Richtwert trocken' }], [{ since: t40, kcal: 90, name: 'Richtwert nass' }]];
   }
   pets.forEach(p => { p.chips = chips.filter(c => c.pet === p.pet).map(c => c.chip); });
-  return { events: ev, devs: list, states, pets, foods, chips };
+  const sorts = hasCat ? [{ name: 'Trockenfutter Huhn', kcal: 390 }, { name: 'Pastete Rind', kcal: 82 }] : [{ name: 'Trockenfutter Lamm', kcal: 360 }];
+  return { events: ev, devs: list, states, pets, foods, chips, sorts };
 }
 // demo only: what the board works out (main/pets.c pets_meal_pet, pets_summary): the animal of every entry, which
 // animals eat at which feeder (14 days), today's figures per animal
@@ -459,7 +467,9 @@ async function load() {
     if (kcalOn() && (state.v === undefined || state.v !== foodV || devs.some(d => !foods[d.dev]))) {
       const fl = await Promise.all(devs.map(d => api('/api/food?dev=' + d.dev).catch(() => null)));
       fl.forEach((f, i) => { if (f) foods[devs[i].dev] = f.food; });
-      if (fl.every(Boolean)) foodV = state.v;
+      const so = await api('/api/sorts').catch(() => null);
+      if (so) sorts = so.sorts || [];
+      if (fl.every(Boolean) && so) foodV = state.v;
     }
     migrateCat();
     if (tab === 'feeder') try { storage = await api('/api/storage'); } catch (e) { }
@@ -467,7 +477,7 @@ async function load() {
     if (DEMO_OK && (demoD || !state)) {
       if (!demoD) {
         demoD = demoData(); demo = true;
-        allEvents = demoD.events; pets = demoD.pets; foods = demoD.foods; chips = demoD.chips; settings.kcal_on = true;
+        allEvents = demoD.events; pets = demoD.pets; foods = demoD.foods; chips = demoD.chips; sorts = demoD.sorts; settings.kcal_on = true;
       }
       devs = demoD.devs;
       if (!devs.some(d => d.dev === curDev)) curDev = devs[0].dev;
@@ -481,7 +491,6 @@ async function load() {
     archive_active: false, archived: 0, pending: 0, flash_records: allEvents.length, flash_capacity: 32640, version: 'Demo', ota_allowed: true };
   document.getElementById('demo').hidden = !demo;
   applyLook();
-  if (!foodDb) loadFood();
   // do not rebuild the page while a setting is being edited (slider, time field)
   if (document.activeElement && document.activeElement.matches('input[data-set], input[data-pet], select[data-pet]')) return;
   render();
@@ -688,11 +697,16 @@ const foodOf = dev => foods[dev] || [[], []];
 const mealKcal = e => kcalOf(e, foodOf(e.dev || 0));
 const kcalOn = () => !!settings.kcal_on;
 const kc = v => Math.round(v).toLocaleString('de-DE') + ' kcal';
-let foodDb = null;
-function loadFood() {
-  foodDb = [];
-  fetch('futter.json', { cache: 'force-cache' }).then(r => r.json()).then(d => { foodDb = d.futter || []; foodDb.quelle = d.quelle; })
-    .catch(() => { foodDb = null; });
+// own food sorts (board: /api/sorts, at most 16) and the guide values per species (median of the checked sorts of
+// Open Pet Food Facts, 2026-12; the database itself was removed in 2.2.0)
+let sorts = [];
+const SORTS_MAX = 16;
+const GUIDE = { cat: [['Richtwert trocken', 375], ['Richtwert nass', 77]], dog: [['Richtwert trocken', 347], ['Richtwert nass', 90]] };
+// name of a new animal without one (as the board: web.c default_name)
+function defaultName(sp, self = -1) {
+  const base = sp === 'dog' ? 'Aayla' : 'Milow', taken = new Set(pets.filter(p => p.pet !== self).map(p => p.name));
+  for (let k = 1; k <= 5; k++) { const n = k === 1 ? base : `${base} ${k}`; if (!taken.has(n)) return n; }
+  return base;
 }
 // animals (since 1.5.0 independent of the feeders)
 const petById = p => pets.find(x => x.pet === p);
@@ -1219,43 +1233,90 @@ function viewDevs() {
     ${devs.length ? `<button class="btn ghost" data-act="forget">Napf ${curDev + 1} entfernen</button>` : ''}
   </section>`;
 }
-let foodBowl = 0, foodType = '', foodQuery = '';
+let foodBowl = 0, foodMode = 'one', mixRows = [];
+const foodChoices = () => sorts.map(f => [f.name, f.kcal]).concat(GUIDE[species()]);
 function foodSheet(bowl) {
-  foodBowl = bowl; foodQuery = '';
-  const sp = species(), d = new Date(), pad = v => String(v).padStart(2, '0');
+  foodBowl = bowl;
+  const d = new Date(), pad = v => String(v).padStart(2, '0');
   const max = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (!foodType) foodType = bowl === 1 && state.bowls !== 1 ? 'nass' : 'trocken';
+  if (!mixRows.length) { const c = foodChoices(); mixRows = [{ i: 0, pct: 50 }, { i: Math.min(1, c.length - 1), pct: 50 }]; }
   sheet(`<h3>Futter ${state.bowls === 1 ? 'in der Schale' : bowl ? 'rechts' : 'links'} · Napf ${curDev + 1}</h3>
-    <label for="fsince" style="font-weight:650">Gilt ab</label>
-    <input id="fsince" class="field" type="datetime-local" max="${max}" aria-describedby="fsinceh">
-    <div id="fsinceh" class="muted" style="margin:4px 0 12px">Leer lassen = ab jetzt. Ein früherer Zeitpunkt, wenn das Futter schon vorher gewechselt wurde.</div>
-    <input id="fq" class="field" type="search" placeholder="Marke oder Sorte suchen" autocomplete="off" enterkeyhint="search" aria-label="Futter suchen">
-    <div class="chips" style="margin-top:8px">${[['trocken', 'Trocken'], ['nass', 'Nass'], ['snack', 'Snack']].map(([k, l]) =>
-      `<button class="chip ${foodType === k ? 'on' : ''}" data-ftype="${k}">${l}</button>`).join('')}</div>
-    <div class="foodlist" id="fl">${foodListHtml()}</div>
-    <details><summary style="font-weight:650;padding:10px 0;min-height:44px">Eigenes Futter von der Packung</summary>
-      <div class="muted" style="margin-bottom:8px">Entweder die kcal je 100 g eintragen – oder die „analytischen Bestandteile“ von der Rückseite, dann rechnet der Napf (FEDIAF-Formel).</div>
-      <label for="fn" style="font-weight:650">Name</label><input id="fn" class="field" maxlength="38" autocomplete="off" placeholder="z. B. Lieblingsfutter Huhn">
-      <label for="fk" style="font-weight:650;display:block;margin-top:8px">kcal je 100 g</label><input id="fk" class="field" type="text" inputmode="decimal" autocomplete="off">
-      <div class="grid3in" style="margin-top:8px">${[['pp', 'Rohprotein %'], ['pf', 'Rohfett %'], ['pi', 'Rohfaser %'], ['pa', 'Rohasche %'], ['pw', 'Feuchte %']]
+    <div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:12px" role="group" aria-label="Eine Sorte oder Mischung">
+      <button class="${foodMode === 'one' ? 'on' : ''}" data-fmode="one" aria-pressed="${foodMode === 'one'}">Eine Sorte</button><button class="${foodMode === 'mix' ? 'on' : ''}" data-fmode="mix" aria-pressed="${foodMode === 'mix'}">Mischung</button></div>
+    <div id="fbody">${foodMode === 'mix' ? mixHtml() : oneHtml()}</div>
+    <details><summary style="font-weight:650;padding:10px 0;min-height:44px">Schon früher gewechselt?</summary>
+      <label for="fsince" style="font-weight:650">Gilt ab</label>
+      <input id="fsince" class="field" type="datetime-local" max="${max}" aria-describedby="fsinceh">
+      <div id="fsinceh" class="muted" style="margin:4px 0 12px">Leer lassen: gilt ab jetzt. Einen früheren Zeitpunkt wählen, wenn das Futter schon vorher gewechselt wurde.</div>
+    </details>
+    <button class="btn ghost" data-act="close">Abbrechen</button>`);
+}
+// one sort: own sorts first (one tap), then a new one (name, kcal, optionally from the constituents), then the guide values
+function oneHtml() {
+  const own = sorts.map((f, i) => `<div class="sortrow"><button data-sort="${i}"><b>${fmtK(f.kcal)} kcal</b>${esc(f.name)}<small>je 100 g · eigene Sorte</small></button>
+      <button class="chip" data-sortdel="${i}" aria-label="Sorte ${esc(f.name)} aus der Liste löschen">Löschen</button></div>`).join('');
+  return `<b style="display:block">Meine Sorten</b>
+    <div class="foodlist">${own || '<div class="muted" style="padding:10px 0">Noch keine eigene Sorte. Einmal unten eintragen, danach reicht einmal Antippen.</div>'}</div>
+    <b style="display:block;margin-top:4px">Neue Sorte</b>
+    <label for="fn" style="font-weight:650;display:block;margin-top:6px">Name</label><input id="fn" class="field" maxlength="38" autocomplete="off" placeholder="z. B. Lieblingsfutter Huhn" enterkeyhint="next">
+    <label for="fk" style="font-weight:650;display:block;margin-top:8px">kcal je 100 g (steht auf der Packung)</label><input id="fk" class="field" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done">
+    <details><summary style="font-weight:650;padding:10px 0;min-height:44px">kcal fehlen? Aus den Bestandteilen rechnen</summary>
+      <div class="muted" style="margin-bottom:8px">Die „analytischen Bestandteile“ von der Rückseite eintragen, dann rechnet die App (FEDIAF-Formel).</div>
+      <div class="grid3in">${[['pp', 'Rohprotein %'], ['pf', 'Rohfett %'], ['pi', 'Rohfaser %'], ['pa', 'Rohasche %'], ['pw', 'Feuchte %']]
         .map(([id, l]) => `<label>${l}<input id="${id}" class="field" type="text" inputmode="decimal" autocomplete="off" data-calc></label>`).join('')}</div>
       <div id="fcalc" class="muted" style="margin:8px 0" aria-live="polite"></div>
-      <button class="btn" data-act="food-own">Eigenes Futter speichern</button>
     </details>
-    <button class="btn ghost" data-act="close">Abbrechen</button>
-    <div class="muted" style="font-size:.8rem;margin-top:10px">Futterdaten: Open Pet Food Facts (ODbL), Energie nachgerechnet. ${sp === 'dog' ? 'Hundefutter' : 'Katzenfutter'} wird angezeigt.</div>`);
+    <button class="btn" data-act="food-own">Speichern und einfüllen</button>
+    <b style="display:block;margin-top:14px">Ohne Packung: Richtwert</b>
+    <div class="foodlist">${GUIDE[species()].map(([n, k], i) => `<button data-guide="${i}"><b>${k} kcal</b>${n}<small>je 100 g · typischer Wert vieler ${species() === 'dog' ? 'Hunde' : 'Katzen'}futtersorten</small></button>`).join('')}</div>`;
 }
-function foodMatches() {
-  if (!foodDb) return [];
-  const sp = species() === 'dog' ? 'hund' : 'katze', q = foodQuery.toLowerCase().trim();
-  return foodDb.map((f, i) => Object.assign({ i }, f)).filter(f => f.a === sp && (!foodType || f.t === foodType) &&
-    (!q || (f.n + ' ' + f.m).toLowerCase().includes(q))).sort((a, b) => (b.s === 'richtwert') - (a.s === 'richtwert')).slice(0, 40);
+// mix: up to 4 sorts with their share of the weight; energy = sum of share x kcal
+function mixHtml() {
+  const c = foodChoices();
+  const rows = mixRows.map((r, j) => `<div class="mixrow">
+      <select class="field" data-mixsel="${j}" aria-label="Sorte ${j + 1}">${c.map(([n, k], i) => `<option value="${i}" ${i === r.i ? 'selected' : ''}>${esc(n)} (${fmtK(k)} kcal)</option>`).join('')}</select>
+      <input class="field" data-mixpct="${j}" type="text" inputmode="numeric" value="${r.pct}" aria-label="Anteil von Sorte ${j + 1} in Prozent">
+      ${mixRows.length > 2 ? `<button class="chip" data-mixdel="${j}" aria-label="Sorte ${j + 1} aus der Mischung nehmen">✕</button>` : '<span></span>'}</div>`).join('');
+  return `<div class="muted" style="margin-bottom:10px">Bis zu 4 Sorten, Anteil nach Gewicht in Prozent (zusammen 100 %). Neue Sorten zuerst unter „Eine Sorte“ eintragen. Richtwerte lassen sich auch wählen.</div>
+    ${rows}
+    ${mixRows.length < 4 ? '<button class="chip" data-mixadd="1" style="margin-bottom:10px">+ Sorte</button>' : ''}
+    <div id="mixsum" aria-live="polite" style="margin:6px 0 12px;font-weight:650">${mixSummary()}</div>
+    <button class="btn" data-act="food-mix">Mischung einfüllen</button>`;
 }
-function foodListHtml() {
-  if (!foodDb) return '<div class="muted" style="padding:10px">Futterliste nicht geladen.</div>';
-  const list = foodMatches();
-  if (!list.length) return '<div class="muted" style="padding:10px">Nichts gefunden – unten „Eigenes Futter“ eintragen.</div>';
-  return list.map(f => `<button data-pick="${f.i}"><b>${f.k} kcal</b>${esc(f.n)}<small>${esc(f.m || '')}${f.s === 'richtwert' ? 'Durchschnitt der geprüften Sorten' : f.s === 'geprüft' ? ' · Herstellerangabe, geprüft' : ' · aus den Bestandteilen berechnet'}</small></button>`).join('');
+const fmtK = k => (+k).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+function mixCalc() {
+  const c = foodChoices(), sum = mixRows.reduce((a, r) => a + r.pct, 0);
+  const kcal = Math.round(mixRows.reduce((a, r) => a + r.pct * ((c[r.i] || [0, 0])[1]), 0) / 10) / 10;
+  return { sum, kcal, ok: sum === 100 && mixRows.every(r => c[r.i] && r.pct > 0 && Number.isInteger(r.pct)) && new Set(mixRows.map(r => r.i)).size === mixRows.length };
+}
+function mixSummary() {
+  const m = mixCalc();
+  if (new Set(mixRows.map(r => r.i)).size !== mixRows.length) return 'Jede Sorte nur einmal wählen';
+  return m.sum !== 100 ? `Zusammen ${m.sum} % – es müssen 100 % sein` : `Mischung: ${fmtK(m.kcal)} kcal je 100 g`;
+}
+// name of a mix as the board stores it (39 bytes): "Mix: Huhn 60 % + Lachs 40 %", long names shortened evenly
+function mixName() {
+  const c = foodChoices(), parts = mixRows.map(r => ({ n: c[r.i][0].replace(/^Richtwert /, ''), p: r.pct }));
+  const build = () => 'Mix: ' + parts.map(x => `${x.n.trim()} ${x.p} %`).join(' + ');
+  const enc = new TextEncoder();
+  while (enc.encode(build()).length > 39) {
+    const long = parts.reduce((a, x) => x.n.length > a.n.length ? x : a);
+    if (long.n.length <= 1) break;
+    long.n = long.n.slice(0, -1);
+  }
+  return cutBytes(build(), 39);
+}
+function refreshFoodBody() { const b = document.getElementById('fbody'); if (b) b.innerHTML = foodMode === 'mix' ? mixHtml() : oneHtml(); }
+async function saveSort(name, kcal) {
+  if (demo) { const o = sorts.find(f => f.name === name); if (o) o.kcal = kcal; else if (sorts.length < SORTS_MAX) sorts.push({ name, kcal }); else return false; return true; }
+  try { sorts = (await api('/api/sorts', { name, kcal })).sorts || sorts; return true; } catch (e) { return false; }
+}
+async function deleteSort(name) {
+  try {
+    if (demo) sorts = sorts.filter(f => f.name !== name);
+    else sorts = (await api('/api/sorts', { delete: name })).sorts || [];
+    toast('✓ Sorte gelöscht (der Futterverlauf bleibt)'); mixRows = []; refreshFoodBody();
+  } catch (e) { toast('Senden fehlgeschlagen'); }
 }
 // at most `max` UTF-8 bytes, cut at a character boundary (the board stores 39 bytes)
 function cutBytes(s, max) { const enc = new TextEncoder(); while (enc.encode(s).length > max) s = s.slice(0, -1); return s; }
@@ -1569,7 +1630,8 @@ function profileSheet(pet) {
     sheet(`<h3>Neues Tier</h3>
       <div class="muted" style="margin-bottom:12px">Name und Foto liegen auf dem Board: alle Handys sehen dieselben Tiere. Bis zu 4 Tiere, jedes darf an jedem Napf fressen.</div>
       <label for="nm" style="font-weight:650">Name</label>
-      <input id="nm" class="field" maxlength="24" autocomplete="off" enterkeyhint="done">
+      <input id="nm" class="field" maxlength="24" autocomplete="off" enterkeyhint="done" placeholder="${defaultName(newSpecies)}" aria-describedby="nmh">
+      <div id="nmh" class="muted" style="margin-top:4px">Leer lassen: Ein Hund heißt dann Aayla, eine Katze Milow.</div>
       <div class="seg" style="grid-template-columns:1fr 1fr;margin-top:12px" role="group" aria-label="Tierart">
         <button class="${newSpecies === 'cat' ? 'on' : ''}" data-newsp="cat">Katze</button><button class="${newSpecies === 'dog' ? 'on' : ''}" data-newsp="dog">Hund</button></div>
       <button class="btn" data-act="save-name">Tier anlegen</button>
@@ -1634,10 +1696,22 @@ document.addEventListener('click', ev => {
   }
   if (d.newsp) {   // species in the "new animal" sheet
     newSpecies = d.newsp;
-    document.querySelectorAll('[data-newsp]').forEach(b => b.classList.toggle('on', b.dataset.newsp === newSpecies)); return;
+    document.querySelectorAll('[data-newsp]').forEach(b => b.classList.toggle('on', b.dataset.newsp === newSpecies));
+    const nm = document.getElementById('nm'); if (nm) nm.placeholder = defaultName(newSpecies); return;
   }
   if (d.species && d.p !== undefined) { const p = petById(+d.p); if (p && d.species !== speciesOf(p)) savePet(+d.p, { species: d.species }); return; }
-  if (d.food !== undefined) { foodType = ''; foodSheet(+d.food); return; }
+  if (d.food !== undefined) { foodSheet(+d.food); return; }
+  if (d.fmode) { foodMode = d.fmode;
+    document.querySelectorAll('[data-fmode]').forEach(b => { b.classList.toggle('on', b.dataset.fmode === foodMode); b.setAttribute('aria-pressed', b.dataset.fmode === foodMode); });
+    refreshFoodBody(); return; }
+  if (d.sort !== undefined) { const f = sorts[+d.sort]; if (f) saveFood(f.name, f.kcal); return; }
+  if (d.guide !== undefined) { const g = GUIDE[species()][+d.guide]; if (g) saveFood(g[0], g[1]); return; }
+  if (d.sortdel !== undefined) { const f = sorts[+d.sortdel];
+    if (f && confirmTap('sortdel' + f.name, el, `Nochmal tippen: „${f.name}“ wird aus „Meine Sorten“ gelöscht`)) deleteSort(f.name); return; }
+  if (d.mixadd) { const c = foodChoices(), used = new Set(mixRows.map(r => r.i)), free = c.findIndex((x, i) => !used.has(i));
+    if (mixRows.length < 4) mixRows.push({ i: free < 0 ? 0 : free, pct: Math.max(0, 100 - mixRows.reduce((a, r) => a + r.pct, 0)) });
+    refreshFoodBody(); return; }
+  if (d.mixdel !== undefined) { mixRows.splice(+d.mixdel, 1); refreshFoodBody(); return; }
   if (d.fdel) {   // delete a wrong entry of the food history
     const [bw, since] = d.fdel.split(':').map(Number);
     if (!confirmTap('fdel' + d.fdel, el, 'Nochmal tippen: dieser Futter-Eintrag wird gelöscht')) return;
@@ -1646,10 +1720,6 @@ document.addEventListener('click', ev => {
   if (d.assign) { saveChip(d.assign, +d.p).then(() => { toast(`✓ Chip gehört jetzt ${petById(+d.p) ? petById(+d.p).name : ''}`); render(); })
     .catch(() => toast('Senden fehlgeschlagen')); return; }
   if (d.chipdel) { saveChip(d.chipdel, -1).then(() => { toast('✓ Chip entfernt'); render(); }).catch(() => toast('Senden fehlgeschlagen')); return; }
-  if (d.ftype) { foodType = foodType === d.ftype ? '' : d.ftype;
-    document.querySelectorAll('[data-ftype]').forEach(b => b.classList.toggle('on', b.dataset.ftype === foodType));
-    document.getElementById('fl').innerHTML = foodListHtml(); return; }
-  if (d.pick !== undefined) { const f = foodDb[+d.pick]; if (f) saveFood((f.m && !f.n.toLowerCase().includes(f.m.toLowerCase()) ? f.m + ' ' : '') + f.n, f.k); return; }
   if (d.filter) { tlFilter = d.filter; render(); return; }
   if (d.range) { range = +d.range; render(); return; }
   if (d.bowl) { editBowl = d.bowl; editVal = null; render(); return; }
@@ -1703,7 +1773,14 @@ document.addEventListener('click', ev => {
       const k = Math.round(parseFloat(document.getElementById('fk').value.replace(',', '.')));
       if (!name) { toast('Bitte einen Namen eintragen'); break; }
       if (!(k >= 10 && k <= 900)) { toast('kcal je 100 g fehlen (oder die Bestandteile)'); break; }
-      saveFood(name, k); break;
+      const nm = cutBytes(name, 39);
+      saveSort(nm, k).then(ok => saveFood(nm, k).then(() => { if (!ok) toast(sorts.length >= SORTS_MAX ? `Eingefüllt, aber nicht gespeichert: „Meine Sorten“ ist voll (${SORTS_MAX} Plätze)` : 'Eingefüllt, aber nicht gespeichert'); }));
+      break;
+    }
+    case 'food-mix': {
+      const m = mixCalc();
+      if (!m.ok) { toast(mixSummary()); break; }
+      saveFood(mixName(), m.kcal); mixRows = []; break;
     }
     case 'pair':
       if (demo) { toast('Im Demo-Modus nicht möglich'); break; }
@@ -1726,8 +1803,8 @@ document.addEventListener('click', ev => {
       deletePet(p.pet); break;
     }
     case 'save-name': {
-      const v = cleanText(document.getElementById('nm').value);
-      if (!v) { toast('Bitte einen Namen eintragen'); break; }
+      let v = cleanText(document.getElementById('nm').value);
+      if (!v) v = defaultName(profPet < 0 ? newSpecies : speciesOf(petById(profPet)), profPet);   // without a name: Aayla / Milow
       if (new TextEncoder().encode(v).length > NAME_MAX_BYTES) { toast('Der Name ist zu lang'); break; }
       if (profPet < 0) { createPet(v, newSpecies); closeSheet(); break; }
       savePet(profPet, { name: v }); closeSheet(); break;
@@ -1744,7 +1821,10 @@ document.addEventListener('click', ev => {
 
 document.addEventListener('input', ev => {
   const el = ev.target;
-  if (el.id === 'fq') { foodQuery = el.value; document.getElementById('fl').innerHTML = foodListHtml(); return; }
+  if (el.dataset && el.dataset.mixpct !== undefined) {
+    const v = parseInt(el.value, 10); mixRows[+el.dataset.mixpct].pct = v >= 0 && v <= 100 ? v : 0;
+    document.getElementById('mixsum').textContent = mixSummary(); return;
+  }
   if (el.dataset && el.dataset.calc !== undefined) {   // energy from the analytical constituents
     const v = id => parseFloat((document.getElementById(id).value || '').replace(',', '.'));
     const me = energyME(v('pp'), v('pf'), v('pi'), v('pa'), v('pw'));
@@ -1756,6 +1836,9 @@ document.addEventListener('input', ev => {
   if (el.dataset && el.dataset.set === 'brightness') document.getElementById('brv').textContent = el.value + ' %';
 });
 document.addEventListener('change', ev => {
+  if (ev.target.dataset && ev.target.dataset.mixsel !== undefined) {
+    mixRows[+ev.target.dataset.mixsel].i = +ev.target.value; document.getElementById('mixsum').textContent = mixSummary(); return;
+  }
   if (ev.target.matches('input[type=file][data-photo]')) { onPhoto(ev); return; }
   if (ev.target.matches('input[type=file][data-fw]')) { const f = ev.target.files && ev.target.files[0]; if (f) uploadFirmware(f); return; }
   const el = ev.target, k = el.dataset && el.dataset.set;

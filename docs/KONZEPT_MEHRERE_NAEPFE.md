@@ -2,7 +2,8 @@
 
 Stand 02.12.2026. Entscheidungen des Nutzers, alles kommt als **ein** Update (Firmware 1.4.0, App, Doku).
 **Umgesetzt in 2.0.0** (siehe CHANGELOG); was am echten Gerät noch offen ist: docs/ENTWICKLUNG.md.
-**2.1.0 (Firmware 1.5.0) ändert drei Entscheidungen**, siehe „Nachtrag 2.1.0“ unten.
+**2.1.0 (Firmware 1.5.0) ändert drei Entscheidungen**, siehe „Nachtrag 2.1.0“ unten. **2.2.0 (Firmware 1.6.0) ersetzt
+die Futterdatenbank**, siehe „Nachtrag 2.2.0“.
 
 ## Entscheidungen
 
@@ -74,3 +75,17 @@ Entscheidungen des Nutzers vom 02.12.2026:
 Umsetzung: `main/pets.c` (Tiere, Futter je Napf, Tageswerte je Tier), `main/catinfo.c` (Chip → Tier), Übernahme
 der 1.4-Daten beim ersten Start (Profil von Tier 1 und Futter von Napf 1 aus `p0`; Milows Chip über ihren Namen).
 Tests: `tools/test_pets.sh`, `tools/test_catinfo.sh`, `tools/test_mqtt_ha.sh`, Display-Simulator Szenen 22c und 26–29.
+
+## Nachtrag 2.2.0: eigene Sorten statt Datenbank, Mischung, Standardnamen
+
+Entscheidungen des Nutzers vom 02.12.2026:
+
+| Thema | Entscheidung |
+|---|---|
+| Futterdatenbank | **entfernt** (`web/futter.json`, `tools/futter/`): schlecht nutzbar, weil man meist dasselbe Futter einfüllt |
+| Eigene Sorten | bleiben: einmal von der Packung eintragen, danach reicht einmal Antippen. Liste „Meine Sorten“ auf dem Board (16 Plätze, alle Handys sehen sie) |
+| Richtwerte | bleiben: Katze trocken 375 / nass 77, Hund trocken 347 / nass 90 kcal je 100 g (Median der geprüften Sorten von 2.0.0) |
+| Mischung | bis zu 4 Sorten je Schale, Anteil nach Gewicht in Prozent, zusammen 100 % |
+| Tier ohne Namen | Hund „Aayla“, Katze „Milow“; ist der Name vergeben, „Milow 2“ usw. |
+
+Die Zeile „Futter“ unter „Entscheidungen“ und der Abschnitt „Futterdaten“ beschreiben den Stand von 2.0.0 bis 2.1.1.

@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-2.1.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-2.2.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-gedruckt%20%26%20l%C3%A4uft-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -61,7 +61,7 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 | 📱 **App auf dem Homescreen** | Heute, Verlauf, Einblicke und Napf, mit Name und Foto der Katze – auf jedem Handy dieselbe Katze. Hell und dunkel, auch auf kleinen Bildschirmen. |
 | 🐶 **Katze, Hund oder beides** | Bis zu 4 Tiere und 4 Näpfe an einem Hub. Ein Tier darf mehrere Näpfe haben, mehrere Tiere einen Napf: jede Mahlzeit zählt für das Tier, dessen Chip der Napf gelesen hat. Die App sieht katzig, hundig oder – bei beiden im Haus – neutral aus. |
 | 👥 **Gemeinsame Seite** | Ab zwei Tieren: wer heute wie viel gefressen hat, wer wann an welchem Napf war und wer im Schnitt mehr oder weniger als empfohlen frisst. Am Display als Seite „Heute“ mit einem Balken je Tier. |
-| 🔥 **Kalorien** (Schalter, ab Werk aus) | Futter je Schale aus einer geprüften Datenbank (103 Sorten Hund und Katze) oder von der Packung eingeben, mit Verlauf: ein Futterwechsel lässt sich nachtragen, jede Mahlzeit rechnet mit dem Futter von damals. Der Napf vergleicht mit dem Tagesziel aus dem Gewicht. |
+| 🔥 **Kalorien** (Schalter, ab Werk aus) | Futter je Schale: eigene Sorten einmal von der Packung eintragen (kcal oder Bestandteile), danach reicht einmal Antippen; Mischungen aus bis zu 4 Sorten (Anteile in Prozent); ohne Packung ein Richtwert für Trocken- oder Nassfutter. Mit Verlauf: Ein Futterwechsel lässt sich nachtragen, jede Mahlzeit rechnet mit dem Futter von damals. Der Napf vergleicht mit dem Tagesziel aus dem Gewicht. |
 | 🔒 **Display-Sperre** | Kinderhände und Pfoten verstellen nichts: Bedienen erst nach 5 s Drücken, ein Countdown zeigt es an. Wischen über die Augen wechselt den Napf und zeigt kurz den Namen. |
 | 🔌 **Keine Cloud** | Kein Konto, kein Original-Hub, kein Internet nötig. Alles bleibt im eigenen WLAN. |
 | 🏠 **Home Assistant** | Auf Wunsch per MQTT: Gewichte, letzte Mahlzeit, Fressdauer, Klappe, Tier am Napf, Kalorien, Tara, Zielgewicht – je Napf und je Tier ein Gerät. |
@@ -125,7 +125,7 @@ Countdown der Display-Sperre. Alle Display-Bilder stammen aus dem Simulator mit 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
 - ✅ **Firmware 1.5.1 (2.1.1) läuft auf dem echten Board** seit 02.12.2026, per WLAN: 74 KB Arbeitsspeicher frei
-  (1.5.0: 30 KB, Tiefstwert 3,4 KB). Mit 1.5.0 (2.1.0) wurden Milow, ihr Chip, Gewicht, Futter, Einstellungen und alle
+  (1.5.0: 30 KB, Tiefstwert 3,4 KB). Mit 1.5.0 (2.1.0) wurden Milow, sein Chip, Gewicht, Futter, Einstellungen und alle
   235 Verlaufseinträge übernommen. Der erste Bau blieb beim Start hängen (LVGL-Speicher, siehe docs/LEARNINGS.md); seitdem startet das Board
   in so einem Fall neu und fällt von selbst auf die alte Version zurück.
 - ✅ **Firmware 1.4.0 (2.0.0)** lief vorher auf dem Board; Verlauf, Kopplung und Name
@@ -142,12 +142,12 @@ Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENT
 
 ## Firmware flashen
 
-`firmware/` enthält die fertige Firmware **1.5.1** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
+`firmware/` enthält die fertige Firmware **1.6.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
 
 **Erstinstallation** (eine Datei, setzt alle Einstellungen zurück):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.5.1-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.6.0-komplett.bin
 ```
 
 **Von 1.0.0 / 1.1.0 auf 1.2.x, einmalig per USB** (neue Speicheraufteilung mit zwei Programmbereichen; Kopplung, WLAN,
@@ -194,20 +194,20 @@ idf.py -p /dev/ttyACM0 flash monitor
 
 | Befehl | Prüft |
 |---|---|
-| **`tools/run_tests.sh [schnell]`** | **alle Tests unten auf einmal** (`schnell` ohne Display-Simulator und Web-App); dazu `tools/check_docs.py`: tote Links, Versionen, Prüfsummen, Zugangsdaten |
+| **`tools/run_tests.sh [schnell]`** | **alle C-, Python- und Web-Tests unten auf einmal** (ohne Augen-Vorschau und Gehäuse-Prüfungen; `schnell` ohne Display-Simulator und Web-App); dazu `tools/check_docs.py`: tote Links, Versionen, Prüfsummen, Zugangsdaten, Richtwerte |
 | `tools/display_sim/run.sh [ordner]` | echte Display-Oberfläche (LVGL) am PC: Bilder aller Seiten, keine abgeschnittenen Texte |
 | `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | Augen-Renderer: Animation und alle Zustände |
 | `tools/test_catstats.sh` | Statistik am Display = Formeln der Web-App, auch mit Zufallsverläufen |
 | `tools/test_kcal.sh` | Kalorien: Board (`main/kcal.c`) = Web-App, 128 Fälle, Tagesziel, Energieformel |
-| `python3 tools/futter/futter_bauen.py` | Futterdatenbank `web/futter.json` neu aus Open Pet Food Facts (geprüft, Energie nachgerechnet) |
 | `tools/test_catinfo.sh` | Name/Foto/Chip-Speicher: A/B-Plätze, abgebrochener Upload, Stromausfall, Chip → Tier, Übernahme aus 1.4 |
-| `tools/test_pets.sh` | Tiere und Futter: Übernahme aus 1.4, Futterverlauf (sortiert, Korrektur, Löschen), kcal je Tier nach Chip an mehreren Näpfen |
+| `tools/test_pets.sh` | Tiere und Futter: Übernahme aus 1.4, Futterverlauf (sortiert, Korrektur, Löschen), kcal je Tier nach Chip an mehreren Näpfen, „Meine Sorten“ (speichern, voll bei 16, löschen, Übernahme aus den Näpfen) |
+| `tools/test_memwatch.sh` | Speicherwächter (`main/memwatch.c`): Tiefstwert, wann, was lief |
 | `tools/test_mqtt_ha.sh` | MQTT: Discovery-JSON, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients |
 | `tools/webtest/run.sh` | Web-App gegen einen Board-Mock: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen, Speicher, Update, große Schale, Chips |
 | `python3 tools/test_surepet.py` | Funkprotokoll: Decoder/Encoder |
 | `hardware/gehaeuse/generator/` | `wall_check.py`, `insertion_test.py`, `bambu/support_check.py`: Wände, Rastungen, Stützen |
 
-Benötigt: gcc, zlib, Python 3 mit `jinja2`; für Display-Simulator `idf.py build` (lädt LVGL); für die Web-Tests Node.js,
+Benötigt: gcc, zlib, Node.js, Python 3 mit `jinja2`, ESP-IDF (cJSON für den MQTT-Test); für Display-Simulator `idf.py build` (lädt LVGL); für die Web-Tests
 `npm install` in `tools/webtest/` und Chromium (`npx playwright install chromium-headless-shell`).
 </details>
 
@@ -216,7 +216,7 @@ Benötigt: gcc, zlib, Python 3 mit `jinja2`; für Display-Simulator `idf.py buil
 
 | | |
 |---|---|
-| `main/` | Firmware: Funk (`radio.c`, `surepet_proto.c`, `hub.c`), Oberfläche und Augen (`ui_hub.c`, `eye_draw.c`), WLAN und App (`net.c`, `web.c`), Verlauf und Statistik (`catlog.c`, `catstats.c`), Name/Foto/Chips (`catinfo.c`), MQTT (`mqtt_ha.c`), Updates (`ota.c`), SD-Karte (`storage.c`), USB-Konsole (`console.c`) |
+| `main/` | Firmware: Funk (`radio.c`, `surepet_proto.c`, `hub.c`), Oberfläche und Augen (`ui_hub.c`, `eye_draw.c`), WLAN und App (`net.c`, `web.c`), Verlauf und Statistik (`catlog.c`, `catstats.c`), Name/Foto/Chips (`catinfo.c`), Tiere, Futter, „Meine Sorten“ (`pets.c`, `kcal.c`), Einstellungen (`settings.c`), Speicherwächter (`memwatch.c`), MQTT (`mqtt_ha.c`), Updates (`ota.c`), SD-Karte (`storage.c`), USB-Konsole (`console.c`) |
 | `web/` | die App – eine einzige HTML-Datei, steckt in der Firmware |
 | `hardware/gehaeuse/` | 3MF, STL, Bilder und der Generator, aus dem alles erzeugt wird ([README](hardware/gehaeuse/README.md)) |
 | `docs/` | [Aufbau](docs/AUFBAU.md), [Stückliste](docs/STUECKLISTE.md), [API](docs/API.md), [Funkprotokoll](docs/PROTOKOLL.md), [Entwicklung](docs/ENTWICKLUNG.md) |

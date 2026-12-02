@@ -15,6 +15,8 @@
 
 static pet_t s_p[PETS_MAX];
 static feeder_food_t s_f[PETS_FEEDERS];
+static pets_sort_t s_sorts[PETS_SORTS];
+static int s_nsorts;
 static SemaphoreHandle_t s_lock, s_sum_lock;
 static uint32_t s_ver;
 
@@ -52,6 +54,94 @@ static uint32_t crc_of(const void *v, size_t n)   // FNV-1a: did 1.4.x change "p
 
 static bool save_pet(int i) { char k[3]; key(k, 't', i); return nvs_put(k, &s_p[i], sizeof s_p[i]); }
 static bool save_food(int d) { char k[3]; key(k, 'f', d); return nvs_put(k, &s_f[d], sizeof s_f[d]); }
+static bool save_sorts(void)   // always all slots (unused: empty name), so an emptied list stays empty
+{
+    for (int i = s_nsorts; i < PETS_SORTS; i++) memset(&s_sorts[i], 0, sizeof s_sorts[i]);
+    return nvs_put("sorts", s_sorts, sizeof s_sorts);
+}
+
+static bool name_ok(const char *name)
+{
+    if (!name || !name[0] || strlen(name) >= PETS_FOOD_NAME) return false;
+    for (const unsigned char *c = (const unsigned char *)name; *c; c++)
+        if (*c < 0x20 || *c == 0x7f) return false;
+    return true;
+}
+
+static int sort_find(const char *name)
+{
+    for (int i = 0; i < s_nsorts; i++) if (!strcmp(s_sorts[i].name, name)) return i;
+    return -1;
+}
+
+// 1.6.0: no list yet -> take the sorts already in the bowl histories, newest first (not the guide values and mixes,
+// they are offered anyway or are made of sorts)
+static void sorts_load(nvs_handle_t h, bool open)
+{
+    size_t n = sizeof s_sorts;
+    if (open && nvs_get_blob(h, "sorts", s_sorts, &n) == ESP_OK && n == sizeof s_sorts) {
+        s_nsorts = 0;
+        while (s_nsorts < PETS_SORTS && s_sorts[s_nsorts].name[0]) s_sorts[s_nsorts++].name[PETS_FOOD_NAME - 1] = 0;
+        return;
+    }
+    memset(s_sorts, 0, sizeof s_sorts);
+    s_nsorts = 0;
+    for (;;) {
+        const pet_food_t *best = NULL;
+        for (int d = 0; d < PETS_FEEDERS; d++)
+            for (int b = 0; b < 2; b++)
+                for (int i = 0; i < PETS_FOOD_HIST && s_f[d].food[b][i].since; i++) {
+                    const pet_food_t *f = &s_f[d].food[b][i];
+                    if (!f->kcal10 || !name_ok(f->name) || sort_find(f->name) >= 0 || !strncmp(f->name, "Richtwert", 9) ||
+                        !strncmp(f->name, "Mix", 3)) continue;
+                    if (!best || f->since > best->since) best = f;
+                }
+        if (!best || s_nsorts == PETS_SORTS) break;
+        s_sorts[s_nsorts].kcal10 = best->kcal10;
+        strcpy(s_sorts[s_nsorts].name, best->name);
+        s_nsorts++;
+    }
+    if (s_nsorts) save_sorts();
+}
+
+int pets_sorts_get(pets_sort_t out[PETS_SORTS])
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    int n = s_nsorts;
+    memcpy(out, s_sorts, sizeof *s_sorts * (size_t)n);
+    xSemaphoreGive(s_lock);
+    return n;
+}
+
+bool pets_sort_save(const char *name, uint16_t kcal10)
+{
+    if (!name_ok(name) || !kcal10 || kcal10 > 9000) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    int i = sort_find(name);
+    bool ok = i >= 0 || s_nsorts < PETS_SORTS;
+    if (ok) {
+        if (i < 0) { i = s_nsorts++; memset(&s_sorts[i], 0, sizeof s_sorts[i]); strcpy(s_sorts[i].name, name); }
+        s_sorts[i].kcal10 = kcal10;
+        ok = save_sorts();
+    }
+    xSemaphoreGive(s_lock);
+    return ok;
+}
+
+bool pets_sort_delete(const char *name)
+{
+    if (!name) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    int i = sort_find(name);
+    bool ok = i >= 0;
+    if (ok) {
+        memmove(&s_sorts[i], &s_sorts[i + 1], sizeof *s_sorts * (size_t)(s_nsorts - i - 1));
+        s_nsorts--;
+        ok = save_sorts();
+    }
+    xSemaphoreGive(s_lock);
+    return ok;
+}
 
 void pets_init(void)
 {
@@ -100,6 +190,7 @@ void pets_init(void)
         for (int b = 0; b < 2; b++)
             for (int f = 0; f < PETS_FOOD_HIST; f++) s_f[i].food[b][f].name[PETS_FOOD_NAME - 1] = 0;
     }
+    sorts_load(h, open);   // after the bowl histories: a first start of 1.6.0 takes its sorts from there
     if (open) nvs_close(h);
     for (int i = 0; i < PETS_MAX; i++)
         if (migrate[i] && save_pet(i) && save_food(i)) {
@@ -163,7 +254,7 @@ bool pets_set_food(int dev, int bowl, uint32_t since, uint16_t kcal10, const cha
 {
     if (!valid_dev(dev) || bowl < 0 || bowl > 1 || !name || strlen(name) >= PETS_FOOD_NAME || kcal10 > 9000) return false;
     for (const unsigned char *c = (const unsigned char *)name; *c; c++)
-        if (*c < 0x20 || *c == 0x7f) return false;
+        if (*c < 0x20 || *c == 0x7f) return false;   // empty name allowed here (old entries)
     const bool now_food = !since;   // "from now on": always the newest entry, whatever the clock says
     if (now_food) {
         time_t now = time(NULL);

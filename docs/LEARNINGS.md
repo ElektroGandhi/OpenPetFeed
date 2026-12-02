@@ -1,12 +1,12 @@
-# Lernnotizen (Stand 1.4.3, 28.11.2026)
+# Lernnotizen (Stand 2.2.0, 02.12.2026)
 
-Diese Datei ist für die nächste Sitzung am Projekt. Sie hält fest, was in den Sitzungen bis 1.4.3 gelernt wurde.
+Diese Datei ist für die nächste Sitzung am Projekt. Sie hält fest, was in den Sitzungen bis 2.2.0 gelernt wurde.
 Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 
-## Stand: 1.4.3 gilt AS IS
+## Stand
 
-- 1.4.3 ist der Teststand. Es wird damit gedruckt und getestet. Änderungen erst in einer neuen Sitzung.
-- Gehäuse 1.4.3 und Firmware 1.3.1. Die Firmware läuft auf dem Board.
+- Gehäuse 1.4.3 (USB-Einsatz seit 1.5.0 zweiteilig, noch nicht gedruckt). Auf dem Board läuft Firmware 1.5.1;
+  1.6.0 (App 2.2.0) ist der nächste Stand.
 - 1.4.3 wurde gedruckt, zusammengebaut und läuft (30.11.2026, Fotos im README). Vorher (1.4.1) brachen die Bügel ab;
   daraus wurden in 1.4.2 eigene Steckteile. Die Testliste unten ist damit nur teilweise ausgewertet.
 
@@ -78,7 +78,12 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 - Die Such-API von Open Pet Food Facts antwortet nach einer Seite mit HTTP 401. Für viele Daten den Gesamtexport nehmen
   (`openpetfoodfacts-products.jsonl.gz`); die Nährwerte stehen dort unter `nutrition.input_sets[].nutrients`.
 - Energieangaben in der offenen Datenbank sind oft kJ statt kcal oder je kg statt je 100 g. Nie übernehmen, ohne sie
-  gegen die FEDIAF-Formel aus den Bestandteilen zu prüfen (`tools/futter/futter_bauen.py`).
+  gegen die FEDIAF-Formel aus den Bestandteilen zu prüfen (bis 2.1.1: `tools/futter/futter_bauen.py`, in der Git-Historie).
+- 2.2.0 hat die Datenbank wieder entfernt: Im Alltag füllt man fast immer dasselbe Futter ein. Eine Suche in hundert
+  Sorten war umständlicher, als einmal die Packung abzutippen; geblieben sind die vier Richtwerte (Median trocken/nass).
+- Ein Fenster (`.sheet`) ohne Höhengrenze wuchs über den oberen Bildschirmrand hinaus: Titel und Namensfeld waren
+  nicht mehr erreichbar. Fenster bekommen `max-height` und scrollen innen; `test_tiere.mjs` prüft das mit allen
+  Abschnitten aufgeklappt.
 - Neue Flash-Bereiche ohne USB: `esp_partition_register_external` auf den freien Bereich hinter der Tabelle
   (0x730000…). Die Partitionstabelle bleibt gleich, das Update geht per WLAN.
 - Alte Verlaufseinträge behalten ihre Bedeutung: freies Byte `dev` = Napf + 1, 0 = alt = Napf 1.
