@@ -1,12 +1,14 @@
 """Prüft die Ausgabe von tools/test_mqtt_ha.c: Discovery-JSON gültig, Pflichtfelder vorhanden,
 Vorlagen (Jinja2 wie in Home Assistant) liefern auf dem Zustand die erwarteten Werte, Befehle aus
-Home Assistant werden streng geprüft, Mahlzeit-Meldungen nur für echte Mahlzeiten, Neustart des Clients."""
+Home Assistant werden streng geprüft, Mahlzeit-Meldungen nur für echte Mahlzeiten, Gesundheit je Tier
+(Medikament, Klo) samt Klo-Besuchen aus Home Assistant, Neustart des Clients."""
 import json, sys
 from jinja2 import Template
 
 alle = open(sys.argv[1]).read().splitlines()
-k_off = alle.index('KCAL_OFF')
-lines, nach = alle[:k_off], alle[k_off:]   # before / after switching calorie tracking off
+k_off, k_on, m_off, m_on = alle.index('KCAL_OFF'), alle.index('KCAL_ON'), alle.index('MED_OFF'), alle.index('MED_ON')
+h_beg, h_end = alle.index('HEALTH'), alle.index('HEALTH_END')
+lines, nach = alle[:k_off], alle[k_off:k_on]   # before / after switching calorie tracking off
 def val(tag):
     return json.loads(next(l.split('\t', 1)[1] for l in lines if l.startswith(tag + '\t')))
 state, state_nm, state2 = val('STATE'), val('STATE_NO_MEAL'), val('STATE2')
@@ -26,9 +28,9 @@ gone = [d for d in disc_all if not d[2]]
 g_feed = [d for d in gone if '_n3/' in d[1] or '_n4/' in d[1]]
 g_tier = [d for d in gone if '_tier3/' in d[1] or '_tier4/' in d[1]]
 g_goal = [d for d in gone if d[1].endswith('/kcal_goal_pct/config') and ('/opencatfeed_131415/' in d[1] or '_n2/' in d[1])]
-check(len(g_feed) == 30 and len(g_tier) == 14 and len(g_goal) == 2 and len(gone) == 46 and all(d[3] == '1' for d in gone),
-      f'leere Konfigurationen: Napf 3+4 {len(g_feed)}/30, Tier 3+4 {len(g_tier)}/14, Tagesziel je Napf (alt, jetzt je Tier) {len(g_goal)}/2, gesamt {len(gone)}/46')
-check(len(disc) == 42 and all(d[3] == "1" for d in disc), f'{len(disc)} Discovery-Nachrichten (erwartet 2 Näpfe x 14 + 2 Tiere x 7), alle retained')
+check(len(g_feed) == 30 and len(g_tier) == 22 and len(g_goal) == 2 and len(gone) == 54 and all(d[3] == '1' for d in gone),
+      f'leere Konfigurationen: Napf 3+4 {len(g_feed)}/30, Tier 3+4 {len(g_tier)}/22, Tagesziel je Napf (alt, jetzt je Tier) {len(g_goal)}/2, gesamt {len(gone)}/54')
+check(len(disc) == 50 and all(d[3] == "1" for d in disc), f'{len(disc)} Discovery-Nachrichten (erwartet 2 Näpfe x 14 + 2 Tiere x 11), alle retained')
 n2 = [d for d in disc if '/opencatfeed_131415_n2/' in d[1]]
 c2 = {d[1].split('/')[3]: json.loads(d[2]) for d in n2}
 check(len(n2) == 14 and c2['cat']['name'] == 'Hund am Napf' and c2['cat']['icon'] == 'mdi:dog'
@@ -41,9 +43,9 @@ check(c1['weight_l']['unique_id'] == 'opencatfeed_131415_weight_l' and c1['weigh
 check(state2.get('kcal_today') is None and 'last_meal_g' not in state2, 'Napf 2: ohne bekanntes Futter keine Kalorien, keine Mahlzeit von Napf 1')
 t1 = {d[1].split('/')[3]: json.loads(d[2]) for d in disc if '/opencatfeed_131415_tier1/' in d[1]}
 t2 = {d[1].split('/')[3]: json.loads(d[2]) for d in disc if '/opencatfeed_131415_tier2/' in d[1]}
-check(len(t1) == 7 and t1['kcal_today']['device']['name'] == 'Milow' and t1['kcal_today']['state_topic'] == 'opencatfeed/131415/tier1/state'
+check(len(t1) == 11 and t1['kcal_today']['device']['name'] == 'Milow' and t1['kcal_today']['state_topic'] == 'opencatfeed/131415/tier1/state'
       and t1['kcal_today']['unique_id'] == 'opencatfeed_131415_tier1_kcal_today' and t1['g_today']['icon'] == 'mdi:cat'
-      and t1['kcal_today']['device']['model'] == 'Tier (OpenCatFeed)' and len(t2) == 7 and t2['g_today']['icon'] == 'mdi:dog',
+      and t1['kcal_today']['device']['model'] == 'Tier (OpenCatFeed)' and len(t2) == 11 and t2['g_today']['icon'] == 'mdi:dog',
       'je Tier ein eigenes Gerät (Name = Tier), eigene Topics und Kennungen')
 r = lambda cfg, st: Template(cfg['value_template']).render(value_json=st).strip()
 want1 = {'g_today': '10.1', 'meals_today': '3', 'last_meal_time': '2026-11-18T11:06:40+00:00', 'last_feeder': '1',
@@ -104,6 +106,97 @@ check(need_gone <= off_gone and 'homeassistant/sensor/opencatfeed_131415_tier1/g
       and not any(k.startswith('kcal') or k == 'last_meal_kcal' for k in st_off) and not any(k.startswith('kcal') for k in t1_off)
       and 'last_meal_g' in st_off and t1_off.get('g_today') == 10.1,
       f'Kalorien-Tracking aus: kcal-Entitäten entfernt ({len(need_gone & off_gone)}/{len(need_gone)}), Gramm bleiben, Zustände ohne kcal')
+# ---- health per animal (1.7.0): medication only with med_on, litter box always
+def comp_cfg(tier):
+    return {d[1].split('/')[3]: (d[1].split('/')[1], json.loads(d[2])) for d in disc if f'/opencatfeed_131415_tier{tier}/' in d[1]}
+HEALTH = {'med_due': ('binary_sensor', 'Medikament fällig', {'device_class': 'problem'}),
+          'med_next': ('sensor', 'Nächste Gabe', {'device_class': 'timestamp'}),
+          'litter_weight': ('sensor', 'Gewicht (Klo)', {'unit_of_measurement': 'g', 'device_class': 'weight', 'state_class': 'measurement'}),
+          'litter_visits_today': ('sensor', 'Klo-Besuche heute', {'state_class': 'measurement'})}
+bad = []
+for tier, dn in ((1, 'Milow'), (2, 'Aayla')):
+    cc = comp_cfg(tier)
+    for obj, (comp, name, attrs) in HEALTH.items():
+        if obj not in cc: bad.append(f'tier{tier}/{obj} fehlt'); continue
+        cp, cfg = cc[obj]
+        want = {'name': name, 'unique_id': f'opencatfeed_131415_tier{tier}_{obj}', 'state_topic': f'opencatfeed/131415/tier{tier}/state',
+                'availability_topic': 'opencatfeed/131415/status', **attrs}
+        for k in ('unit_of_measurement', 'device_class', 'state_class'): want.setdefault(k, None)
+        got = {k: cfg.get(k) for k in want}
+        if cp != comp or got != want or cfg['device']['name'] != dn or 'value_template' not in cfg:
+            bad.append(f'tier{tier}/{obj}: {cp} {got} {cfg["device"]["name"]}')
+check(not bad, 'Gesundheit je Tier: Medikament fällig (problem), Nächste Gabe (timestamp), Gewicht (Klo) (g, weight, measurement), '
+               f'Klo-Besuche heute (measurement), Kennungen/Topics/Gerät wie die übrigen Tier-Entitäten {bad}')
+hv1 = {k: r(t1[k], tier1) for k in HEALTH}
+check(hv1 == {'med_due': 'ON', 'med_next': '2026-12-04T07:00:00+00:00', 'litter_weight': '4210', 'litter_visits_today': '3'},
+      f'Milow: fällig, nächste Gabe, neuestes Gewicht (gestern, nicht das ältere), Besuche des Ortstags (00:30 in Berlin = 04.12.): {hv1}')
+hv2 = {k: r(t2[k], tier2) for k in HEALTH}
+check(hv2 == {'med_due': 'OFF', 'med_next': 'None', 'litter_weight': 'None', 'litter_visits_today': '0'},
+      f'Aayla: kein Plan -> nicht fällig, keine Gabe unbekannt, nie gewogen unbekannt, heute kein Besuch = 0: {hv2}')
+def phase(a, b):
+    ph = alle[a:b]
+    pubs = [l.split('\t') for l in ph if l.startswith('PUB\thomeassistant/')]
+    states = [json.loads(l.split('\t')[2]) for l in ph if l.startswith('PUB\topencatfeed/131415/tier1/state\t')]
+    return {d[1] for d in pubs if not d[2]}, {d[1] for d in pubs if d[2]}, states
+MED_TOPICS = {f'homeassistant/{c}/opencatfeed_131415_tier{t}/{o}/config' for t in (1, 2) for c, o in (('binary_sensor', 'med_due'), ('sensor', 'med_next'))}
+off_g, off_k, off_st = phase(m_off, m_on)
+check({t for t in off_g if '_tier' in t} == MED_TOPICS and not (off_k & MED_TOPICS) and 'homeassistant/sensor/opencatfeed_131415_tier1/litter_weight/config' in off_k
+      and off_st and not any(k.startswith('med_') for k in off_st[-1]) and off_st[-1].get('litter_visits_today') == 3,
+      f'Medikamente aus: beide Medikament-Entitäten je Tier entfernt ({len(off_g & MED_TOPICS)}/4), Klo bleibt, Zustand ohne med_*')
+on_g, on_k, on_st = phase(m_on, h_beg)
+check(MED_TOPICS <= on_k and not (on_g & MED_TOPICS) and on_st and on_st[-1].get('med_due') is True,
+      'Medikamente wieder an: Entitäten und Werte kommen zurück')
+steps, cur = {}, None
+for l in alle[h_beg:h_end]:
+    if l.startswith('H\t'): cur = l.split('\t')[1]; steps[cur] = []
+    elif cur and l.startswith('PUB\topencatfeed/131415/tier1/state\t'): steps[cur].append(json.loads(l.split('\t')[2]))
+sv = lambda step, *keys: [tuple(st.get(k) for k in keys) for st in steps.get(step, [])]
+check(sv('dose', 'med_due', 'med_next_iso') == [(False, '2026-12-03T23:30:10+00:00')],
+      f'Gabe eingetragen (health_med_version neu): Zustand sofort neu {sv("dose", "med_due", "med_next_iso")}')
+check(sv('planned', 'med_due') == [(True,)], f'geplante Zeit erreicht (10 s später, ohne neue Version): fällig sofort, nicht erst nach einer Minute {sv("planned", "med_due")}')
+check(steps.get('quiet') == [], f'5 s später ohne neue Version: keine neue Abfrage, kein neuer Zustand (Flash nicht jede Sekunde) {steps.get("quiet")}')
+check(sv('minute', 'med_due') == [(False,)], f'eine Minute später: neu abgefragt und gemeldet {sv("minute", "med_due")}')
+check(sv('litter', 'litter_visits_today', 'litter_weight_g') == [(4, 4210)], f'Klo-Besuch (health_litter_version neu): Zustand sofort neu {sv("litter", "litter_visits_today")}')
+check(steps.get('before_midnight') == [] and sv('midnight', 'litter_visits_today', 'litter_weight_g') == [(0, 4210)],
+      f'Mitternacht in Berlin (23:00 UTC): Besuche heute auf 0, Gewicht bleibt {steps.get("before_midnight")} {sv("midnight", "litter_visits_today", "litter_weight_g")}')
+check(sv('noclock', 'litter_visits_today', 'litter_weight_g') == [(None, 4210)], 'Uhr nicht von NTP: kein "heute" (Besuche unbekannt), Gewicht bleibt')
+# ---- litter visits from Home Assistant: .../tierN/klo/set
+klo, cur = {}, None
+for l in alle[:alle.index('KLO_END')]:
+    if l.startswith('KLO\t'): cur = l.split('\t')[1]; klo[cur] = []
+    elif cur: klo[cur].append(l)
+lit = lambda n: [l.split('\t')[1] for l in klo.get(n, []) if l.startswith('LITTER\t')]
+logs = lambda n, lvl: [l for l in klo.get(n, []) if l.startswith(f'LOG\t{lvl} mqtt: litter visit')]
+NOW = 1796340600
+OK = {'ok_full': f'pet=0 t=1796000000 g=4200 secs=95 kind=1', 'ok_kg': f'pet=1 t={NOW} g=4250 secs=0 kind=2',
+      'ok_round': f'pet=0 t={NOW} g=4201 secs=30 kind=3', 'ok_empty': f'pet=0 t={NOW} g=0 secs=0 kind=0',
+      'ok_null': f'pet=0 t={NOW} g=0 secs=0 kind=0', 'ok_max': f'pet=0 t={NOW} g=30000 secs=3600 kind=0',
+      'ok_g_wins': f'pet=0 t={NOW} g=4200 secs=0 kind=0', 'ok_soon': 'pet=0 t=1796344000 g=0 secs=0 kind=0',
+      'ok_braces_in_text': f'pet=0 t={NOW} g=50 secs=0 kind=0', 'ok_nested_once': f'pet=0 t={NOW} g=60 secs=0 kind=0',
+      'ok_noclock_t': 'pet=0 t=1796000000 g=11 secs=0 kind=0'}
+got = {n: lit(n) for n in OK}
+check(got == {n: [v] for n, v in OK.items()}, 'Klo-Besuch angenommen: Zeit (fehlt = jetzt), weight_kg -> g (gerundet), Sekunden gerundet, '
+      f'urine/feces/both = 1/2/3, null = fehlt, Grenzen 30000 g / 3600 s, weight_g vor weight_kg, Klammern im Text: '
+      f'{[n for n in OK if got[n] != [OK[n]]] or "alle"}')
+check(all(len(logs(n, 'I')) == 1 for n in OK), f'je angenommenem Besuch genau eine Logzeile {[n for n in OK if len(logs(n, "I")) != 1] or ""}')
+GROUPS = {'ungültiges JSON': ['bad_json', 'bad_trailing', 'bad_two', 'bad_array', 'bad_number', 'bad_empty'],
+          'Werte außerhalb (negativ, > 30000 g, > 30 kg, Text, unendlich, > 3600 s, Art unbekannt, Zeit falsch/zukünftig)':
+              ['bad_neg', 'bad_heavy', 'bad_heavy_kg', 'bad_g_text', 'bad_inf', 'bad_secs', 'bad_secs_neg', 'bad_kind', 'bad_kind_num',
+               'bad_t_text', 'bad_t_neg', 'bad_t_old', 'bad_t_future'],
+          'fremdes oder unbekanntes Tier/Topic (Tier 3 gibt es nicht, tier0/5/11, Napf, falsche Endung, fremdes Gerät)':
+              ['bad_pet3', 'bad_pet5', 'bad_pet0', 'bad_pet11', 'bad_feeder', 'bad_suffix', 'bad_suffix2', 'bad_base'],
+          'lange/verschachtelte/geteilte/retained Nachrichten, ohne Uhr ohne t':
+              ['bad_long', 'bad_huge', 'bad_deep', 'bad_parts', 'bad_retained', 'bad_noclock']}
+for g, names in GROUPS.items():
+    missing = [n for n in names if n not in klo]
+    taken = [n for n in names if lit(n)]
+    check(not missing and not taken, f'Klo-Besuch abgelehnt: {g} {missing or ""}{taken or ""}')
+check(len(klo) == len(OK) + sum(len(v) for v in GROUPS.values()), f'alle {len(klo)} Klo-Fälle ausgewertet')
+why = {n: (logs(n, 'W') or [''])[0] for n in ('bad_deep', 'bad_retained', 'bad_pet3', 'bad_huge', 'bad_noclock')}
+check('(nesting)' in why['bad_deep'] and '(retained' in why['bad_retained'] and '(no such animal)' in why['bad_pet3']
+      and '(length)' in why['bad_huge'] and '(no t and the clock' in why['bad_noclock'] and all(len(l) < 300 for l in why.values()),
+      'Ablehnung mit Grund im Log (tief verschachtelt wird vor cJSON abgewiesen: Stapel der MQTT-Aufgabe), Logzeile gekürzt')
+check(any(l == 'SUB\topencatfeed/131415/+/klo/set' for l in alle), 'Klo-Topic abonniert (…/tierN/klo/set)')
 lines = alle
 i_stop = next((i for i, l in enumerate(lines) if l == 'STOP'), -1)
 configs = [l for l in lines if l.startswith('CONFIG')]

@@ -15,8 +15,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "catinfo.h"
+#include "health.h"
 #include "hub.h"
 #include "kcal.h"
+#include "net.h"
 #include "pets.h"
 #include "settings.h"
 #include "mqtt_client.h"
@@ -268,7 +270,7 @@ static void publish_discovery_pet(esp_mqtt_client_handle_t c, int pet, bool gone
     pet_t pt;
     pets_get(pet, &pt);
     const bool dog = pt.species == PET_DOG;
-    const char *DN = gone ? NULL : name, *KN = gone || !kcal_on() ? NULL : name;
+    const char *DN = gone ? NULL : name, *KN = gone || !kcal_on() ? NULL : name, *MN = gone || !settings_med_on() ? NULL : name;
 #define S(fmt, ...) (snprintf(x, sizeof x, fmt, __VA_ARGS__), x)
     disco(c, u, DN, "sensor", "g_today", "Gefressen heute",
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.g_today }}\",\"unit_of_measurement\":\"g\","
@@ -289,6 +291,19 @@ static void publish_discovery_pet(esp_mqtt_client_handle_t c, int pet, bool gone
     disco(c, u, KN, "sensor", "kcal_goal_pct", "Kalorienziel erreicht",
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_goal_pct | default(none) }}\",\"unit_of_measurement\":\"%%\","
             "\"state_class\":\"measurement\",\"icon\":\"mdi:target\"", st));
+    // health (since 1.7.0): medication only with the medication switch on, litter box always
+    disco(c, u, MN, "binary_sensor", "med_due", "Medikament fällig",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ 'ON' if value_json.med_due else 'OFF' }}\",\"device_class\":\"problem\","
+            "\"icon\":\"mdi:pill\"", st));
+    disco(c, u, MN, "sensor", "med_next", "Nächste Gabe",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.med_next_iso | default(none) }}\",\"device_class\":\"timestamp\","
+            "\"icon\":\"mdi:pill\"", st));
+    disco(c, u, DN, "sensor", "litter_weight", "Gewicht (Klo)",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.litter_weight_g | default(none) }}\",\"unit_of_measurement\":\"g\","
+            "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"mdi:scale-bathroom\"", st));
+    disco(c, u, DN, "sensor", "litter_visits_today", "Klo-Besuche heute",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.litter_visits_today | default(none) }}\",\"state_class\":\"measurement\","
+            "\"icon\":\"mdi:toilet\"", st));
 #undef S
 }
 
@@ -303,7 +318,7 @@ static void sync_discovery(esp_mqtt_client_handle_t c, bool all)
 {
     pets_summary_t sum;
     pets_summary(&sum);
-    const bool kon = kcal_on();
+    const bool kon = kcal_on(), mon = settings_med_on();
     for (int d = 0; d < HUB_MAX_DEVS; d++) {
         hub_dev_info_t x;
         bool used = hub_get_dev(d, &x);
@@ -329,7 +344,7 @@ static void sync_discovery(esp_mqtt_client_handle_t c, bool all)
             catinfo_get_name(p, name, sizeof name);
             pet_t pt;
             pets_get(p, &pt);
-            key = hash_str((2166136261u ^ pt.species ^ (kon ? 0x100u : 0)) * 16777619u, name) | 1;
+            key = hash_str((2166136261u ^ pt.species ^ (kon ? 0x100u : 0) ^ (mon ? 0x200u : 0)) * 16777619u, name) | 1;
         }
         if (!all && key == s_disco_key[u]) continue;
         if (key) publish_discovery_pet(c, p, false);
@@ -365,7 +380,77 @@ static void add_iso(cJSON *j, const char *k, int64_t t)
     cJSON_AddStringToObject(j, k, iso);
 }
 
-// State of an animal: today and its last meal
+// Unix time now, 0 while the clock did not come from NTP (before that it is the build time: no "today")
+static uint32_t clock_now(void)
+{
+    time_t now = time(NULL);
+    return now >= 1735689600 && net_time_synced() ? (uint32_t)now : 0;
+}
+
+// Local day like the health module counts them: days since 2020-01-01 (t from 2020 on; valid until 2099)
+static int local_day(uint32_t t)
+{
+    time_t tt = (time_t)t;
+    struct tm tm;
+    localtime_r(&tt, &tm);
+    const int y = tm.tm_year + 1900;
+    return (y - 2020) * 365 + (y - 2017) / 4 + tm.tm_yday;   // + one day for each leap year 2020 .. y-1
+}
+
+// Health values of the animals for their state (mqtt task only). Cached: health_days() reads the flash. The litter
+// values are read again when health_litter_version() or the day changes; the medication when health_med_version()
+// changes, once a minute (a planned time passes without any change) and as soon as the planned time is reached.
+typedef struct {
+    bool lok, mok, due;
+    uint16_t weight_g;      // newest day with a weight (0 = none)
+    int16_t day;            // local day the visits belong to (-1 = clock not set: no "today")
+    uint8_t visits;         // visits on that day
+    uint32_t lver, mver, at, next;   // versions read, time of the medication values, next planned dose
+} health_cache_t;
+static health_cache_t s_hc[PETS_MAX];
+
+static void health_state(cJSON *j, int pet)
+{
+    health_cache_t *h = &s_hc[pet];
+    const uint32_t now = (uint32_t)time(NULL), today_t = clock_now();
+    const int today = today_t ? local_day(today_t) : -1;
+    const uint32_t lver = health_litter_version();
+    if (!h->lok || h->lver != lver || h->day != today) {
+        health_day_t *d = malloc(HEALTH_DAYS * sizeof *d);   // 1.8 KB, only while reading
+        if (d) {
+            const int n = health_days(pet, d, HEALTH_DAYS);
+            int wday = -1;
+            h->weight_g = 0;
+            h->visits = 0;
+            for (int i = 0; i < n; i++) {
+                if (d[i].weight_g && d[i].day > wday) { wday = d[i].day; h->weight_g = d[i].weight_g; }
+                if (d[i].day == today) h->visits = d[i].visits;
+            }
+            free(d);
+            h->lver = lver;
+            h->day = (int16_t)today;
+            h->lok = true;
+        }
+    }
+    if (h->lok) {
+        if (h->weight_g) cJSON_AddNumberToObject(j, "litter_weight_g", h->weight_g);
+        if (h->day >= 0) cJSON_AddNumberToObject(j, "litter_visits_today", h->visits);
+    }
+    if (!settings_med_on()) { h->mok = false; return; }
+    const uint32_t mver = health_med_version();
+    if (!h->mok || h->mver != mver || now < h->at || now - h->at >= 60 || (h->next > h->at && now >= h->next)) {
+        bool due = false;
+        h->next = health_med_next(pet, &due);
+        h->due = due;
+        h->mver = mver;
+        h->at = now;
+        h->mok = true;
+    }
+    cJSON_AddBoolToObject(j, "med_due", h->due);
+    add_iso(j, "med_next_iso", h->next);
+}
+
+// State of an animal: today, its last meal and its health
 static char *pet_state_json(int pet)
 {
     pets_summary_t sum;
@@ -384,6 +469,7 @@ static char *pet_state_json(int pet)
             if (goal) cJSON_AddNumberToObject(j, "kcal_goal_pct", (double)lroundf(pd->kcal10 / 10.0f * 100.0f / goal));
         }
     }
+    health_state(j, pet);
     char *s = cJSON_PrintUnformatted(j);
     cJSON_Delete(j);
     return s;
@@ -466,15 +552,104 @@ static void publish_meals(void)
 }
 
 // ---------------------------------------------------------------- commands from Home Assistant
-static void on_cmd(const char *topic, int tlen, const char *data, int dlen)
+#define LITTER_JSON_MAX 512     // longest .../klo/set message taken (a visit needs < 100 bytes)
+#define LITTER_G_MAX 30000      // heaviest body weight taken (g)
+#define LITTER_SECS_MAX 3600    // longest visit taken (s)
+
+// Optional number member: missing or null leaves *out as it is; anything but a number within lo..hi = false
+static bool opt_num(const cJSON *j, const char *k, double lo, double hi, double *out)
+{
+    const cJSON *v = cJSON_GetObjectItemCaseSensitive(j, k);
+    if (!v || cJSON_IsNull(v)) return true;
+    if (!cJSON_IsNumber(v) || !isfinite(v->valuedouble) || v->valuedouble < lo || v->valuedouble > hi) return false;
+    *out = v->valuedouble;
+    return true;
+}
+
+// cJSON parses recursively: deep nesting (hundreds of levels fit into LITTER_JSON_MAX) would overflow the stack of
+// the MQTT task. A visit is one flat object; a few levels of extra members are let through (and ignored).
+static bool json_shallow(const char *s, int n)
+{
+    int depth = 0;
+    bool str = false;
+    for (int i = 0; i < n; i++) {
+        if (str) {
+            if (s[i] == '\\') i++;
+            else if (s[i] == '"') str = false;
+        } else if (s[i] == '"') str = true;
+        else if (s[i] == '{' || s[i] == '[') { if (++depth > 8) return false; }
+        else if (s[i] == '}' || s[i] == ']') depth--;
+    }
+    return true;
+}
+
+// The message is exactly one JSON value (whitespace around it is fine, anything else is not)
+static cJSON *parse_exact(const char *s, int n)
+{
+    const char *end = NULL;
+    cJSON *j = cJSON_ParseWithLengthOpts(s, (size_t)n, &end, false);
+    if (!j) return NULL;
+    while (end < s + n && (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n')) end++;
+    if (end == s + n) return j;
+    cJSON_Delete(j);
+    return NULL;
+}
+
+// .../tierN/klo/set: one litter box visit {t?, weight_g? | weight_kg?, secs?, kind?} (like POST /api/litter without pet)
+static void on_litter(int pet, const char *data, int dlen, bool retain)
+{
+    const char *why = NULL;
+    cJSON *j = NULL;
+    double t = -1, g = -1, kg = -1, secs = 0;
+    uint8_t kind = 0;
+    const uint32_t now = clock_now();
+    if (!catinfo_pet_exists(pet)) why = "no such animal";
+    else if (retain) why = "retained: it would count again after every reconnect";
+    else if (dlen <= 0 || dlen > LITTER_JSON_MAX) why = "length";
+    else if (!json_shallow(data, dlen)) why = "nesting";
+    else if (!(j = parse_exact(data, dlen)) || !cJSON_IsObject(j)) why = "no JSON object";
+    else if (!opt_num(j, "t", 1577836800.0, now ? now + 3600.0 : 4102444800.0, &t)) why = "t";   // 2020 .. now (+1 h)
+    else if (t < 0 && !now) why = "no t and the clock is not set";
+    else if (!opt_num(j, "weight_g", 0, LITTER_G_MAX, &g) || !opt_num(j, "weight_kg", 0, LITTER_G_MAX / 1000.0, &kg))
+        why = "weight";
+    else if (!opt_num(j, "secs", 0, LITTER_SECS_MAX, &secs)) why = "secs";
+    else {
+        const cJSON *k = cJSON_GetObjectItemCaseSensitive(j, "kind");
+        static const char *const kinds[] = {"urine", "feces", "both"};
+        if (k && !cJSON_IsNull(k)) {
+            for (int i = 0; i < 3 && !kind; i++) if (cJSON_IsString(k) && !strcmp(k->valuestring, kinds[i])) kind = (uint8_t)(i + 1);
+            if (!kind) why = "kind";
+        }
+    }
+    cJSON_Delete(j);
+    if (why) {
+        ESP_LOGW(TAG, "litter visit ignored (%s): %.*s", why, dlen > 80 ? 80 : dlen, data);
+        return;
+    }
+    const uint32_t at = t >= 0 ? (uint32_t)t : now;
+    const uint16_t grams = (uint16_t)lround(g >= 0 ? g : kg >= 0 ? kg * 1000.0 : 0), s = (uint16_t)lround(secs);
+    const bool ok = health_litter_visit(pet, at, grams, s, kind);
+    ESP_LOGI(TAG, "litter visit: animal %d, t %lu, %u g, %u s, kind %u: %s", pet + 1, (unsigned long)at, grams, s, kind,
+             ok ? "saved" : "failed");
+    if (ok && s_task) xTaskNotifyGive(s_task);   // new state right away
+}
+
+static void on_cmd(const char *topic, int tlen, const char *data, int dlen, bool retain)
 {
     char t[96], v[16];
-    if (tlen <= 0 || dlen < 0 || tlen >= (int)sizeof t || dlen >= (int)sizeof v) return;   // nothing we send is that long
+    if (tlen <= 0 || dlen < 0 || tlen >= (int)sizeof t) return;   // nothing we send is that long
     snprintf(t, sizeof t, "%.*s", tlen, topic);
+    const size_t bl = strlen(s_base);
+    if (strncmp(t, s_base, bl) || t[bl] != '/') return;
+    const char *r = t + bl + 1;   // s_base/tierN/klo/set = animal N
+    if (!strncmp(r, "tier", 4) && r[4] >= '1' && r[4] <= '0' + PETS_MAX && !strcmp(r + 5, "/klo/set")) {
+        on_litter(r[4] - '1', data, dlen, retain);
+        return;
+    }
+    if (dlen >= (int)sizeof v) return;
     snprintf(v, sizeof v, "%.*s", dlen, data);
     const char *c = strstr(t, "/cmd/");
-    const size_t bl = strlen(s_base);
-    if (!c || strncmp(t, s_base, bl)) return;
+    if (!c) return;
     int dev = 0;   // s_base/cmd/... = feeder 1, s_base/nN/cmd/... = feeder N
     if (t[bl] == '/' && t[bl + 1] == 'n' && t[bl + 2] >= '2' && t[bl + 2] <= '0' + HUB_MAX_DEVS && t[bl + 3] == '/')
         dev = t[bl + 2] - '1';
@@ -510,6 +685,8 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         esp_mqtt_client_subscribe(e->client, t, 1);
         snprintf(t, sizeof t, "%s/+/cmd/#", s_base);
         esp_mqtt_client_subscribe(e->client, t, 1);
+        snprintf(t, sizeof t, "%s/+/klo/set", s_base);   // litter box visits per animal (tierN)
+        esp_mqtt_client_subscribe(e->client, t, 1);
         s_conn = true;
         if (s_task) xTaskNotifyGive(s_task);   // state right away
         break;
@@ -518,7 +695,9 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         s_conn = false;
         break;
     case MQTT_EVENT_DATA:
-        on_cmd(e->topic, e->topic_len, e->data, e->data_len);
+        // a message longer than the buffer comes in parts: no command is that long
+        if (e->current_data_offset || e->data_len != e->total_data_len) break;
+        on_cmd(e->topic, e->topic_len, e->data, e->data_len, e->retain);
         break;
     default:
         break;
