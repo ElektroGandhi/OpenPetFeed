@@ -181,6 +181,9 @@ could read them.
 git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git ~/esp/esp-idf   # tested with 5.5.6
 ~/esp/esp-idf/install.sh esp32c6
 
+# clone this repo shallow: only the current state (the full history is ~640 MB because of old 3MF/STL versions)
+git clone --depth 1 https://github.com/ElektroGandhi/OpenPetFeed.git && cd OpenPetFeed
+
 . ~/esp/esp-idf/export.sh
 idf.py build                       # fetches LVGL 8.4, esp_lvgl_port, mdns (versions in dependencies.lock)
 idf.py -p /dev/ttyACM0 flash monitor

@@ -183,6 +183,9 @@ Hand hat, könnte sie auslesen.
 git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git ~/esp/esp-idf   # getestet mit 5.5.6
 ~/esp/esp-idf/install.sh esp32c6
 
+# dieses Repo flach klonen: nur der aktuelle Stand (die volle Historie ist wegen alter 3MF-/STL-Fassungen ~640 MB)
+git clone --depth 1 https://github.com/ElektroGandhi/OpenPetFeed.git && cd OpenPetFeed
+
 . ~/esp/esp-idf/export.sh
 idf.py build                       # lädt LVGL 8.4, esp_lvgl_port, mdns (Versionen in dependencies.lock)
 idf.py -p /dev/ttyACM0 flash monitor
