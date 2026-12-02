@@ -2202,14 +2202,17 @@ document.addEventListener('click', ev => {
       break;
     }
     case 'chips': {
-      tab = 'feeder'; store.set('tab', tab); render();
+      if (tab !== 'settings') backTab = tab;
+      tab = 'settings'; store.set('tab', tab); render(); load();
       const c = document.getElementById('chips');
       if (c) c.scrollIntoView({ block: 'start' });
       break;
     }
     case 'food-setup': {
-      tab = 'feeder'; store.set('tab', tab); render();
-      const f = document.getElementById('futter');
+      const fp = petsAt()[0];   // the animal of this feeder: its page has the food lists
+      if (fp) { curPet = fp.pet; store.set('pet', curPet); }
+      tab = 'tier'; store.set('tab', tab); render(); load();
+      const f = document.getElementById('futter' + (curDev ? curDev : ''));
       if (f) f.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
       break;
     }

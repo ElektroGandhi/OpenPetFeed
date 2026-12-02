@@ -52,8 +52,8 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
   await pg.goto(base + '/'); await pg.waitForTimeout(900);
   await tab('home');
   check(!(await pg.$('[data-act="food-setup"]')) && !/kcal/.test(await main()), 'Kalorien aus (ab Werk): Startseite ohne Kalorien und ohne „Futter eintragen“');
-  await tab('feeder');
-  check(!(await pg.$('[data-food]')) && await pg.getAttribute('[data-toggle="kcal_on"]', 'aria-checked') === 'false', 'Kalorien aus: keine Futterauswahl, Schalter steht auf aus');
+  await tab('tier');
+  check(!(await pg.$('[data-food]')) && await pg.isVisible('[data-act="pet-new"]'), 'Reiter Tier ohne Tier: keine Futterauswahl, „Tier hinzufügen“');
   // Tier anlegen
   await pg.click('[data-act="pet-new"]'); await pg.waitForTimeout(200);
   await pg.fill('#nm', 'Mimi'); await pg.click('[data-act="save-name"]'); await pg.waitForTimeout(900);
@@ -62,6 +62,7 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
   check(await pg.isVisible('[data-petcard="0"]') && await pg.isVisible('[data-pet="weight"][data-p="0"]') && !(await pg.$('[data-pet="goal"]')),
         'Tierkarte mit Gewicht, ohne Tagesziel (Kalorien aus)');
   check(/frisst an: Napf 1/.test(await pg.textContent('[data-petcard="0"]')), 'Tierkarte: „frisst an: Napf 1“ (einziges Tier, Mahlzeiten ohne Chip)');
+  check(await pg.getAttribute('[data-toggle="kcal_on"]', 'aria-checked') === 'false' && !(await pg.$('[data-food]')), 'Gesundheit: Kalorien aus, keine Futterauswahl');
   // Kalorien einschalten
   await pg.click('[data-toggle="kcal_on"]'); await pg.waitForTimeout(900);
   s = await board();
@@ -159,18 +160,22 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
   await tab('insights');
   check(/Ø Kalorien pro Tag/.test(await main()), 'Einblicke: Kalorien-Kachel');
   // Hund: Aussehen und Richtwerte wechseln
-  await tab('feeder');
+  await tab('tier');
   await pg.click('[data-species="dog"][data-p="0"]'); await pg.waitForTimeout(900);
   s = await board();
   check(s.pets[0].species === 'dog' && await pg.getAttribute('html', 'data-look') === 'dog' && (await pg.title()) === 'OpenDogFeed', 'Hund gewählt: Board, Hunde-Look, Titel');
   await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
   check(/347 kcal/.test(await pg.textContent('[data-guide="0"]')) && /90 kcal/.test(await pg.textContent('[data-guide="1"]')), 'Hund: Richtwerte trocken 347 / nass 90');
   await pg.click('.sheet [data-act="close"]'); await pg.waitForTimeout(150);
+  await pg.click('#gear'); await pg.waitForTimeout(600);
   await pg.click('[data-act="pair"]'); await pg.waitForTimeout(500);
-  check((await board()).log.includes('pair') && /Koppeln läuft/.test(await main()), 'weiteren Napf koppeln: Board öffnet das Koppeln');
-  // zweites Tier (Katze): gemischter Look, Seite „Alle“ erscheint; löschen mit zwei Tipps
-  check(!(await pg.isVisible('nav button[data-tab="alle"]')), 'ein Tier: keine Seite „Alle“');
-  await pg.click('[data-act="pet-new"]'); await pg.waitForTimeout(200);
+  check((await board()).log.includes('pair') && /Koppeln läuft/.test(await main()), 'Einstellungen: weiteren Napf koppeln öffnet das Koppeln am Board');
+  await pg.click('[data-act="back"]'); await pg.waitForTimeout(400);
+  // zweites Tier (Katze): gemischter Look, „Alle Tiere“ erscheint unter „Heute“; löschen mit zwei Tipps
+  await tab('home');
+  check(!(await pg.isVisible('[data-home="alle"]')), 'ein Tier: kein Umschalter „Alle Tiere“');
+  await tab('tier');
+  await pg.click('[data-act="pet-new"] >> nth=0'); await pg.waitForTimeout(200);
   await pg.click('[data-newsp="cat"]');
   check(await pg.getAttribute('#nm', 'placeholder') === 'Milow', 'neues Tier: Feld zeigt den Standardnamen Milow (Katze)');
   await pg.click('[data-newsp="dog"]');
@@ -179,13 +184,18 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
   s = await board();
   check(s.pets[1] && s.pets[1].name === 'Milow' && s.pets[1].species === 'cat' && await pg.getAttribute('html', 'data-look') === 'mix',
         'zweites Tier ohne Namen (Katze) heißt Milow: gemischter Look');
-  check(await pg.isVisible('nav button[data-tab="alle"]'), 'zwei Tiere: Seite „Alle“ in der Leiste');
+  await tab('home');
+  check(await pg.isVisible('[data-home="alle"]'), 'zwei Tiere: „Heute“ hat den Umschalter „Alle Tiere“');
+  await tab('tier');
+  await pg.click('[data-tierpet="1"]'); await pg.waitForTimeout(500);
   await pg.click('[data-act="pet-del"][data-p="1"]'); await pg.waitForTimeout(400);
   check((await board()).pets[1], 'Tier löschen: erster Tipp löscht noch nichts');
   await pg.click('[data-act="pet-del"][data-p="1"]'); await pg.waitForTimeout(900);
   s = await board();
-  check(!s.pets[1] && s.log.includes('pet_delete') && !(await pg.isVisible('nav button[data-tab="alle"]')) && await pg.getAttribute('html', 'data-look') === 'dog',
-        'zweiter Tipp: Milow gelöscht, „Alle“ wieder weg, Hunde-Look');
+  await tab('home');
+  check(!s.pets[1] && s.log.includes('pet_delete') && !(await pg.isVisible('[data-home="alle"]')) && await pg.getAttribute('html', 'data-look') === 'dog',
+        'zweiter Tipp: Milow gelöscht, „Alle Tiere“ wieder weg, Hunde-Look');
+  await tab('tier');
   // Kalorien wieder aus: nirgends Kalorien oder Futterauswahl
   await pg.click('[data-toggle="kcal_on"]'); await pg.waitForTimeout(900);
   check((await board()).settings.kcal_on === false && !(await pg.$('[data-food]')) && !(await pg.$('[data-pet="goal"]')), 'Kalorien aus: Futter und Tagesziel verschwinden');
@@ -207,8 +217,8 @@ await fetch(base + '/__scenario');
   check(labels.join('|') === 'Milow & Aayla|Aayla', `Napf-Auswahl nach den Tieren dort: ${labels.join(' / ')}`);
   check(await pg.getAttribute('html', 'data-look') === 'mix' && await pg.$$eval('.pet-head .avs .avatar', l => l.length) === 2,
         'Katze + Hund: gemischter Look, Startseite von Napf 1 zeigt beide Tiere');
-  check(await pg.isVisible('nav button[data-tab="alle"]'), 'zwei Tiere: Seite „Alle“ in der Leiste');
-  await tab('alle');
+  check(await pg.isVisible('[data-home="alle"]'), 'zwei Tiere: „Heute“ hat den Umschalter „Alle Tiere“');
+  await pg.click('[data-home="alle"]'); await pg.waitForTimeout(400);
   const milow = await pg.textContent('[data-allpet="0"]'), aayla = await pg.textContent('[data-allpet="1"]'), all = await pg.textContent('main');
   check(/110 kcal von 227 kcal/.test(milow) && /390 kcal von 979 kcal/.test(aayla), 'Alle: kcal heute je Tier (Milow 110 = 40 + 40 + 30, Aayla 390 = 40 an Napf 1 + 350)');
   check(/im empfohlenen Bereich/.test(milow) && /frisst mehr als empfohlen/.test(aayla), 'Alle: Urteil 7 Tage (Milow 240 von 227 kcal im Bereich, Aayla 1260 von 979 mehr)');
@@ -224,20 +234,22 @@ await fetch(base + '/__scenario');
   await pg.click('.devsel button[data-dev="1"]'); await pg.waitForTimeout(900);
   const today2 = await pg.$$eval('.day + section.card', l => [...l[0].querySelectorAll('.ev')].map(x => x.textContent.replace(/\s+/g, ' ')));
   check(today2.length === 1 && /Aayla hat gefuttert.*· 350 kcal/.test(today2[0]), `Napf 2: Aayla 100 g mit dem Futter von Napf 2 = 350 kcal (${today2[0]})`);
-  // Chip zuordnen und wieder entfernen
-  await tab('feeder');
+  // Chip zuordnen und wieder entfernen (seit 3.0 in den Einstellungen)
+  await pg.click('#gear'); await pg.waitForTimeout(700);
   check(/Chip …0C0C0C/.test(await pg.textContent('main')), 'unbekannter Chip steht unter „Chips ohne Tier“');
   await pg.click('[data-assign="0c0c0c0c0c0c0c"][data-p="0"]'); await pg.waitForTimeout(900);
   let s = await board();
-  check(s.chips.some(c => c.chip === '0c0c0c0c0c0c0c' && c.pet === 0) && /Chip …0C0C0C/.test(await pg.textContent('[data-petcard="0"]')), 'Chip Milow zugeordnet');
+  check(s.chips.some(c => c.chip === '0c0c0c0c0c0c0c' && c.pet === 0) && /Milow\s*(Chip …\w+\s*Entfernen\s*)*Chip …0C0C0C/.test(await pg.textContent('main')), 'Chip Milow zugeordnet');
   await pg.click('[data-chipdel="0c0c0c0c0c0c0c"]'); await pg.waitForTimeout(900);
   s = await board();
   check(!s.chips.some(c => c.chip === '0c0c0c0c0c0c0c') && await pg.isVisible('[data-assign="0c0c0c0c0c0c0c"][data-p="1"]'), 'Chip wieder entfernt: steht wieder unter „Chips ohne Tier“');
+  await tab('tier'); await pg.click('[data-tierpet="1"]'); await pg.waitForTimeout(500);
   check(/frisst an: Napf 1, Napf 2/.test(await pg.textContent('[data-petcard="1"]')), 'Aayla: „frisst an: Napf 1, Napf 2“');
+  check(await pg.$$eval('[data-foodcard]', l => l.length) === 2, 'Reiter Tier: Futter beider Näpfe');
   // Kalorien aus: die Seite „Alle“ bleibt, ohne kcal und Urteil
   await post('/api/settings', { kcal_on: false });
   await pg.evaluate(() => load()); await pg.waitForTimeout(600);
-  await tab('alle');
+  await tab('home'); await pg.click('[data-home="alle"]'); await pg.waitForTimeout(400);
   const off = await pg.textContent('main');
   check(!/kcal|empfohlen/.test(off) && /Wer frisst mehr/.test(off), 'Kalorien aus: „Alle“ ohne kcal und Urteil');
   await post('/api/settings', { kcal_on: true });
@@ -253,11 +265,15 @@ for (const [lk, sp0, sp1] of [['cat', 'cat', 'cat'], ['dog', 'dog', 'dog'], ['mi
     pg.on('pageerror', e => errors.push(String(e)));
     await pg.goto(base + '/'); await pg.waitForTimeout(900);
     check(await pg.getAttribute('html', 'data-look') === lk, `Board ${lk} ${scheme}: Look „${lk}“`);
-    for (const t of ['home', 'timeline', 'insights', 'alle', 'feeder']) {
-      await pg.click(`nav button[data-tab="${t}"]`); await pg.waitForTimeout(300);
+    for (const t of ['home', 'alle', 'timeline', 'insights', 'tier', 'feeder', 'settings']) {
+      if (t === 'settings') await pg.click('#gear');
+      else if (t === 'alle') await pg.click('[data-home="alle"]');
+      else await pg.click(`nav button[data-tab="${t}"]`);
+      await pg.waitForTimeout(t === 'tier' || t === 'settings' ? 700 : 300);
       await audit(pg, `Board ${lk} ${scheme} ${t}`);
     }
-    await pg.click('[data-food="0"]'); await pg.waitForTimeout(300);
+    await pg.click('nav button[data-tab="tier"]'); await pg.waitForTimeout(600);
+    await pg.click('[data-food="0"] >> nth=0'); await pg.waitForTimeout(300);
     await audit(pg, `Board ${lk} ${scheme} Futter-Auswahl`);
     await ctx.close();
   }
@@ -272,21 +288,31 @@ for (const mode of ['', 'hund', 'mix']) for (const scheme of ['light', 'dark']) 
   await pg.goto(base + '/index.html?demo' + (mode ? '=' + mode : '')); await pg.waitForTimeout(800);
   const want = { '': 'cat', hund: 'dog', mix: 'mix' }[mode];
   check(await pg.getAttribute('html', 'data-look') === want, `Demo ${mode || 'katze'} ${scheme}: Look „${want}“`);
-  for (const t of ['home', 'timeline', 'insights', 'alle', 'feeder']) {
-    if (!(await pg.isVisible(`nav button[data-tab="${t}"]`))) { check(mode !== 'mix', `Demo ${mode || 'katze'}: „${t}“ nur mit zwei Tieren`); continue; }
-    await pg.click(`nav button[data-tab="${t}"]`); await pg.waitForTimeout(250);
+  for (const t of ['home', 'alle', 'timeline', 'insights', 'tier', 'feeder', 'settings']) {
+    if (t === 'alle') {
+      await pg.click('nav button[data-tab="home"]'); await pg.waitForTimeout(200);
+      if (!(await pg.isVisible('[data-home="alle"]'))) { check(mode !== 'mix', `Demo ${mode || 'katze'}: „Alle Tiere“ nur mit zwei Tieren`); continue; }
+      await pg.click('[data-home="alle"]');
+    } else if (t === 'settings') await pg.click('#gear');
+    else await pg.click(`nav button[data-tab="${t}"]`);
+    await pg.waitForTimeout(300);
     await audit(pg, `Demo ${mode || 'katze'} ${scheme} ${t}`);
+    if (t === 'settings') { await pg.click('[data-act="back"]'); await pg.waitForTimeout(200); }
   }
   if (mode === 'mix' && scheme === 'light') {
-    await pg.click('nav button[data-tab="feeder"]'); await pg.waitForTimeout(250);
-    check(await pg.$$eval('[data-fdel^="0:"]', l => l.length) === 2 && /Trockenfutter Huhn/.test(await pg.textContent('main')), 'Demo mix: Futterverlauf links mit einem Wechsel');
+    await pg.click('nav button[data-tab="tier"]'); await pg.waitForTimeout(400);
+    await pg.click('[data-tierpet="0"]'); await pg.waitForTimeout(300);
+    check(await pg.$$eval('[data-foodcard="0"] [data-fdel^="0:"]', l => l.length) === 2 && /Trockenfutter Huhn/.test(await pg.textContent('main')), 'Demo mix: Futterverlauf links mit einem Wechsel');
     await pg.click('nav button[data-tab="home"]'); await pg.waitForTimeout(200);
+    await pg.click('[data-home="napf"]'); await pg.waitForTimeout(200);
     check(await pg.$$eval('.devsel button', l => l.length) === 2, 'zwei Näpfe: Auswahl oben');
     await pg.click('.devsel button[data-dev="1"]'); await pg.waitForTimeout(500);
     check(/Aayla/.test(await pg.textContent('.pet-name')) && await pg.getAttribute('.devsel button[data-dev="1"]', 'aria-selected') === 'true', 'Napf 2 gewählt: Aayla wird gezeigt');
-    await pg.click('nav button[data-tab="feeder"]'); await pg.waitForTimeout(300);
+    await pg.click('nav button[data-tab="tier"]'); await pg.waitForTimeout(300);
+    await pg.click('[data-tierpet="1"]'); await pg.waitForTimeout(300);
     check(await pg.getAttribute('[data-species="dog"][data-p="1"]', 'class') === 'on', 'Aayla ist ein Hund');
-    await pg.click('nav button[data-tab="alle"]'); await pg.waitForTimeout(300);
+    await pg.click('nav button[data-tab="home"]'); await pg.waitForTimeout(200);
+    await pg.click('[data-home="alle"]'); await pg.waitForTimeout(300);
     const t = await pg.textContent('main');
     check(/im empfohlenen Bereich|frisst (mehr|weniger) als empfohlen/.test(t), 'Demo mix: „Alle“ mit Urteil');
   }
