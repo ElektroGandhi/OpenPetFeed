@@ -708,81 +708,225 @@ static esp_err_t h_pet_delete(httpd_req_t *req)
     return send_json(req, j);
 }
 
+// ---- food and own sorts. Constituents: % x 10 inside, in JSON % with one decimal, null = unknown (keys p, f, fi, a, m).
+// The answers are streamed element by element: 16 sorts with 4 additives each would be about 400 cJSON items (~22 KB).
+static const char *const NUTR_KEY[PETS_NUTR] = {"p", "f", "fi", "a", "m"};
+
+static void nutr_to_json(cJSON *o, const uint16_t nutr[PETS_NUTR])
+{
+    for (int i = 0; i < PETS_NUTR; i++)
+        if (nutr[i] == PETS_NUTR_UNKNOWN) cJSON_AddNullToObject(o, NUTR_KEY[i]);
+        else cJSON_AddNumberToObject(o, NUTR_KEY[i], nutr[i] / 10.0);
+}
+
+// left out: nutr stays; null: unknown; 0..100: taken. false = anything else
+static bool nutr_from_json(const cJSON *in, uint16_t nutr[PETS_NUTR])
+{
+    for (int i = 0; i < PETS_NUTR; i++) {
+        const cJSON *x = cJSON_GetObjectItem(in, NUTR_KEY[i]);
+        if (!x) continue;
+        if (cJSON_IsNull(x)) nutr[i] = PETS_NUTR_UNKNOWN;
+        else if (cJSON_IsNumber(x) && x->valuedouble >= 0 && x->valuedouble <= 100) nutr[i] = (uint16_t)lround(x->valuedouble * 10);
+        else return false;
+    }
+    return true;
+}
+
+static bool int_in(const cJSON *x, int lo, int hi)
+{
+    return cJSON_IsNumber(x) && x->valuedouble >= lo && x->valuedouble <= hi && x->valuedouble == (double)x->valueint;
+}
+
+static esp_err_t stream_start(httpd_req_t *req, const char *head)
+{
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr_chunk(req, head);
+}
+
+// One element of a streamed array (frees o), with a comma before it unless it is the first. false = no memory or
+// connection gone (the caller ends the request with ESP_FAIL: the client sees a broken answer, not a wrong one)
+static bool stream_item(httpd_req_t *req, cJSON *o, bool comma)
+{
+    bool ok = false;
+    s_io[0] = ',';
+    if (o && cJSON_PrintPreallocated(o, s_io + 1, (int)sizeof s_io - 1, false)) {
+        ok = httpd_resp_sendstr_chunk(req, comma ? s_io : s_io + 1) == ESP_OK;
+    } else if (o) {   // longer than the shared buffer
+        char *t = cJSON_PrintUnformatted(o);
+        ok = t && (!comma || httpd_resp_send_chunk(req, ",", 1) == ESP_OK) && httpd_resp_sendstr_chunk(req, t) == ESP_OK;
+        free(t);
+    }
+    cJSON_Delete(o);
+    return ok;
+}
+
+static esp_err_t stream_end(httpd_req_t *req, bool ok, const char *tail)
+{
+    if (!ok || httpd_resp_sendstr_chunk(req, tail) != ESP_OK) return ESP_FAIL;
+    return httpd_resp_send_chunk(req, NULL, 0);
+}
+
+// GET /api/food?dev=N -> {dev, v, food: [[left], [right]]}, per bowl oldest first:
+//   {since, kcal (per 100 g), name, p, f, fi, a, m (at fill time, null = unknown), parts: [{id, pct}] (a mix)}
 static esp_err_t send_food(httpd_req_t *req, int dev)
 {
     feeder_food_t *f = malloc(sizeof *f);
     if (!f) return httpd_resp_send_500(req);
     pets_food_get(dev, f);
-    cJSON *j = cJSON_CreateObject();
-    cJSON_AddNumberToObject(j, "dev", dev);
-    cJSON_AddNumberToObject(j, "v", pets_version());
-    cJSON *food = cJSON_AddArrayToObject(j, "food");   // per bowl: list of {since, kcal (per 100 g), name}, oldest first
-    for (int b = 0; b < 2; b++) {
-        cJSON *arr = cJSON_CreateArray();
-        for (int i = 0; i < PETS_FOOD_HIST && f->food[b][i].since; i++) {
+    char head[64];
+    snprintf(head, sizeof head, "{\"dev\":%d,\"v\":%lu,\"food\":[", dev, (unsigned long)pets_version());
+    bool ok = stream_start(req, head) == ESP_OK;
+    for (int b = 0; b < 2 && ok; b++) {
+        ok = httpd_resp_sendstr_chunk(req, b ? ",[" : "[") == ESP_OK;
+        for (int i = 0; i < PETS_FOOD_HIST && f->food[b][i].since && ok; i++) {
+            const pet_food_t *e = &f->food[b][i];
             cJSON *o = cJSON_CreateObject();
-            cJSON_AddNumberToObject(o, "since", f->food[b][i].since);
-            cJSON_AddNumberToObject(o, "kcal", f->food[b][i].kcal10 / 10.0);
-            cJSON_AddStringToObject(o, "name", f->food[b][i].name);
-            cJSON_AddItemToArray(arr, o);
+            cJSON_AddNumberToObject(o, "since", e->since);
+            cJSON_AddNumberToObject(o, "kcal", e->kcal10 / 10.0);
+            cJSON_AddStringToObject(o, "name", e->name);
+            nutr_to_json(o, e->nutr);
+            cJSON *parts = cJSON_AddArrayToObject(o, "parts");
+            for (int k = 0; k < PETS_PARTS && e->parts[k].id; k++) {
+                cJSON *pt = cJSON_CreateObject();
+                cJSON_AddNumberToObject(pt, "id", e->parts[k].id);
+                cJSON_AddNumberToObject(pt, "pct", e->parts[k].pct);
+                cJSON_AddItemToArray(parts, pt);
+            }
+            ok = stream_item(req, o, i > 0);
         }
-        cJSON_AddItemToArray(food, arr);
+        ok = ok && httpd_resp_sendstr_chunk(req, "]") == ESP_OK;
     }
     free(f);
-    return send_json(req, j);
+    return stream_end(req, ok, "]}");
 }
 
 static esp_err_t h_food_get(httpd_req_t *req) { return send_food(req, query_dev(req)); }
 
-// POST /api/food?dev=N  {bowl, kcal, name, since?}  new food (or correction within 10 min of an entry)
+// [{id 1..255, pct 1..100}] (at most 4) -> parts; left out, null or [] = none. The sum (100) is checked by pets.c.
+static bool parts_from_json(const cJSON *a, pets_part_t parts[PETS_PARTS])
+{
+    memset(parts, 0, sizeof *parts * PETS_PARTS);
+    if (!a || cJSON_IsNull(a)) return true;
+    if (!cJSON_IsArray(a) || cJSON_GetArraySize(a) > PETS_PARTS) return false;
+    int k = 0;
+    const cJSON *x;
+    cJSON_ArrayForEach(x, a) {
+        const cJSON *id = cJSON_GetObjectItem(x, "id"), *pct = cJSON_GetObjectItem(x, "pct");
+        if (!int_in(id, 1, 255) || !int_in(pct, 1, 100)) return false;
+        parts[k].id = (uint8_t)id->valueint;
+        parts[k++].pct = (uint8_t)pct->valueint;
+    }
+    return true;
+}
+
+// POST /api/food?dev=N  {bowl, kcal, name, since?, p?, f?, fi?, a?, m?, parts?}  new food (or correction within 10 min of
+//                       an entry); constituents at fill time (left out or null = unknown), parts of a mix
 //                       {bowl, delete: since}        removes a wrong entry of the history
 static esp_err_t h_food_set(httpd_req_t *req)
 {
-    cJSON *in = read_json(req);
+    cJSON *in = web_read_json(req, 2048);
     const int dev = body_dev(req, in);
     cJSON *b = in ? cJSON_GetObjectItem(in, "bowl") : NULL, *del = in ? cJSON_GetObjectItem(in, "delete") : NULL;
     bool ok = cJSON_IsNumber(b);
     if (ok && del) ok = cJSON_IsNumber(del) && pets_food_delete(dev, b->valueint, (uint32_t)del->valuedouble);
     else if (ok) {
         cJSON *k = cJSON_GetObjectItem(in, "kcal"), *fn = cJSON_GetObjectItem(in, "name"), *si = cJSON_GetObjectItem(in, "since");
-        ok = cJSON_IsNumber(k) && k->valuedouble >= 0 && k->valuedouble <= 900 && cJSON_IsString(fn) &&
-             pets_set_food(dev, b->valueint, cJSON_IsNumber(si) ? (uint32_t)si->valuedouble : 0,
-                           (uint16_t)(k->valuedouble * 10 + 0.5), fn->valuestring);
+        uint16_t nutr[PETS_NUTR];
+        pets_part_t parts[PETS_PARTS];
+        for (int i = 0; i < PETS_NUTR; i++) nutr[i] = PETS_NUTR_UNKNOWN;
+        ok = cJSON_IsNumber(k) && k->valuedouble >= 0 && k->valuedouble <= 900 && cJSON_IsString(fn) && nutr_from_json(in, nutr) &&
+             parts_from_json(cJSON_GetObjectItem(in, "parts"), parts) &&
+             pets_set_food_ex(dev, b->valueint, cJSON_IsNumber(si) ? (uint32_t)si->valuedouble : 0,
+                              (uint16_t)(k->valuedouble * 10 + 0.5), fn->valuestring, nutr, parts);
     }
     cJSON_Delete(in);
     if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Futter ungueltig");
     return send_food(req, dev);
 }
 
-// Own food sorts: GET -> {v, max, sorts: [{name, kcal}]}; POST {name, kcal} saves (same name: new kcal), {delete: name}
+// GET /api/sorts -> {v, max, sorts: [{id, name, kcal, p, f, fi, a, m, add: [{n, v, u}]}]} in the order they were saved
 static esp_err_t send_sorts(httpd_req_t *req)
 {
-    static pets_sort_t s[PETS_SORTS];   // httpd runs one request at a time; RAM is tight
-    int n = pets_sorts_get(s);
-    cJSON *j = cJSON_CreateObject();
-    cJSON_AddNumberToObject(j, "v", pets_version());
-    cJSON_AddNumberToObject(j, "max", PETS_SORTS);
-    cJSON *arr = cJSON_AddArrayToObject(j, "sorts");
-    for (int i = 0; i < n; i++) {
+    pets_sort_t *s = malloc(sizeof *s * PETS_SORTS);   // 2.4 KB, only during the request
+    const int n = s ? pets_sorts_get(s) : -1;
+    if (n < 0) { free(s); return httpd_resp_send_500(req); }
+    char head[64];
+    snprintf(head, sizeof head, "{\"v\":%lu,\"max\":%d,\"sorts\":[", (unsigned long)pets_version(), PETS_SORTS);
+    bool ok = stream_start(req, head) == ESP_OK;
+    for (int i = 0; i < n && ok; i++) {
         cJSON *o = cJSON_CreateObject();
+        cJSON_AddNumberToObject(o, "id", s[i].id);
         cJSON_AddStringToObject(o, "name", s[i].name);
         cJSON_AddNumberToObject(o, "kcal", s[i].kcal10 / 10.0);
-        cJSON_AddItemToArray(arr, o);
+        nutr_to_json(o, s[i].nutr);
+        cJSON *add = cJSON_AddArrayToObject(o, "add");
+        for (int k = 0; k < PETS_ADDS && s[i].add[k].n[0]; k++) {
+            const char *u = pets_unit_name(s[i].add[k].u);
+            cJSON *a = cJSON_CreateObject();
+            cJSON_AddStringToObject(a, "n", s[i].add[k].n);
+            cJSON_AddNumberToObject(a, "v", s[i].add[k].v100 / 100.0);
+            cJSON_AddStringToObject(a, "u", u ? u : "");
+            cJSON_AddItemToArray(add, a);
+        }
+        ok = stream_item(req, o, i > 0);
     }
-    return send_json(req, j);
+    free(s);
+    return stream_end(req, ok, "]}");
 }
 
 static esp_err_t h_sorts_get(httpd_req_t *req) { return send_sorts(req); }
 
+// The sort a POST describes: with id that sort, else the one of the same name, else a new one. Fields left out stay as
+// they are (a new sort: unknown, no additives); null = unknown / no additives. false = invalid or unknown id.
+static bool sort_from_json(const cJSON *in, pets_sort_t *s)
+{
+    const cJSON *id = cJSON_GetObjectItem(in, "id"), *fn = cJSON_GetObjectItem(in, "name"), *k = cJSON_GetObjectItem(in, "kcal");
+    const bool by_id = id && !cJSON_IsNull(id);
+    if ((by_id && !int_in(id, 1, 255)) || !cJSON_IsString(fn) || strlen(fn->valuestring) >= sizeof s->name ||
+        !cJSON_IsNumber(k) || k->valuedouble <= 0 || k->valuedouble > 900)
+        return false;
+    if (!pets_sort_find(by_id ? id->valueint : 0, fn->valuestring, s)) {
+        if (by_id) return false;
+        memset(s, 0, sizeof *s);
+        for (int i = 0; i < PETS_NUTR; i++) s->nutr[i] = PETS_NUTR_UNKNOWN;
+    }
+    memset(s->name, 0, sizeof s->name);
+    strcpy(s->name, fn->valuestring);
+    s->kcal10 = (uint16_t)(k->valuedouble * 10 + 0.5);
+    if (!nutr_from_json(in, s->nutr)) return false;
+    const cJSON *add = cJSON_GetObjectItem(in, "add"), *x;
+    if (!add) return true;
+    memset(s->add, 0, sizeof s->add);
+    if (cJSON_IsNull(add)) return true;
+    if (!cJSON_IsArray(add) || cJSON_GetArraySize(add) > PETS_ADDS) return false;
+    int i = 0;
+    cJSON_ArrayForEach(x, add) {
+        const cJSON *n = cJSON_GetObjectItem(x, "n"), *v = cJSON_GetObjectItem(x, "v"), *u = cJSON_GetObjectItem(x, "u");
+        const int unit = cJSON_IsString(u) ? pets_unit_parse(u->valuestring) : -1;
+        if (!cJSON_IsString(n) || !n->valuestring[0] || strlen(n->valuestring) >= PETS_ADD_NAME || !cJSON_IsNumber(v) ||
+            v->valuedouble < 0 || v->valuedouble * 100 > PETS_ADD_MAX100 || unit < 0)
+            return false;
+        strcpy(s->add[i].n, n->valuestring);
+        s->add[i].v100 = (uint32_t)llround(v->valuedouble * 100);
+        s->add[i++].u = (uint8_t)unit;
+    }
+    return true;
+}
+
+// POST /api/sorts  {id?, name, kcal, p?, f?, fi?, a?, m?, add?} saves (see sort_from_json; checks in pets_sort_ok);
+//                  {delete: id} deletes (also {delete: name}, as 1.6.0) -> like GET; 400: invalid, unknown or list full
 static esp_err_t h_sorts_set(httpd_req_t *req)
 {
-    cJSON *in = read_json(req);
+    cJSON *in = web_read_json(req, 2048);   // 4 additives make the body longer than 256 bytes
     cJSON *del = in ? cJSON_GetObjectItem(in, "delete") : NULL;
-    cJSON *fn = in ? cJSON_GetObjectItem(in, "name") : NULL, *k = in ? cJSON_GetObjectItem(in, "kcal") : NULL;
-    bool ok;
-    if (del) ok = cJSON_IsString(del) && pets_sort_delete(del->valuestring);
-    else ok = cJSON_IsString(fn) && cJSON_IsNumber(k) && k->valuedouble > 0 && k->valuedouble <= 900 &&
-              pets_sort_save(fn->valuestring, (uint16_t)(k->valuedouble * 10 + 0.5));
+    bool ok = in != NULL;
+    if (ok && del) ok = cJSON_IsNumber(del) ? int_in(del, 1, 255) && pets_sort_delete_id(del->valueint)
+                                            : cJSON_IsString(del) && pets_sort_delete(del->valuestring);
+    else if (ok) {
+        pets_sort_t s;
+        ok = sort_from_json(in, &s) && pets_sort_put(&s, NULL);
+    }
     cJSON_Delete(in);
     if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Sorte ungueltig oder Liste voll");
     return send_sorts(req);
