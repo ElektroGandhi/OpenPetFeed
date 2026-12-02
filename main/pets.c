@@ -42,6 +42,13 @@ static bool nvs_put(const char *k, const void *v, size_t n)
     return ok;
 }
 
+static uint32_t crc_of(const void *v, size_t n)   // FNV-1a: did 1.4.x change "p<N>" since it was taken over?
+{
+    uint32_t h = 2166136261u;
+    for (const uint8_t *b = v; n--; b++) h = (h ^ *b) * 16777619u;
+    return h;
+}
+
 static bool save_pet(int i) { char k[3]; key(k, 't', i); return nvs_put(k, &s_p[i], sizeof s_p[i]); }
 static bool save_food(int d) { char k[3]; key(k, 'f', d); return nvs_put(k, &s_f[d], sizeof s_f[d]); }
 
@@ -65,8 +72,18 @@ void pets_init(void)
         key(k, 'f', i); n = sizeof s_f[i];
         have_f = open && nvs_get_blob(h, k, &s_f[i], &n) == ESP_OK && n == sizeof s_f[i];
         if (!have_f) memset(&s_f[i], 0, sizeof s_f[i]);
+        // take over "p<N>" of 1.4.x: the first time, and again when 1.4.x changed it after a rollback of the update
+        // (its checksum differs from the one noted at the take-over, NVS "m<N>")
         key(k, 'p', i); n = sizeof old;
-        if (!have_t && !have_f && open && nvs_get_blob(h, k, &old, &n) == ESP_OK && n == sizeof old) {
+        uint32_t noted = 0;
+        char km[3];
+        key(km, 'm', i);
+        size_t nm = sizeof noted;
+        if (open && nvs_get_blob(h, km, &noted, &nm) != ESP_OK) noted = 0;
+        if (open && nvs_get_blob(h, k, &old, &n) == ESP_OK && n == sizeof old &&
+            ((!have_t && !have_f) || crc_of(&old, sizeof old) != noted)) {
+            defaults(&s_p[i]);
+            memset(&s_f[i], 0, sizeof s_f[i]);
             s_p[i].species = old.species;
             s_p[i].factor_pct = old.factor_pct;
             s_p[i].weight_g = old.weight_g;
@@ -84,7 +101,18 @@ void pets_init(void)
     }
     if (open) nvs_close(h);
     for (int i = 0; i < PETS_MAX; i++)
-        if (migrate[i]) { save_pet(i); save_food(i); }
+        if (migrate[i] && save_pet(i) && save_food(i)) {
+            char k[3];
+            key(k, 'p', i);
+            size_t n = sizeof old;
+            if (nvs_open("pets", NVS_READONLY, &h) == ESP_OK) {
+                bool got = nvs_get_blob(h, k, &old, &n) == ESP_OK;
+                nvs_close(h);
+                uint32_t c = crc_of(&old, sizeof old);
+                key(k, 'm', i);
+                if (got) nvs_put(k, &c, sizeof c);
+            }
+        }
 }
 
 static bool valid(int pet) { return pet >= 0 && pet < PETS_MAX; }

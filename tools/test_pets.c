@@ -77,6 +77,18 @@ int main(void)
     reboot();
     pets_food_get(0, &f);
     CHECK(f.food[0][0].kcal10 == 3750 && (pets_get(0, &p), p.weight_g == 4800), "nach Neustart: neue Eintraege werden gelesen");
+    // rollback to 1.4.x: it changes "p0" (weight, food); the next 1.5.0 start takes that over again
+    pets_set_profile(0, PET_CAT, 5000, 120, 0);          // a change under 1.5.0 ...
+    reboot();
+    CHECK((pets_get(0, &p), p.weight_g == 5000), "eigene Aenderung unter 1.5.0 bleibt (p0 unveraendert: keine neue Uebernahme)");
+    old.weight_g = 9000; old.food[0][0].kcal10 = 3900;   // ... then 1.4.x after a rollback writes p0
+    nvs_set_blob(0, "p0", &old, sizeof old);
+    reboot();
+    pets_get(0, &p);
+    pets_food_get(0, &f);
+    CHECK(p.weight_g == 9000 && f.food[0][0].kcal10 == 3900, "nach Rueckfall unter 1.4.x geaendert: 1.5.0 uebernimmt p0 erneut");
+    reboot();
+    CHECK((pets_get(0, &p), p.weight_g == 9000), "danach keine weitere Uebernahme");
 
     // ---- food history of feeder 1, left bowl
     pets_food_clear(0);
