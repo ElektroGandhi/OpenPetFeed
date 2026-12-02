@@ -124,7 +124,11 @@ Countdown der Display-Sperre. Alle Display-Bilder stammen aus dem Simulator mit 
 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
-- ✅ **Firmware 1.4.0 (2.0.0) läuft auf dem echten Board** seit 02.12.2026, per WLAN; Verlauf, Kopplung und Name
+- ✅ **Firmware 1.5.0 (2.1.0) läuft auf dem echten Board** seit 02.12.2026, per WLAN und selbst bestätigt: Milow,
+  ihr Chip, Gewicht, Futter, Einstellungen und alle 235 Verlaufseinträge wurden übernommen, 30 KB Arbeitsspeicher
+  frei. Der erste Bau blieb beim Start hängen (LVGL-Speicher, siehe docs/LEARNINGS.md); seitdem startet das Board
+  in so einem Fall neu und fällt von selbst auf die alte Version zurück.
+- ✅ **Firmware 1.4.0 (2.0.0)** lief vorher auf dem Board; Verlauf, Kopplung und Name
   blieben erhalten. Mehrere Näpfe, Hund, Kalorien und Display-Sperre sind am PC getestet (Simulator, Board-Mock,
   Home-Assistant-Vorlagen, 128 Kalorien-Fälle Board = App). Ein zweiter Napf war noch nicht gekoppelt.
 - ✅ **Firmware 1.3.1 läuft auf dem echten Board**, installiert per WLAN mit automatischem Rückfall. Der Napf meldet

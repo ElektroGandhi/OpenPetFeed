@@ -41,7 +41,10 @@
 
 ## Nächste Schritte
 
-0. Firmware 1.4.0 läuft auf dem Board (02.12.2026, per WLAN; Verlauf, Kopplung, Name erhalten). Offen: Sperre und
+0. Firmware 1.5.0 läuft auf dem Board (02.12.2026, per WLAN, selbst bestätigt; Milow, Chip, Gewicht, Futter,
+   Einstellungen, 235 Einträge übernommen, Kalorien-Schalter am Board an/aus geprüft). Offen: Seite „Alle“ und
+   Tierverwaltung mit einem zweiten echten Tier/Napf, Augen-Ruckler nach einer Mahlzeit beobachten (die Tageswerte
+   werden dann neu gerechnet). Vorher 1.4.0 (02.12.2026, per WLAN; Verlauf, Kopplung, Name erhalten). Offen: Sperre und
    Countdown am echten Touch, Futter eintragen, Kalorien am Display = App, später einen zweiten Napf koppeln.
    1.4.1 ändert nur die eingebettete App (Hundebilder), Aufspielen nur nötig, wenn ein Hund eingetragen ist.
 

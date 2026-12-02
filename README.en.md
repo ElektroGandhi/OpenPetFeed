@@ -121,7 +121,11 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- ✅ **Firmware 1.4.0 (2.0.0) runs on the real board** since 2026-12-02, installed over Wi-Fi; history, pairing and name
+- ✅ **Firmware 1.5.0 (2.1.0) runs on the real board** since 2026-12-02, installed over Wi-Fi and self-confirmed:
+  Milow, her chip, weight, food, settings and all 235 history entries were taken over, 30 KB of RAM free. The first
+  build froze at start-up (LVGL memory, see docs/LEARNINGS.md); since then the board restarts in such a case and
+  rolls back to the previous version by itself.
+- ✅ **Firmware 1.4.0 (2.0.0)** ran on the board before; history, pairing and name
   were kept. Several feeders, dogs, calories and the display lock are tested on the PC (simulator, board mock, Home
   Assistant templates, 128 calorie cases board = app). A second feeder has not been paired yet.
 - ✅ **Firmware 1.3.1 runs on the real board**, installed over Wi-Fi with automatic rollback. The feeder reports
