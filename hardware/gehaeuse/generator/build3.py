@@ -276,9 +276,8 @@ X0, Z0 = 3.0, 12.0
 FP_T, D_T = 1.6, 10.0                     # Deckplattendicke, Tunnellänge bis Rastkante
 TUN_HW, TUN_H = 10.5, 12.0
 FL_HW, FL_Z0, FL_Z1 = 11.5, -1.0, 13.0    # Flansch der Deckplatte
-ZF = 1.0                                  # Unterkante Trägerboden
-PCB_W, PCB_L, PCB_T, REC_OVH = 13.5, 16.0, 1.6, 0.6
-ZP = ZF + 1.2                             # Platinen-Unterseite
+PCB_W, PCB_L, PCB_T, REC_OVH = 15.0, 14.0, 1.6, 0.6   # Micro-USB-Platine 15 breit (Buchsenkante) x 14 tief
+ZP = 4.0                                  # Platinen-Unterseite (Platz für Lötstellen und Beinchen darunter)
 WZ = ZP + PCB_T + 1.35                    # Mitte Micro-USB-Buchse
 # Außenfläche: tiefste Stelle der Rückenfläche über dem Flansch
 gx, gz = np.meshgrid(np.linspace(-FL_HW, FL_HW, 47), np.linspace(FL_Z0, FL_Z1, 29))
@@ -293,30 +292,58 @@ print('USB-Deckplatte Außenfläche y =', round(Y_FACE, 2), ' max. Rückenfläch
 CR2W = np.array([[-1, 0, 0, X0], [0, -1, 0, Y_FACE], [0, 0, 1, Z0]], float)   # Kassette -> Welt (180° um z)
 CR2PRINT = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0]], float)      # Kassette -> Druck (Deckplatte unten)
 
-cr = box(-FL_HW, FL_HW, 0, FP_T, FL_Z0, FL_Z1)                                        # Deckplatte mit Flansch
-cr -= box(-4.1, 4.1, -1, FP_T + 0.1, WZ - 1.8, WZ + 1.8)                              # Buchsenfenster
-cr -= box(-5.9, 5.9, -1, 0.6, WZ - 3.6, WZ + 3.6)                                     # Senkung für Steckerkragen
-for s in (-1, 1):                                                                     # Trägerboden vorn, nur außen
-    x0_, x1_ = sorted((s * 5.5, s * 8.5)); cr += box(x0_, x1_, FP_T, FP_T + 5.0, ZF, ZF + 1.2)   # (Mitte frei für Lötstellen)
-YR_END = FP_T + REC_OVH + PCB_L + 1.8
-for s in (-1, 1):
-    def xb(a, b): return sorted((s * a, s * b))
-    x0_, x1_ = xb(7.0, 8.5); cr += box(x0_, x1_, FP_T, YR_END, ZF, ZP + PCB_T + 0.3 + 1.0)     # Schienenwand
-    x0_, x1_ = xb(5.9, 7.05); cr += box(x0_, x1_, FP_T, YR_END, ZF, ZP)                      # Auflage-Leiste
-    cr += box(x0_[0] if False else min(x0_, x1_), max(x0_, x1_), FP_T, FP_T + 12.0, ZP + PCB_T + 0.3, ZP + PCB_T + 1.3)  # Niederhalter vorn
-    yc = FP_T + REC_OVH + PCB_L + 0.15                                                # Rastnase hinter der Platine
-    pts = []
-    for z_ in (ZP, ZP + PCB_T + 0.3):
-        pts += [(s * 7.01, yc, z_), (s * 6.4, yc, z_), (s * 6.4, yc + 0.3, z_), (s * 7.01, yc + 1.4, z_)]
-    cr += hull(pts)
-    # Schnapphaken zur Befestigung im Kater
-    x0_, x1_ = xb(9.4, 10.3)
-    cr += box(x0_, x1_, FP_T - 0.01, FP_T + D_T + 2.4, 3.0, 9.0)
-    pts = []
-    for z_ in (3.0, 9.0):
-        # gerade Rastfläche hinter der Tunnelkante (hält sicher), Lösen mit Schraubendreher an der Hebelkerbe
-        pts += [(s * 10.29, FP_T + D_T + 0.15, z_), (s * 11.1, FP_T + D_T + 0.15, z_), (s * 11.1, FP_T + D_T + 1.0, z_), (s * 10.29, FP_T + D_T + 2.4, z_)]
-    cr += hull(pts)
+# Seit 1.5.0: zwei Halbschalen statt Kassette mit Schienen. Die Stege der alten Kassette standen beim Druck senkrecht
+# (Deckplatte auf dem Bett) und brachen quer zu den Schichten. Jetzt liegt jede Hälfte auf ihrer Trennfläche (x = 0):
+# Nuten, Kammer und Rastarme liegen in den Schichten. Die Platine liegt mit ihren Kanten in den Nuten beider Hälften und
+# richtet sie zueinander aus; zusammen mit der Platine verschwinden beide ganz im Tunnel. Hinten eine Kammer für die
+# Kabelreserve (4 Kabel), Ausgang geteilt, damit die schon angelöteten Kabel nur eingelegt werden.
+SH_HW, SH_Z0, SH_Z1 = TUN_HW - 0.15, 0.15, TUN_H - 0.15         # Schale im Tunnel: 0,15 mm Luft je Seite
+Y_SH1 = 21.3                                                    # voller Querschnitt bis hier (frei bis 21,5)
+Y_SH2, SH2_HW, SH2_Z0, SH2_Z1 = 23.5, 8.4, 1.1, 10.9            # Stufe 17 x 9,8 (frei 17 x 10 bis 23,75)
+Y_SH3, SH3_HW, SH3_Z0, SH3_Z1 = 25.2, 7.4, 1.6, 10.4            # Stufe 15 x 8,8 (frei 15 x 9 bis 25,5)
+Y_PCB0 = FP_T + REC_OVH; Y_PCB1 = Y_PCB0 + PCB_L                 # Platine y 2,2 ... 16,2
+shell = box(-FL_HW, FL_HW, 0, FP_T, FL_Z0, FL_Z1)                                     # Deckplatte mit Flansch
+shell += box(-SH_HW, SH_HW, FP_T - 0.01, Y_SH1, SH_Z0, SH_Z1)
+shell += box(-SH2_HW, SH2_HW, Y_SH1 - 0.01, Y_SH2, SH2_Z0, SH2_Z1)
+shell += box(-SH3_HW, SH3_HW, Y_SH2 - 0.01, Y_SH3, SH3_Z0, SH3_Z1)
+shell -= box(-4.1, 4.1, -1, FP_T + 0.1, WZ - 1.8, WZ + 1.8)                           # Buchsenfenster
+shell -= box(-5.9, 5.9, -1, 0.6, WZ - 3.6, WZ + 3.6)                                  # Senkung für Steckerkragen
+shell -= box(-PCB_W / 2 - 0.15, PCB_W / 2 + 0.15, Y_PCB0 - 0.15, Y_PCB1 + 0.15, ZP - 0.1, ZP + PCB_T + 0.1)  # Nut
+shell -= box(-6.4, 6.4, FP_T - 0.01, Y_PCB1 + 0.15, ZP, ZP + PCB_T + 3.2)              # über der Platine: Buchse, Lötstellen
+shell -= box(-5.0, 5.0, FP_T - 0.01, 14.5, ZP - 1.8, ZP)                               # darunter vorn: Buchsenbeine
+shell -= box(-6.4, 6.4, 14.5, Y_PCB1 + 0.15, ZP - 1.8, ZP)                             # darunter hinten: Lötpunkte der Kabel
+shell -= box(-8.6, 8.6, Y_PCB1 + 0.1, Y_SH1, 1.9, 10.1)                                # Kabelkammer
+shell -= box(-6.6, 6.6, Y_SH1 - 0.1, Y_SH2, 2.6, 9.4)                            # Kabelkammer, hinterer Teil
+shell -= box(-4.0, 4.0, Y_SH2 - 0.1, Y_SH3 + 1, 3.0, 7.0)                              # Ausgang (8 x 4 mm, geteilt)
+# Rastarme oben und unten an jeder Hälfte: liegen längs (y), federn in z - im Druck liegen sie in den Schichten.
+ARM_X0, ARM_Y0, ARM_Y1, ARM_T, ARM_SLOT = 6.6, 4.0, 13.4, 1.2, 0.6
+ARM_BUMP = TUN_H + 0.45 - SH_Z1                                  # Rastnase: oberste Kante 0,05 mm unter dem Raum dahinter
+Y_LATCH = FP_T + D_T + 0.15                                      # Rastfläche 0,15 mm hinter der Tunnelkante
+arms = Manifold()
+for sz in (1, -1):                                               # oben / unten
+    zt = SH_Z1 if sz > 0 else SH_Z0                              # Außenfläche
+    zi = zt - sz * ARM_T                                         # Innenseite des Arms
+    for sx in (-1, 1):
+        x0_, x1_ = sorted((sx * (ARM_X0 - ARM_SLOT), sx * (SH_HW + 1)))
+        shell -= box(x0_, x1_, ARM_Y0, ARM_Y1 + 1, *sorted((zi, zi - sz * ARM_SLOT)))      # Spalt unter dem Arm
+        x0_, x1_ = sorted((sx * (ARM_X0 - ARM_SLOT), sx * ARM_X0))
+        shell -= box(x0_, x1_, ARM_Y0, ARM_Y1 + 1, *sorted((zt + sz, zi - sz * ARM_SLOT)))  # Spalt innen neben dem Arm
+        x0_, x1_ = sorted((sx * ARM_X0, sx * SH_HW))
+        shell -= box(x0_, x1_, ARM_Y1, ARM_Y1 + 1, *sorted((zt + sz, zi - sz * ARM_SLOT)))  # Armende frei
+        pts = []
+        for xx in (x0_, x1_):
+            # Rastfläche 60° (hält den Stecker, löst sich beim Hebeln an der Kerbe), dann flach, dann Einführschräge
+            pts += [(xx, Y_LATCH, zt), (xx, Y_LATCH + 0.26, zt + sz * ARM_BUMP), (xx, Y_LATCH + 0.6, zt + sz * ARM_BUMP),
+                    (xx, ARM_Y1, zt), (xx, ARM_Y1 - 0.2, zi + sz * 0.3), (xx, Y_LATCH, zi + sz * 0.3)]
+        arms += hull(pts)
+shell += arms
+cr_l = shell ^ box(-30, 0, -5, 40, -10, 25)
+cr_r = shell ^ box(0, 30, -5, 40, -10, 25)
+cr = cr_l + cr_r
+CR2PRINT_L = np.array([[0, 0, -1, 0], [0, 1, 0, 0], [-1, 0, 0, 0]], float)   # Trennfläche aufs Bett (x -> -z)
+CR2PRINT_R = np.array([[0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 0, 0]], float)     # (x -> +z)
+for nm_, h_ in (('links', cr_l), ('rechts', cr_r)):
+    print(f'USB-Halbschale {nm_}', round(h_.volume()), h_.status(), 'Komponenten', len(h_.decompose()))
 print('USB-Kassette', round(cr.volume()), cr.status(), 'Komponenten', len(cr.decompose()))
 
 usb_body_cut = box(-FL_HW - 0.15, FL_HW + 0.15, -30, FP_T, FL_Z0 - 0.15, FL_Z1 + 0.15)   # Flansch-Senkung (außen offen)
@@ -542,7 +569,7 @@ print('Kollision Kassette/Körper  [mm3]:', round((cradle_w ^ B_all).volume(), 3
 print('Kollision Zapfen/Kopf      [mm3]:', round((peg ^ H_all).volume(), 3))
 print('Kollision Brille/Kopf      [mm3]:', round((glasses.transform(LOC2WORLD) ^ H_all).volume(), 3))
 # Überdeckung der Rastnasen (soll > 0: rastet)
-print('Rastüberdeckung Haken/Tunnelwand:', round(11.1 - TUN_HW, 2), 'mm; Brillennase/Schacht:', round(W_BUMP - (C.PLUG_HH + SHAFT_W), 2),
+print('Rastüberdeckung USB-Rastarm/Tunnel:', round(SH_Z1 + ARM_BUMP - TUN_H, 2), 'mm; Brillennase/Schacht:', round(W_BUMP - (C.PLUG_HH + SHAFT_W), 2),
       'mm; Zapfenwulst/Buchse:', round(BEAD - 0.2, 2), 'mm')
 for nm, dd in (('KOPF', head_parts), ('KÖRPER', body_parts)):
     for c, m in dd.items():
@@ -578,6 +605,8 @@ pickle.dump({'head': {c: dump(m) for c, m in head_parts.items()},
              'head_all': dump(H_all), 'body_all': dump(B_all),
              'head_blocker': dump(head_blocker), 'body_cavities': dump(body_blocker),
              'loc2world': LOC2WORLD, 'cr2world': CR2W, 'cr2print': CR2PRINT,
+             'cradle_l': dump(cr_l), 'cradle_r': dump(cr_r), 'cr2print_l': CR2PRINT_L, 'cr2print_r': CR2PRINT_R,
+             'usb_pcb': (PCB_W, PCB_L, PCB_T, REC_OVH, ZP),
              'peg_center': PEG_C, 'channel': (B, T, CH_R),
              'shaft': (C.PLUG_HW + 0.15, C.PLUG_HH + SHAFT_W, C.PLUG_R + 0.15, 1.0, NB + 1.0),
              'socket': (PA + 0.2, PB + 0.2, PH + 0.4), 'peg_ab': (PA, PB), 'plate_n': C.PLATE_N,

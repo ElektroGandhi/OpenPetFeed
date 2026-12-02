@@ -5,7 +5,7 @@ import sys, zipfile, re, os, json
 src, dst = sys.argv[1], sys.argv[2]
 NAMES = json.load(open(os.path.join(os.path.dirname(src), 'names.json')))
 MISCH = os.path.exists(os.path.join(os.path.dirname(src), 'misch'))   # make_project.py legt die Marke an
-OHNE_STUETZEN = {'Brille_Displaytraeger', 'USB_Einsatz'}         # liegen flach, brauchen keine
+OHNE_STUETZEN = {'Brille_Displaytraeger', 'USB_Halbschale_L', 'USB_Halbschale_R'}         # liegen flach, brauchen keine
 # Körper: klassische Stützen nur vom Druckbett (Hohlräume innen bleiben frei); alles andere: Baumstützen
 STYPE = {n: ('normal(auto)' if n == 'Kater_Koerper' else 'tree(auto)') for n in NAMES.values()}
 BED_ONLY = {'Kater_Koerper'}

@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.4.3-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-1.5.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-printed%20%26%20running-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -107,7 +107,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 <p align="center"><sub>The app (German UI) with 30 days of sample data. All display pictures come from the simulator running the real UI code.</sub></p>
 
 <p align="center"><img src="hardware/gehaeuse/bilder/explosion.png" width="80%" alt="Case: exploded view"></p>
-<p align="center"><sub>Four parts: body, head, glasses (the display) and the USB insert at the base of the tail.</sub></p>
+<p align="center"><sub>Four parts: body, head, glasses (the display) and the USB insert (two half-shells) at the base of the tail.</sub></p>
 
 ## Honest status
 
@@ -117,7 +117,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
   Milow's microchip with every meal. Plus many tests without a board (display simulator, web app, MQTT, statistics,
   photo storage, case wall thickness, snap fits, supports in the G-code).
 - 🧪 SD card and big bowl are untested on the real feeder.
-- 🖨️ **The case (1.4.3) is printed and assembled:** Milow stands, the eyes run (photos above). Individual fits and powering the board via the Micro-USB socket have not been evaluated in detail yet.
+- 🖨️ **The case (1.4.3) is printed and assembled:** Milow stands, the eyes run (photos above). Since 1.5.0 the USB insert is made of two half-shells (the old cassette broke); they have not been printed yet.
 - ❓ Target weight and lid close delay are sent; whether the feeder reacts has not been tested.
 
 Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).

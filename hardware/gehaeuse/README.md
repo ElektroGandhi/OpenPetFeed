@@ -24,7 +24,7 @@ braun gedruckt und nur von einer Manschette verdeckt). Alle übrigen Verbindunge
 | braun + AMS | Kater_Koerper (braun, schwarz, weiß) | aufrecht | normale Stützen nur vom Druckbett aus (innen bleibt alles frei) |
 | braun + AMS | Kater_Kopf (braun, schwarz, weiß, beige) | aufrecht auf der Halsfläche | Baumstützen außen; gesperrt: Halsbuchse, Kabelkanal, Hohlraum hinter dem Display, Brillenschacht |
 | schwarz | Brille_Displaytraeger (mit Gehäuse) | Front nach unten | keine |
-| schwarz | USB_Einsatz | Deckplatte nach unten | keine |
+| schwarz | USB_Halbschale_L, USB_Halbschale_R | Trennfläche nach unten | keine |
 | schwarz | Rueckendecke (2,4 mm), Kopfkappe mit Ohren (1,6 mm, im Nacken 1,2 mm), Buegel_1, Buegel_2 (3,2 mm) | Außenseite oben | Baumstützen unter der Innenseite |
 | weiß | Blaesse (2,4 mm) | Außenseite oben | Baumstützen unter der Innenseite |
 | beige | Innenohr_1, Innenohr_2 (1,6 mm) | Außenseite oben | Baumstützen unter der Innenseite |
@@ -53,8 +53,8 @@ der AMS-Zone; darunter ist dieselbe Fläche schon schwarz gedruckt.
 |---|---|---:|---:|
 | Brille → Kopf | 2 federnde Zungen mit Nasen, Nuten im Kopf; vorn flache Rampe zum Abziehen | 0,3 mm | 1,1 % |
 | Kopf → Körper | kreuzgeschlitzter Zapfen mit Wulst + 2 starre Nocken (verdrehsicher) | 0,2 mm | 1,6 % |
-| USB-Einsatz → Körper | 2 Schnapphaken mit gerader Rastfläche; Lösen mit Schraubendreher über die Hebelkerbe | 0,6 mm | 0,7 % |
-| Platine → USB-Einsatz | Schienen mit Niederhaltern + 2 Rastnasen | 0,35 mm | 0,8 % |
+| USB-Einsatz → Körper | 4 Rastarme (oben und unten je Hälfte), längs gedruckt, Rastfläche 60°; Lösen mit Schraubendreher über die Hebelkerbe | 0,45 mm | 1,35 % |
+| Platine ↔ USB-Halbschalen | Platinenkante liegt 1,25 mm tief in der Nut beider Hälften und richtet sie aus; der Tunnel hält sie zusammen | – | – |
 
 ¹ Biegebalken 1,5·t·y/L², zulässig für PLA-Schnappverbindungen ca. 2 %. Die Einsteck-Simulation
 (`generator/insertion_test.py`, Bild `bilder/einsteck_simulation.png`) zeigt: Kontakt nur beim Überfahren der Nasen,
@@ -72,8 +72,15 @@ neu erzeugen.
   Lochbild 39 × 17,4 mm; die M2-Löcher sind in der Höhe Langlöcher (±0,5 mm, deckt 16,4…18,4 mm ab), 0,3 mm Luft
   rund ums Display. Werte in `generator/catsdf.py` (`DISP_*`, `HOLE_*`).
 - USB-C des Boards: Schlitz an beiden Seiten der Brille (13 mm hoch) – Kabel passt, wenn die Brille abgezogen ist.
-- Micro-USB-Platine 13,5 × 16 × 1,6 mm, Buchse ca. 3 mm hoch, ca. 0,6 mm Überstand (`PCB_*`, `REC_OVH` in
-  `build3.py`). Kabel direkt anlöten – eine gerade Stiftleiste auf dieser Platine passt nicht in den Einsatz.
+- Micro-USB-Platine 15 × 14 × 1,6 mm (15 mm an der Buchsenkante), Buchse ca. 3 mm hoch, ca. 0,6 mm Überstand
+  (`PCB_*`, `REC_OVH` in `build3.py`). Kabel direkt anlöten. Hinter der Platine eine Kabelkammer (1,0 cm³, reicht für
+  5–10 cm Reserve von 4 Dupont-Kabeln), Ausgang 8 × 4 mm, geteilt.
+
+**USB-Einsatz seit 1.5.0: zwei Halbschalen.** Die alte Kassette lag beim Druck mit der Deckplatte auf dem Bett; ihre
+Schienen, Niederhalter und Haken standen senkrecht und brachen an den Schichtgrenzen. Jetzt liegt jede Hälfte auf ihrer
+Trennfläche: Nut, Kammern und Rastarme liegen in den Schichten, die Rastarme federn längs der Fasern. Der Körper ist
+unverändert, nachgedruckt werden nur die zwei Hälften (`3mf/Milow_P1S_schwarz_usb.3mf`, 0,3 h).
+![USB-Halbschalen](bilder/usb_halbschalen.png)
 - Kabelkanal Ø 8 mm vom Hohlraum hinter dem Display durch den Hals bis in den Körper: es gehen nur die offenen
   Kabelenden hindurch, die Dupont-Buchsen bleiben am Display.
 

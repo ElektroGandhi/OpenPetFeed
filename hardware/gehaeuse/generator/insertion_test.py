@@ -13,10 +13,14 @@ L2W, C2W = d['loc2world'], d['cr2world']
 
 def box(x0, x1, y0, y1, z0, z1):
     return Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0])
-# Micro-USB-Platine 13.5 x 16 x 1.6 mit Buchse (7.5 x 5.5 x 2.8, 0.6 mm Überstand), in Kassetten-Koordinaten
-FP_T, REC_OVH, ZP = 1.6, 0.6, 2.2   # wie build3.py
-pcb_c = box(-6.75, 6.75, FP_T + REC_OVH, FP_T + REC_OVH + 16.0, ZP, ZP + 1.6) + box(-3.75, 3.75, FP_T, FP_T + 5.5, ZP + 1.6, ZP + 1.6 + 2.8)
-cr_c = mk(d['cradle'])
+# Micro-USB-Platine (Maße aus build3.py) mit Buchse 7,5 x 5,5 x 2,8 (0,6 mm Überstand) und Lötpunkten der 4 Kabel an der
+# hinteren Kante (oben 1,5 mm, unten 1,2 mm hoch), in Kassetten-Koordinaten
+FP_T = 1.6
+PW, PL, PT, OVH, ZP = d['usb_pcb']
+y0p = FP_T + OVH
+pcb_c = (box(-PW / 2, PW / 2, y0p, y0p + PL, ZP, ZP + PT) + box(-3.75, 3.75, FP_T, FP_T + 5.5, ZP + PT, ZP + PT + 2.8)
+         + box(-5.8, 5.8, y0p + PL - 1.6, y0p + PL - 0.2, ZP + PT, ZP + PT + 1.5) + box(-5.8, 5.8, y0p + PL - 1.6, y0p + PL - 0.2, ZP - 1.2, ZP))
+cr_c = mk(d['cradle']); crl_c = mk(d['cradle_l']); crr_c = mk(d['cradle_r'])
 
 def sweep(name, moving, fixed, direction, s_max, step=0.25):
     direction = np.asarray(direction, float); direction /= np.linalg.norm(direction)
@@ -43,16 +47,18 @@ dirG = L2W[:, 2] / np.linalg.norm(L2W[:, 2])                      # lokale n-Ach
 res['Brille → Kopf'] = sweep('Brille → Kopf (Schnapp-Zungen)', G, H, -dirG, 16)
 res['Kopf → Körper'] = sweep('Kopf → Körper (Schnapp-Zapfen + Nocken)', H, Bd, [0, 0, 1], 14)
 dirC = C2W[:, 1] / np.linalg.norm(C2W[:, 1])                      # Kassetten-Y (nach innen) in Welt
-res['USB-Einsatz → Körper'] = sweep('USB-Einsatz → Körper (Schnapphaken)', CR, Bd, -dirC, 16)
-res['Platine → USB-Einsatz'] = sweep('Micro-USB-Platine → USB-Einsatz (Schienen + Rastnasen)', pcb_c, cr_c, [0, 1, 0], 18)
+res['Halbschale → Platine'] = sweep('USB-Halbschale links → Platine + rechte Hälfte', crl_c, pcb_c + crr_c, [-1, 0, 0], 10)
+res['USB-Einsatz → Körper'] = sweep('USB-Einsatz (beide Hälften) → Körper (Rastarme)', CR, Bd, -dirC, 30)
+print(f'  Platine in den Hälften, Endlage: Überschneidung {(pcb_c ^ cr_c).volume():.3f} mm3')
+_inn = box(-8.6, 8.6, y0p + PL + 0.1, 25.2, 1.0, 11.0) - cr_c
+print(f'  Kabelkammer hinter der Platine: {_inn.volume() / 1000:.2f} cm3 frei')
 
 # Dehnungsnachweis (Biegebalken, eps = 1.5 * t * y / L^2), zulässig für PLA-Schnappverbindungen ca. 2 %
 print('\n== Dehnung der Federelemente (zulässig PLA ≈ 2 %) ==')
 # t = Dicke an der Wurzel, Auslenkung = Rastüberdeckung, L = Wurzel bis Rastnase (Werte aus build3.py)
 rows = [('Brillen-Zunge', 1.2, 0.30, 14.1 - 4.5 - 2.6),
         ('Halszapfen-Segment', 3.4, 0.20, 9.0 - 1.0),
-        ('USB-Schnapphaken', 0.9, 0.60, 10.65),
-        ('Platinen-Schiene (Rastnase)', 2.0, 0.35, 18.35 - 6.6)]
+        ('USB-Rastarm (4 Stück)', 1.2, 0.45, 11.75 - 4.0)]
 for n, t, y, L in rows:
     eps = 1.5 * t * y / L ** 2 * 100
     print(f'  {n:28s} t={t:.1f} mm  Auslenkung={y:.2f} mm  L={L:.1f} mm  ->  {eps:.2f} %  {"OK" if eps <= 2.0 else "ZU HOCH"}')

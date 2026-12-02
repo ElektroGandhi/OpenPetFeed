@@ -44,11 +44,17 @@ Später kommt man an die USB-C-Buchse, indem man die Brille aus dem Kopf zieht (
    Gesicht an.
 4. **Kopf → Körper:** Kopf auf den Zapfen setzen (die zwei Nocken geben die Richtung vor) und einrasten.
    Kabel dabei hinten nachziehen.
-5. **Jetzt löten:** die Enden an die Micro-USB-Platine, VBUS → VBUS, GND → GND. Kabel direkt anlöten – eine
-   Stiftleiste auf der Micro-USB-Platine passt nicht in den USB-Einsatz.
-6. **Platine → USB-Einsatz:** von hinten in die Schienen schieben, bis sie einklickt (Buchse nach außen).
-7. **USB-Einsatz → Körper:** überschüssiges Kabel in den Körper schieben, Einsatz am Schwanzansatz eindrücken, bis die
-   Haken einrasten. Herausnehmen: kleinen Schraubendreher in die Kerbe unter der Platte stecken und heraushebeln.
+5. **Jetzt löten:** die Enden an die Micro-USB-Platine (15 × 14 mm), VBUS → VBUS, GND → GND, für Daten zusätzlich
+   D+ → GPIO13 und D− → GPIO12 am Board (Belegung: [LEARNINGS.md](LEARNINGS.md#verdrahtung-board-von-hinten-usb-c-oben)).
+   Kabel direkt anlöten, ohne Stiftleiste.
+6. **Platine → USB-Halbschalen:** die Platine mit der Buchse nach vorn (zur Deckplatte) in die Nut der linken Hälfte
+   legen, die Kabel nach hinten in die Kabelkammer falten (Reserve von 5–10 cm passt hinein) und durch den halben
+   Ausgang führen. Die rechte Hälfte von der Seite aufsetzen: Die Platine richtet beide Hälften aus.
+   ![USB-Halbschalen](../hardware/gehaeuse/bilder/usb_halbschalen.png)
+7. **Einsatz → Körper:** beide Hälften zusammenhalten und mit der Deckplatte nach außen ganz in die Öffnung am
+   Schwanzansatz schieben, bis die vier Rastarme hinter der Tunnelkante einrasten. Was an Kabel nicht in die Kammer
+   passt, vorher in den Körper schieben. Herausnehmen: kleinen Schraubendreher in die Kerbe unter der Platte stecken
+   und heraushebeln.
 8. Netzteil anstecken. Stehen die Augen auf dem Kopf: Display antippen, zur Hub-Seite (Seite 5) wischen, „↻ 180“.
 
 ## 5. Einrichten

@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-1.4.3-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-1.5.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-gedruckt%20%26%20l%C3%A4uft-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -109,7 +109,7 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 <p align="center"><sub>Die App mit 30 Tagen Beispieldaten. Alle Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 
 <p align="center"><img src="hardware/gehaeuse/bilder/explosion.png" width="80%" alt="Gehäuse: Explosionsansicht"></p>
-<p align="center"><sub>Vier Teile: Körper, Kopf, Brille (das Display) und der USB-Einsatz am Schwanzansatz.</sub></p>
+<p align="center"><sub>Vier Teile: Körper, Kopf, Brille (das Display) und der USB-Einsatz (zwei Halbschalen) am Schwanzansatz.</sub></p>
 
 ## Ehrlicher Stand
 
@@ -119,7 +119,7 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
   Milows Chipnummer bei jeder Mahlzeit. Dazu viele Tests ohne Board (Display-Simulator, Web-App, MQTT, Statistik,
   Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code).
 - 🧪 SD-Karte und große Schale sind am echten Napf noch ungetestet.
-- 🖨️ **Das Gehäuse (1.4.3) ist gedruckt und zusammengebaut:** Milow steht, die Augen laufen (Fotos oben). Einzelne Passungen und die Stromversorgung über die Micro-USB-Buchse sind noch nicht im Detail ausgewertet.
+- 🖨️ **Das Gehäuse (1.4.3) ist gedruckt und zusammengebaut:** Milow steht, die Augen laufen (Fotos oben). Seit 1.5.0 besteht der USB-Einsatz aus zwei Halbschalen (die alte Kassette brach); die sind noch nicht gedruckt.
 - ❓ Zielgewicht und Schließverzögerung werden gesendet; ob der Napf darauf reagiert, ist noch nicht geprüft.
 
 Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).

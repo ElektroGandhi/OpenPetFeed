@@ -16,7 +16,7 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 2. Bügel (je 1 Stift): Halten sie? Brechen sie beim Einstecken?
 3. Kopfkappe: Lässt sie sich von hinten aufsetzen, ohne zu brechen?
 4. Stifte aller Steckteile: Presssitz zu fest oder zu lose?
-5. Kopf auf Körper, USB-Einsatz in Körper: rasten sie ein?
+5. Kopf auf Körper, USB-Halbschalen in Körper: rasten die vier Arme ein, hält die Platine in der Nut?
 6. Stiftleiste des Boards durch den Durchbruch der Brille (30,4 mm breit, Leiste ca. 28 mm): Stößt sie an?
 7. Augen: Öffnen sie sich erst nach einer Befüllung von Hand (Klappe „Hand auf“, dann „Hand zu“)?
 
@@ -56,6 +56,10 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 - Entscheidungen als Auswahlfragen stellen. Der Nutzer sieht schlecht.
 
 ## Gehäuse: Lehren
+
+- **Dünne Stege nie senkrecht zum Bett drucken, wenn sie Last tragen.** Die alte USB-Kassette (bis 1.4.3) lag mit der
+  Deckplatte auf dem Bett, alle Schienen und Haken brachen an den Schichtgrenzen. Lösung 1.5.0: Teil in zwei Hälften
+  teilen, jede liegt auf der Trennfläche, Federn liegen längs der Fasern.
 
 - Teile, die beim Aufsetzen um den Kopf greifen, müssen federn. **Dicker macht es schlimmer.** Die Bügel brachen
   in 1.4.1 ab; in 1.4.2 wurden sie eigene Steckteile.

@@ -3,7 +3,22 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
-## Unveröffentlicht (nach 1.4.3)
+## 1.5.0 – 2026-12-02
+**Neuer USB-Einsatz aus zwei Halbschalen.** An der alten Kassette brachen alle Stege: Sie lag beim Druck mit der
+Deckplatte auf dem Bett, Schienen, Niederhalter und Haken standen senkrecht und hatten nur kleine Schichtflächen.
+- Zwei Halbschalen, jede liegt beim Druck auf ihrer Trennfläche; Nut, Kammern und Rastarme liegen in den Schichten.
+- Für die Micro-USB-Platine 15 × 14 mm (vorher 13,5 × 16). Die Platinenkante liegt in der Nut beider Hälften und
+  richtet sie aus; der Tunnel im Körper hält sie zusammen.
+- Hinter der Platine eine Kabelkammer (1,0 cm³) für 5–10 cm Reserve von 4 Kabeln, Ausgang geteilt (Kabel nur
+  einlegen, nicht einfädeln).
+- Halt im Körper: vier Rastarme (oben und unten je Hälfte), 0,45 mm Überdeckung, Dehnung 1,35 %; Lösen wie bisher
+  mit dem Schraubendreher an der Hebelkerbe.
+- **Körper, Kopf und alle anderen Teile sind unverändert** (STLs Byte für Byte gleich). Zum Nachdrucken genügt
+  `Milow_P1S_schwarz_usb.3mf` (0,3 h, 4 g); die schwarze Gesamtplatte enthält jetzt die Halbschalen.
+- Prüfungen: Einsteck-Simulation (Hälften schließen ohne Kontakt, Endlage spannungsfrei), Kollision mit dem Körper
+  0 mm³, alle Platten gesliced. **Noch nicht gedruckt.**
+
+Dazu Werkzeuge und Doku seit 1.4.3:
 - **Projektabschluss:** 1.4.3 ist gedruckt und läuft (Fotos im README). Weiterarbeit nur in einer neuen Sitzung.
 - README: Navigation, Status- und CI-Abzeichen, Fotos quadratisch auf den Kater zugeschnitten; Abzeichen „5 Farben“
   korrigiert (es sind 4: braun, schwarz, weiß, beige).
@@ -12,7 +27,7 @@ Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 - `tools/check_docs.py` prüft auch `<img>`-Pfade.
 - Öffentlicher Spiegel auf GitHub (`ElektroGandhi/OpenPetFeed`); die Historie ist dafür von persönlichen Daten befreit.
   GitHub-CI fährt alle Tests außer dem Display-Simulator. `tools/gitea.py` liest Server und Repo aus der Umgebung.
-Nur Werkzeuge und Doku, Firmware und Gehäuse bleiben 1.4.3 / 1.3.1.
+Firmware unverändert 1.3.1.
 - `tools/run_tests.sh` führt alle Tests ohne Board in einem Lauf aus; `tools/check_docs.py` prüft Links, Versionen,
   Prüfsummen und sucht Zugangsdaten.
 - Fehler behoben: `tools/display_sim/run.sh` brach bei Pfaden mit Leerzeichen ab.

@@ -28,13 +28,15 @@ order = [k for (_, k, _) in FIL]
 head_w = {c: mk(d['head'][c]) for c in order if c in d['head']}
 body_w = {c: mk(d['body'][c]) for c in order if c in d['body']}
 glasses_p = mk(d['glasses'])           # Druckkoordinaten (Front auf dem Bett)
-cradle_p = mk(d['cradle']).transform(d['cr2print'])
+cradle_l_p = mk(d['cradle_l']).transform(d['cr2print_l'])     # USB-Halbschalen: Trennfläche auf dem Bett
+cradle_r_p = mk(d['cradle_r']).transform(d['cr2print_r'])
 
 OBJECTS = [
     ('Kater_Koerper', [(f'Koerper_{NAME[c]}', c, m) for c, m in body_w.items()], (68.0, 82.0), 0.0),
     ('Kater_Kopf', [(f'Kopf_{NAME[c]}', c, m.translate([0, 0, -ZC])) for c, m in head_w.items()], (186.0, 84.0), 0.0),
     ('Brille_Displaytraeger', [('Brille_schwarz', 'black', glasses_p)], (72.0, 196.0), 0.0),
-    ('USB_Einsatz', [('USB_Einsatz_schwarz', 'black', cradle_p)], (186.0, 200.0), 0.0),
+    ('USB_Halbschale_L', [('USB_Halbschale_L_schwarz', 'black', cradle_l_p)], (176.0, 200.0), 0.0),
+    ('USB_Halbschale_R', [('USB_Halbschale_R_schwarz', 'black', cradle_r_p)], (200.0, 200.0), 0.0),
 ]
 
 # ---------------------------------------------------------------- Steckteile (einfarbig, je in Druckausrichtung)
@@ -105,6 +107,9 @@ for oi, (oname, plist, (px, py), _) in enumerate(OBJECTS):
         if STUECKE:   # zusätzlich je Druckplatte (eine Farbe je Platte, für die Bambu-Projekte)
             pd = os.path.join(outdir, 'platten', platte_von(oname), 'stl'); os.makedirs(pd, exist_ok=True)
             write_stl(os.path.join(pd, f'{oname}__{pname}.stl'), v, f)
+            if oname.startswith('USB_Halbschale'):   # eigene kleine Platte: nur der Einsatz (Nachdruck ohne den Rest)
+                pd = os.path.join(outdir, 'platten', 'schwarz_usb', 'stl'); os.makedirs(pd, exist_ok=True)
+                write_stl(os.path.join(pd, f'{oname}__{pname}.stl'), v, f)
     if oname == 'Kater_Kopf' and 'head_blocker' in d:
         # Stützensperre (für die Bambu-Projekte, nicht für den Druck): gleiche Lage wie der Kopf
         os.makedirs(os.path.join(outdir, 'sperre'), exist_ok=True)
