@@ -3,7 +3,8 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf) und in `/api/state` (`version`).
 
-## Unveröffentlicht
+## 2.0.1 – 2026-12-02
+Firmware 1.4.1: nur die eingebettete Web-App ist neu, sonst wie 1.4.0 (per WLAN installierbar).
 - **Beispielhund Ayla:** Der Hund in Demo, Tests und Bildern heißt jetzt Ayla (vorher „Bello“) und ist einem echten Hund
   nachgezeichnet: Stehohren, gestromtes Fell, weiße gesprenkelte Blesse, rotes Halsband. Gilt für das Logo im
   Hunde-Look, die Stimmungsgesichter und den schlafenden Hund. Demo-Gewicht 18 kg statt 12 kg.

@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-2.0.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-2.0.1-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-gedruckt%20%26%20l%C3%A4uft-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -123,9 +123,9 @@ Countdown der Display-Sperre. Alle Display-Bilder stammen aus dem Simulator mit 
 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
-- 🧪 **2.0.0 (Firmware 1.4.0) ist noch nicht auf dem Board:** mehrere Näpfe, Hund, Kalorien und Display-Sperre sind
-  am PC getestet (Simulator, Board-Mock, Home-Assistant-Vorlagen, 128 Kalorien-Fälle Board = App). Ein zweiter Napf
-  war noch nicht gekoppelt.
+- ✅ **Firmware 1.4.0 (2.0.0) läuft auf dem echten Board** seit 02.12.2026, per WLAN; Verlauf, Kopplung und Name
+  blieben erhalten. Mehrere Näpfe, Hund, Kalorien und Display-Sperre sind am PC getestet (Simulator, Board-Mock,
+  Home-Assistant-Vorlagen, 128 Kalorien-Fälle Board = App). Ein zweiter Napf war noch nicht gekoppelt.
 - ✅ **Firmware 1.3.1 läuft auf dem echten Board**, installiert per WLAN mit automatischem Rückfall. Der Napf meldet
   Milows Chipnummer bei jeder Mahlzeit. Dazu viele Tests ohne Board (Display-Simulator, Web-App, MQTT, Statistik,
   Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code).
@@ -137,12 +137,12 @@ Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENT
 
 ## Firmware flashen
 
-`firmware/` enthält die fertige Firmware **1.4.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
+`firmware/` enthält die fertige Firmware **1.4.1** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
 
 **Erstinstallation** (eine Datei, setzt alle Einstellungen zurück):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.4.0-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.4.1-komplett.bin
 ```
 
 **Von 1.0.0 / 1.1.0 auf 1.2.x, einmalig per USB** (neue Speicheraufteilung mit zwei Programmbereichen; Kopplung, WLAN,

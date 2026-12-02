@@ -40,8 +40,9 @@
 
 ## Nächste Schritte
 
-0. **2.0.0 (Firmware 1.4.0) per WLAN aufspielen** und prüfen: Verlauf und Statistik von Napf 1 unverändert, Sperre
-   und Countdown am Touch, Futter eintragen, Kalorien am Display = App. Später einen zweiten Napf koppeln.
+0. Firmware 1.4.0 läuft auf dem Board (02.12.2026, per WLAN; Verlauf, Kopplung, Name erhalten). Offen: Sperre und
+   Countdown am echten Touch, Futter eintragen, Kalorien am Display = App, später einen zweiten Napf koppeln.
+   1.4.1 ändert nur die eingebettete App (Hundebilder), Aufspielen nur nötig, wenn ein Hund eingetragen ist.
 
 1. Firmware 1.3.1 läuft auf dem Board (25.11.2026, per WLAN). Freien Heap im Dauerbetrieb beobachten (Konsole `status`;
    beim Start war er im Übergabe-Stand kurz ≈ 3 KB), Augen, Statistik-Seite, Web-App und MQTT ansehen.
