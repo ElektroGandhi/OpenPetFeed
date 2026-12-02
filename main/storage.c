@@ -1,4 +1,6 @@
 #include "storage.h"
+#include "ff.h"
+#include "diskio_sdmmc.h"
 #include "memwatch.h"
 
 #include <dirent.h>
@@ -320,3 +322,41 @@ const char *storage_card_take(int timeout_ms)
 }
 
 void storage_card_release(void) { xSemaphoreGive(s_lock); }
+
+bool storage_format(char *err, size_t n)
+{
+    err[0] = 0;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t r;
+    if (s_mounted) {
+        r = esp_vfs_fat_sdcard_format(MOUNT, s_card);
+    } else {   // inserted but not readable (no FAT): mount with formatting, only on this explicit request
+        sdmmc_host_t host = SDSPI_HOST_DEFAULT();
+        host.slot = BOARD_SPI_HOST;
+        host.max_freq_khz = 20000;
+        sdspi_device_config_t dev = SDSPI_DEVICE_CONFIG_DEFAULT();
+        dev.gpio_cs = BOARD_PIN_SD_CS;
+        dev.host_id = BOARD_SPI_HOST;
+        const esp_vfs_fat_sdmmc_mount_config_t mc = {.format_if_mount_failed = true, .max_files = 3, .allocation_unit_size = 16 * 1024};
+        r = esp_vfs_fat_sdspi_mount(MOUNT, &host, &dev, &mc, &s_card);
+        if (r == ESP_OK) { s_mounted = true; r = esp_vfs_fat_sdcard_format(MOUNT, s_card); }
+        else s_card = NULL;
+    }
+    if (r == ESP_OK) {
+        char drv[3] = {(char)('0' + ff_diskio_get_pdrv_card(s_card)), ':', 0}, lab[16];
+        snprintf(lab, sizeof lab, "%s%s", drv, "OPENCATFEED");   // generic name, no personal data on the card
+        f_setlabel(lab);
+        mkdir(DIR_PATH, 0775);
+        s_archived = 0;
+        s_last_seq = 0;
+        s_archive_ok = false;
+        set_err("");
+        ESP_LOGI(TAG, "SD card formatted (OPENCATFEED)");
+    } else {
+        snprintf(err, n, "%s", s_mounted ? "Formatieren fehlgeschlagen" : "keine SD-Karte");
+        ESP_LOGE(TAG, "format: %s", esp_err_to_name(r));
+    }
+    xSemaphoreGive(s_lock);
+    storage_settings_changed();   // archive and statistics start over
+    return r == ESP_OK;
+}

@@ -544,6 +544,22 @@ static esp_err_t h_storage(httpd_req_t *req)
     return send_json(req, j);
 }
 
+// Format the SD card: POST {"confirm": "FORMATIEREN"} -> {ok, error}. Everything on the card is gone.
+static esp_err_t h_storage_format(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *c = in ? cJSON_GetObjectItem(in, "confirm") : NULL;
+    bool asked = cJSON_IsString(c) && !strcmp(c->valuestring, "FORMATIEREN");
+    cJSON_Delete(in);
+    if (!asked) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Bestaetigung fehlt");
+    char err[48];
+    bool ok = storage_format(err, sizeof err);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "ok", ok);
+    cJSON_AddStringToObject(j, "error", err);
+    return send_json(req, j);
+}
+
 static esp_err_t h_update(httpd_req_t *req)
 {
     char err[64] = "";
@@ -1119,6 +1135,7 @@ void web_start(void)
         {.uri = "/api/close_delay", .method = HTTP_POST, .handler = h_close_delay},
         {.uri = "/api/bowls", .method = HTTP_POST, .handler = h_bowls},
         {.uri = "/api/storage", .method = HTTP_GET, .handler = h_storage},
+        {.uri = "/api/storage/format", .method = HTTP_POST, .handler = h_storage_format},
         {.uri = "/api/log", .method = HTTP_GET, .handler = h_log},
         {.uri = "/api/get", .method = HTTP_POST, .handler = h_get},
         {.uri = "/api/update", .method = HTTP_POST, .handler = h_update},

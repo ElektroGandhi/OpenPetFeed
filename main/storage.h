@@ -31,3 +31,6 @@ void storage_settings_changed(void);   // archive switched on/off
 // The card is mounted whenever one is inserted (checked every 60 s), not only with the archive switched on.
 const char *storage_card_take(int timeout_ms);
 void storage_card_release(void);
+// Format the inserted card as FAT32 with the label "OPENCATFEED" (since 1.7.0, from the app with confirmation).
+// Everything on the card is gone: archive, diary, photos, litter visits. err gets a German reason on failure.
+bool storage_format(char *err, size_t n);
