@@ -45,10 +45,10 @@
 
 ## Nächste Schritte
 
-0. **Firmware 1.7.0 (3.0.0) muss noch aufs Board** (per WLAN) und dort geprüft werden: Milows Daten erhalten (Tier,
-   Chip, Gewicht, Verlauf), `nvs2` angelegt (`/api/storage` → `nvs2_used` > 0), „Meine Sorten“ und Futterverlauf
-   übernommen, der App-Schalter steht auf „an“, „Chip anlernen“ am echten Napf, `heap_low` beobachten. Mit SD-Karte:
-   Tagebuch, Foto, Gabe, Formatieren.
+0. Firmware 1.7.0 (3.0.0) läuft auf dem Board (03.12.2026, per WLAN, nach 5 min stabil): Milow (Chip, Gewicht,
+   Ziel), 240 Einträge, „Meine Sorten“ (ids 1, 2) und Futterverlauf übernommen, `nvs2` angelegt (56 Einträge), App-Schalter
+   „an“, Home Assistant zeigt „Gewicht (Klo)“ und „Klo-Besuche heute“. Frei rund 55 KB (1.6.0: 65 KB), Tiefstwert 26,6 KB.
+   Offen am Gerät: „Chip anlernen“ am echten Napf, App-Schalter aus/an, mit SD-Karte Tagebuch, Foto, Gabe, Formatieren.
 1. Firmware 1.6.0 läuft auf dem Board (02.12.2026, per WLAN; „Meine Sorten“ übernommen, 238 Einträge erhalten).
    Speicherwächter `/api/storage` → `heap_low` beobachten: unter 1.5.1 lag der Tiefstwert bei 13,9 KB während
    `/api/events` (ein Abruf allein kostet etwa 8 KB, vermutlich liefen mehrere Anfragen gleichzeitig). 1.5.1: 74 KB frei. Davor 1.5.0 (per WLAN, selbst bestätigt; Milow, Chip, Gewicht, Futter,

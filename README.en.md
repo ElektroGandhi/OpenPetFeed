@@ -131,8 +131,9 @@ behind the gear. All display pictures come from the simulator running the real U
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- ✅ **Firmware 1.6.0 (2.2.0) runs on the real board** since 2026-12-02, installed over Wi-Fi: own sorts taken over
-  from the food already entered, about 72 KB of RAM free (since 1.5.1; 1.5.0: 30 KB, lowest 3.4 KB). With 1.5.0 (2.1.0) Milow, his chip, weight, food, settings and all 235 history
+- ✅ **Firmware 1.7.0 (3.0.0) runs on the real board** since 2026-12-03, installed over Wi-Fi: the second storage
+  area was created, Milow, own sorts and food history were taken over, the new values show up in Home Assistant;
+  about 55 KB of RAM free. With 1.5.0 (2.1.0) Milow, his chip, weight, food, settings and all 235 history
   entries were taken over. The first
   build froze at start-up (LVGL memory, see docs/LEARNINGS.md); since then the board restarts in such a case and
   rolls back to the previous version by itself.
@@ -142,7 +143,6 @@ behind the gear. All display pictures come from the simulator running the real U
 - ✅ **Firmware 1.3.1 runs on the real board**, installed over Wi-Fi with automatic rollback. The feeder reports
   Milow's microchip with every meal. Plus many tests without a board (display simulator, web app, MQTT, statistics,
   photo storage, case wall thickness, snap fits, supports in the G-code).
-- 🧪 **Firmware 1.7.0 (3.0.0)** is tested on the PC (12 test groups), not yet installed on the real board.
 - 🧪 SD card (including diary and formatting) and big bowl are untested on the real feeder.
 - 🖨️ **The case (1.4.3) is printed and assembled – as a provisional solution:** Milow stands, the eyes run (photos
   above). During assembly pins had to be cut off and a lot had to be glued; some parts came out of the printer already

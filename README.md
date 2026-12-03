@@ -134,8 +134,9 @@ Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
-- ✅ **Firmware 1.6.0 (2.2.0) läuft auf dem echten Board** seit 02.12.2026, per WLAN: „Meine Sorten“ aus dem
-  eingetragenen Futter übernommen, gut 72 KB Arbeitsspeicher frei (seit 1.5.1; 1.5.0: 30 KB, Tiefstwert 3,4 KB). Mit 1.5.0 (2.1.0) wurden Milow, sein Chip, Gewicht, Futter, Einstellungen und alle
+- ✅ **Firmware 1.7.0 (3.0.0) läuft auf dem echten Board** seit 03.12.2026, per WLAN: der zweite Speicherbereich
+  wurde angelegt, Milow, „Meine Sorten“ und Futterverlauf übernommen, die neuen Werte erscheinen in Home Assistant;
+  rund 55 KB Arbeitsspeicher frei. Mit 1.5.0 (2.1.0) wurden Milow, sein Chip, Gewicht, Futter, Einstellungen und alle
   235 Verlaufseinträge übernommen. Der erste Bau blieb beim Start hängen (LVGL-Speicher, siehe docs/LEARNINGS.md); seitdem startet das Board
   in so einem Fall neu und fällt von selbst auf die alte Version zurück.
 - ✅ **Firmware 1.4.0 (2.0.0)** lief vorher auf dem Board; Verlauf, Kopplung und Name
@@ -144,7 +145,6 @@ Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 - ✅ **Firmware 1.3.1 läuft auf dem echten Board**, installiert per WLAN mit automatischem Rückfall. Der Napf meldet
   Milows Chipnummer bei jeder Mahlzeit. Dazu viele Tests ohne Board (Display-Simulator, Web-App, MQTT, Statistik,
   Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code).
-- 🧪 **Firmware 1.7.0 (3.0.0)** ist am PC getestet (12 Testgruppen), auf dem echten Board noch nicht installiert.
 - 🧪 SD-Karte (auch Tagebuch und Formatieren) und große Schale sind am echten Napf noch ungetestet.
 - 🖨️ **Das Gehäuse (1.4.3) ist gedruckt und zusammengebaut – als Provisorium:** Milow steht, die Augen laufen (Fotos
   oben). Beim Zusammenbau mussten Stifte abgeschnitten und vieles geklebt werden, einige Teile kamen schon gebrochen

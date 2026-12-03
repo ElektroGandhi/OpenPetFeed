@@ -5,8 +5,8 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 
 ## Stand
 
-- Gehäuse 1.4.3 (USB-Einsatz seit 1.5.0 zweiteilig, noch nicht gedruckt). Auf dem Board läuft Firmware 1.6.0
-  (App 2.2.0). Firmware 1.7.0 (App 3.0.0) ist am PC fertig getestet, aber noch nicht auf dem Board.
+- Gehäuse 1.4.3 (USB-Einsatz seit 1.5.0 zweiteilig, noch nicht gedruckt). Auf dem Board läuft Firmware 1.7.0
+  (App 3.0.0).
 - 1.4.3 wurde gedruckt, zusammengebaut und läuft (30.11.2026, Fotos im README). Vorher (1.4.1) brachen die Bügel ab;
   daraus wurden in 1.4.2 eigene Steckteile. Die Testliste unten ist damit nur teilweise ausgewertet.
 - **Das Gehäuse ist ein Provisorium** (Nutzer, 03.12.2026): Stifte mussten abgeschnitten und vieles geklebt werden,
