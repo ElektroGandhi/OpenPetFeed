@@ -1,14 +1,16 @@
-# Lernnotizen (Stand 2.2.0, 02.12.2026)
+# Lernnotizen (Stand 3.0.0, 03.12.2026)
 
-Diese Datei ist für die nächste Sitzung am Projekt. Sie hält fest, was in den Sitzungen bis 2.2.0 gelernt wurde.
+Diese Datei ist für die nächste Sitzung am Projekt. Sie hält fest, was in den Sitzungen bis 3.0.0 gelernt wurde.
 Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 
 ## Stand
 
 - Gehäuse 1.4.3 (USB-Einsatz seit 1.5.0 zweiteilig, noch nicht gedruckt). Auf dem Board läuft Firmware 1.6.0
-  (App 2.2.0).
+  (App 2.2.0). Firmware 1.7.0 (App 3.0.0) ist am PC fertig getestet, aber noch nicht auf dem Board.
 - 1.4.3 wurde gedruckt, zusammengebaut und läuft (30.11.2026, Fotos im README). Vorher (1.4.1) brachen die Bügel ab;
   daraus wurden in 1.4.2 eigene Steckteile. Die Testliste unten ist damit nur teilweise ausgewertet.
+- **Das Gehäuse ist ein Provisorium** (Nutzer, 03.12.2026): Stifte mussten abgeschnitten und vieles geklebt werden,
+  einige Teile kamen schon gebrochen aus dem Drucker. Wer es verbessern möchte, ist willkommen.
 
 ### Was beim ersten Druck zu prüfen ist
 
@@ -93,6 +95,24 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
   vom Akzent ableiten.
 - Display-Simulator: die 15-s-Sperre vergeht dort nicht von selbst, Szenen setzen den Zustand ausdrücklich.
 
+## 3.0.0: Tier, Gesundheit, schlankes Display – Lehren
+
+- **NVS voll:** Der Haupt-NVS (24 KB) war mit Kopplung, WLAN, Tieren und Futterverlauf fast belegt; Sorten mit
+  Packungsangaben und Gesundheitsdaten passten nicht mehr hinein. Lösung ohne USB: ein zweiter NVS-Bereich `nvs2` im
+  freien Flash (64 KB ab 0x7F0000), zur Laufzeit angemeldet mit `esp_partition_register_external` und
+  `nvs_flash_init_partition`, wie die Fotobereiche. Die Partitionstabelle bleibt gleich, das Update geht per WLAN.
+  Die alten Schlüssel (`sorts`, `f<N>`) werden weiter geschrieben, damit ein Rückfall auf 1.6.0 nichts verliert.
+- **cJSON liest rekursiv.** Ein Text mit einigen Hundert `[` passt in 2 KB und lässt den Stack des Webservers (6 KB)
+  oder der MQTT-Aufgabe überlaufen. Deshalb vor dem Parsen die Klammertiefe zählen (außerhalb von Zeichenketten) und
+  mehr als 8 Ebenen ablehnen.
+- **`toISOString()` liefert den UTC-Tag.** Zwischen Mitternacht und 1 Uhr (Sommerzeit: 2 Uhr) hätte die App so den
+  Vortag gezählt. Die App rechnet Tage mit einem eigenen Helfer für den lokalen Tag (`isoDay`), wie das Board.
+- **Lange Antworten in Stücken senden:** 180 Klo-Tage oder 16 Sorten mit Zusatzstoffen kosten als cJSON-Baum
+  20 KB Heap und mehr. Die Firmware schreibt sie Element für Element aus kleinen Puffern.
+- **LVGL-Budget:** Ohne die Seiten „Statistik“ und „Heute“ sinkt die Spitze im Simulator von 53 508 B auf 43 784 B.
+  Das Budget steht jetzt bei 45 300 B (Spitze + 1,5 KB), damit eine größere Änderung sofort auffällt. Nie über
+  54 000 B anheben.
+
 ## Werkzeuge: Lehren
 
 - **Speicher deckeln.** Der volle Lauf (Modell, Export, Bambu) belegte ungebremst 18 GB und wurde vom System
@@ -104,7 +124,8 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
   Balken (+5 KB im Simulator) ließ das Board beim Start mit weißem Display stehen. LVGLs Standard bei einem
   Speicherfehler ist `while(1);` – kein Neustart, also auch **kein automatischer Rückfall**; erst Strom aus/an
   brachte 1.4.0 zurück. Seitdem: `main/lvgl_cfg/lv_assert_reset.h` macht daraus einen Absturz mit Neustart (der
-  Rückfall greift von selbst), der Display-Simulator hat ein Speicherbudget (54 000 B am PC, 1.4.0 lag bei 52 693 B),
+  Rückfall greift von selbst), der Display-Simulator hat ein Speicherbudget (bis 2.2.0 54 000 B am PC, 1.4.0 lag bei 52 693 B; seit 3.0.0
+  45 300 B),
   und neue Seiten bekommen so wenige LVGL-Objekte wie möglich (eine Textzeile mit Farbbefehlen statt Karten).
 - Firmware: Alte NVS-Schlüssel beim Update **nicht löschen**, solange die neue Version nicht bestätigt ist: der
   gescheiterte 1.5.0-Start fiel auf 1.4.0 zurück, und Milows Gewicht und Futter waren nur deshalb noch da.

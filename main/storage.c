@@ -339,10 +339,15 @@ bool storage_format(char *err, size_t n)
         sdspi_device_config_t dev = SDSPI_DEVICE_CONFIG_DEFAULT();
         dev.gpio_cs = BOARD_PIN_SD_CS;
         dev.host_id = BOARD_SPI_HOST;
+        // format_if_mount_failed formats a card without FAT while mounting (no second format afterwards)
         const esp_vfs_fat_sdmmc_mount_config_t mc = {.format_if_mount_failed = true, .max_files = 3, .allocation_unit_size = 16 * 1024};
         r = esp_vfs_fat_sdspi_mount(MOUNT, &host, &dev, &mc, &s_card);
-        if (r == ESP_OK) { s_mounted = true; r = esp_vfs_fat_sdcard_format(MOUNT, s_card); }
-        else s_card = NULL;
+        if (r == ESP_OK) s_mounted = true;
+        else {
+            s_card = NULL;
+            gpio_set_direction(BOARD_PIN_SD_CS, GPIO_MODE_OUTPUT);   // keep the card off the bus the display shares
+            gpio_set_level(BOARD_PIN_SD_CS, 1);
+        }
     }
     if (r == ESP_OK) {
         char drv[3] = {(char)('0' + ff_diskio_get_pdrv_card(s_card)), ':', 0}, lab[16];
@@ -357,6 +362,7 @@ bool storage_format(char *err, size_t n)
     } else {
         snprintf(err, n, "%s", s_mounted ? "Formatieren fehlgeschlagen" : "keine SD-Karte");
         ESP_LOGE(TAG, "format: %s", esp_err_to_name(r));
+        if (s_mounted) unmount("Formatieren fehlgeschlagen");   // the FAT may be gone: mount again in the next round
     }
     xSemaphoreGive(s_lock);
     storage_settings_changed();   // archive and statistics start over

@@ -206,10 +206,17 @@ static int sort_at_name(const sorts2_t *b, const char *name)
     return -1;
 }
 
-static uint8_t free_id(const sorts2_t *b)   // smallest id no sort has
+// Next id: counts up (kept in the list header, h.res[0] = next id, 0 = not known yet) and wraps after 255, skipping ids
+// in use. Not the smallest free id: food entries keep the ids of their mix parts, and a new sort must not inherit the
+// additives of a deleted one.
+static uint8_t free_id(sorts2_t *b)
 {
-    for (int id = 1; id <= 255; id++)
-        if (sort_at_id(b, id) < 0) return (uint8_t)id;
+    int start = b->h.res[0];
+    if (!start) { start = 1; for (int i = 0; i < b->h.n; i++) if (b->s[i].id >= start) start = b->s[i].id % 255 + 1; }
+    for (int k = 0; k < 255; k++) {
+        const int id = (start - 1 + k) % 255 + 1;
+        if (sort_at_id(b, id) < 0) { b->h.res[0] = (uint8_t)(id % 255 + 1); return (uint8_t)id; }
+    }
     return 0;
 }
 

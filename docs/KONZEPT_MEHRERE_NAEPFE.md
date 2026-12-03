@@ -68,13 +68,16 @@ Entscheidungen des Nutzers vom 02.12.2026:
 | Tier und Napf | getrennt: ein Tier kann mehrere Näpfe haben, an einem Napf können mehrere Tiere fressen |
 | Zuordnung | **nach Chipnummer**: jede Mahlzeit gehört dem Tier ihres Chips, egal an welchem Napf. Ohne Chip: dem einzigen Tier, wenn es genau eins gibt, sonst niemandem; unbekannter Chip = fremdes Tier |
 | Futter | hängt an der Schale des Napfs, mit Verlauf (10 Wechsel je Schale), nachträglich einsortierbar und löschbar, damit die Rechnung nach einem Wechsel stimmt |
-| Gemeinsame Seite | ab zwei Tieren: wer wie viel frisst, wer wann, wer mehr oder weniger als empfohlen; in App, Home Assistant (je Tier ein Gerät) und Display (Seite „Heute“) |
+| Gemeinsame Seite | ab zwei Tieren: wer wie viel frisst, wer wann, wer mehr oder weniger als empfohlen; in App, Home Assistant (je Tier ein Gerät) und Display (Seite „Heute“; in 3.0.0 entfernt, siehe unten) |
 | Kalorien-Tracking | eigener Schalter, ab Werk aus; aus = keine Futterauswahl und keine Kalorien |
 | Ausrollen | komplett: Tests, per WLAN aufs Board, Milows Verlauf prüfen, Release 2.1.0 auf Gitea und GitHub |
 
 Umsetzung: `main/pets.c` (Tiere, Futter je Napf, Tageswerte je Tier), `main/catinfo.c` (Chip → Tier), Übernahme
 der 1.4-Daten beim ersten Start (Profil von Tier 1 und Futter von Napf 1 aus `p0`; Milows Chip über ihren Namen).
 Tests: `tools/test_pets.sh`, `tools/test_catinfo.sh`, `tools/test_mqtt_ha.sh`, Display-Simulator Szenen 22c und 26–29.
+
+Seit 3.0.0 (Firmware 1.7.0) gibt es die Display-Seite „Heute“ nicht mehr, die gemeinsame Seite steht nur noch in der
+App unter „Heute“ → „Alle Tiere“ (siehe [KONZEPT_TIER_GESUNDHEIT.md](KONZEPT_TIER_GESUNDHEIT.md)).
 
 ## Nachtrag 2.2.0: eigene Sorten statt Datenbank, Mischung, Standardnamen
 

@@ -13,7 +13,7 @@ typedef struct {
     int8_t pet;
     uint8_t kind;                  // DIARY_*
     bool photo;
-    char cat[20];                  // observation: category (e.g. "Erbrechen"), dose: plan name
+    char cat[24];                  // observation: category (e.g. "Erbrechen"), dose: plan name (health_med_t.name)
     char text[240];                // free text (UTF-8)
     char dose[16];                 // dose given (DIARY_MED)
 } diary_entry_t;
@@ -23,6 +23,9 @@ int diary_list(int pet, uint32_t before_id, diary_entry_t *out, int max);   // n
 bool diary_add(diary_entry_t *e);                            // sets e->id; DIARY_MED also calls health_med_given
 bool diary_delete(uint32_t id);                              // also removes its photo
 bool diary_photo_path(uint32_t id, char *path, size_t n);    // full path of the JPEG (exists or not)
+// An animal was deleted: its entries up to now are hidden from then on (a new animal can get the same number).
+// Kept in nvs2 ("dfl"), works without a card too.
+void diary_forget_pet(int pet);
 
 // ---- additions (details in diary.c). The diary has one user, the web server (httpd: one request at a time).
 // diary_list: "newest" = highest id; before_id 0 = from the newest; returns -1 without a card (or on a card error).

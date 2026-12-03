@@ -290,6 +290,7 @@ uint32_t health_med_next_at(int pet, uint32_t now, bool *due)
             if (!med_on_day(m, sd, ed, d)) continue;
             for (int j = 0; j < 4 && m->times[j] != NO_TIME; j++) {
                 const uint32_t t = health_day_time(d, m->times[j]);
+                if (t < m->start) continue;   // a plan made today at 14:00 does not owe the 08:00 dose
                 if (t <= now && now - t < HEALTH_MED_DUE_WINDOW && t > last) last = t;
             }
         }
@@ -301,7 +302,7 @@ uint32_t health_med_next_at(int pet, uint32_t now, bool *due)
             uint32_t best = 0;
             for (int j = 0; j < 4 && m->times[j] != NO_TIME; j++) {
                 const uint32_t t = health_day_time(d, m->times[j]);
-                if (t > now && (!best || t < best)) best = t;
+                if (t > now && t >= m->start && (!best || t < best)) best = t;
             }
             if (best) {
                 if (!next || best < next) next = best;
@@ -315,7 +316,11 @@ uint32_t health_med_next_at(int pet, uint32_t now, bool *due)
     return next;
 }
 
-uint32_t health_med_next(int pet, bool *due) { return health_med_next_at(pet, (uint32_t)time(NULL), due); }
+uint32_t health_med_next(int pet, bool *due)   // nothing is due while the clock is not set (build time after a restart)
+{
+    if (!net_time_synced()) { *due = false; return 0; }
+    return health_med_next_at(pet, (uint32_t)time(NULL), due);
+}
 
 void health_med_given(int pet, uint32_t t)
 {

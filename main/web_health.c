@@ -356,7 +356,35 @@ static esp_err_t h_meds_set(httpd_req_t *req)
     }
     cJSON_Delete(in);
     if (err) return bad(req, err);
+    // a new plan starting today counts from now on (not from midnight: else the morning dose is due at once)
+    if (net_time_synced()) {
+        static health_med_t old[HEALTH_MEDS];
+        const int no = health_meds_get(pet, old);
+        const uint32_t now = (uint32_t)time(NULL), midnight = health_day_time(health_day_of(now), 0);
+        for (int i = 0; i < n; i++) {
+            bool known = false;
+            for (int k = 0; k < no && !known; k++) known = !strcmp(old[k].name, m[i].name);
+            if (!known && m[i].start == midnight) m[i].start = now;
+        }
+    }
     if (!health_meds_set(pet, m, n)) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Speichern fehlgeschlagen");
+    return send_meds(req, pet);
+}
+
+// A dose given without the diary (no SD card): POST /api/meds/given {pet, t?} -> like GET /api/meds
+static esp_err_t h_med_given(httpd_req_t *req)
+{
+    cJSON *in = web_read_json(req, 256);
+    if (!in) return bad(req, "JSON ungueltig oder zu lang");
+    const int pet = req_pet(req, in, false);
+    const cJSON *t = cJSON_GetObjectItemCaseSensitive(in, "t");
+    uint32_t when = (uint32_t)time(NULL);
+    const bool ok_t = !t || (cJSON_IsNumber(t) && t->valuedouble >= 1577836800.0 && t->valuedouble < 4294967296.0);
+    if (ok_t && t) when = (uint32_t)t->valuedouble;
+    cJSON_Delete(in);
+    if (pet < 0) return bad(req, "Tier unbekannt");
+    if (!ok_t) return bad(req, "Zeit ungueltig");
+    health_med_given(pet, when);
     return send_meds(req, pet);
 }
 
@@ -478,6 +506,7 @@ void web_health_register(httpd_handle_t srv)
         {"/api/litter", HTTP_GET, h_litter_get},
         {"/api/litter", HTTP_POST, h_litter_add},
         {"/api/weight", HTTP_POST, h_weight},
+        {"/api/meds/given", HTTP_POST, h_med_given},
     };
     _Static_assert(sizeof uris / sizeof uris[0] <= 10, "web.c reserves 10 handlers for the health module");
     for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) {

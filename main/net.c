@@ -161,6 +161,7 @@ void net_save_and_restart(const char *ssid, const char *pass)
         nvs_set_str(h, "ssid", ssid);
         nvs_set_str(h, "pass", pass);
         nvs_erase_key(h, "offline");
+        nvs_set_u8(h, "app", 1);   // Wi-Fi entered (setup page, USB console): the app is wanted
         nvs_commit(h);
         nvs_close(h);
     }

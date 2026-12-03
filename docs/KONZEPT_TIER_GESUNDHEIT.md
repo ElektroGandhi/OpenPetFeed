@@ -14,7 +14,7 @@ Stand 03.12.2026. Entscheidungen des Nutzers (02./03.12.2026), alles kommt als *
 | Reiter „Tier“ | immer sichtbar: Tierwahl, Profil (Foto, Name, Art), darunter **Gesundheit**, die alles abbildet |
 | Kalorien | Schalter bleibt (unter Gesundheit), schaltet Ernährung, Futter und Nährwerte ein |
 | Futter | „Meine Sorten“ bekommen die Packungsangaben: Bestandteile (Protein, Fett, Faser, Asche, Feuchte) und bis zu 4 Zusatzstoffe (z. B. Taurin, Vitamin D3) |
-| Zusätze extra | eigene Liste je Tier (z. B. Gelenkpulver täglich), fließt in die Tagesbilanz ein |
+| Zusätze extra | eigene Liste je Tier (z. B. Gelenkpulver täglich), steht in der Nährwert-Bilanz als Tagesmenge (ohne Umrechnung in Inhaltsstoffe) |
 | Nährwerte | Tagesbilanz aus Gramm × Packungsangaben, verglichen mit den FEDIAF-Mindestwerten (Katze/Hund), Ampel, Hinweis „keine Diagnose“ |
 | Medikamente | eigener Schalter; Gaben (Mittel, Dosis, Zeit, Notiz) und Pläne (z. B. 2× täglich); Home Assistant bekommt je Tier „Medikament fällig“ |
 | Auffälligkeiten | Tagebuch je Tier: Art, Text, optional Foto |
@@ -28,8 +28,9 @@ Stand 03.12.2026. Entscheidungen des Nutzers (02./03.12.2026), alles kommt als *
 - NVS (24 KB) ist mit Kopplung, WLAN, Tieren und Futterverlauf gut belegt. Neu: zweiter NVS-Bereich **`nvs2`**
   in den freien 64 KB Flash ab `0x7F0000` (hinter den Fotos von Tier 2–4), zur Laufzeit angemeldet
   (`esp_partition_register_external` + `nvs_flash_init_partition`), wie die Fotobereiche. Kein USB nötig.
-- `nvs2` enthält: Sorten mit Packungsangaben (`sorts2`), Zusätze je Tier, Medikamentenpläne je Tier, Klo-Tageswerte
-  je Tier (180 Tage), Einstellungen `app_on`/`med_on`.
+- `nvs2` enthält: Sorten mit Packungsangaben (`sorts2`), Futterverlauf mit Nährwerten (`fd<N>`), Zusätze, Pläne, letzte Gabe
+  und Klo-Tageswerte je Tier (180 Tage), `med_on`, ausgeblendete Tagebuch-Einträge gelöschter Tiere (`dfl`).
+  Der App-Schalter liegt im Haupt-NVS (`net`/`app`), weil `net.c` ihn vor allem anderen braucht.
 - Alte Schlüssel bleiben stehen, damit ein Rückfall auf 1.6.0 nichts verliert (`sorts`, `f<N>`, `set4`).
 - SD-Karte: `opencatfeed/tagebuch.jsonl` (Einträge, Löschungen als Vermerk), `opencatfeed/fotos/<id>.jpg`, `opencatfeed/klo.jsonl`
   (jeder Klo-Besuch).
@@ -75,7 +76,7 @@ ohne SD-Karte HTTP 409 „Keine SD-Karte“.
 | POST | `/api/litter` | ein Klo-Besuch `{pet, t?, weight_g?, secs?, kind?}` (`kind` aus `urine`, `feces`, `both`) → wie GET (dasselbe nimmt MQTT an) |
 | POST | `/api/weight` | `{pet, weight_g, t?}` Gewicht von Hand: Tageswert und Profil (Tagesziel) → wie `GET /api/litter` |
 | GET | `/api/diary?pet=N&before=ID&limit=K` | `{ready, more, entries: [{id, t, pet, kind ("obs"/"med"), cat, text, dose, photo}]}`, neueste zuerst; `pet` weglassen = alle Tiere; ohne Karte `ready: false` |
-| POST | `/api/diary` | `{pet, kind, t?, cat, text, dose?}` → der Eintrag; `kind: "med"` zählt als Gabe für den Plan `cat` |
+| POST | `/api/diary` | `{pet, kind, t?, cat, text, dose?}` → der Eintrag; `kind: "med"` zählt als Gabe für alle Pläne des Tiers (eine Gabe bis 1 h vor der geplanten Zeit zählt mit); ohne SD-Karte: `POST /api/meds/given {pet, t?}` |
 | POST | `/api/diary/delete` | `{id}` → `{ok}` (Foto wird mit gelöscht) |
 | GET | `/api/diary/photo?id=ID` | JPEG (404 ohne Foto) |
 | POST | `/api/diary/photo?id=ID` | Rohdaten JPEG, höchstens 300 KB → `{ok}` |
@@ -85,4 +86,5 @@ ohne SD-Karte HTTP 409 „Keine SD-Karte“.
 MQTT je Tier (Gerät „Milow“, Basis `opencatfeed/<id>/tierN`):
 - neu: `binary_sensor` „Medikament fällig“ und `sensor` „Nächste Gabe“ (Zeitstempel), nur mit `med_on`;
   `sensor` „Gewicht (Klo)“ (g, letzter Tageswert), „Klo-Besuche heute“.
-- Befehl `…/tierN/klo/set` ← JSON wie `POST /api/litter` (ohne `pet`); `weight_kg` wird auch angenommen.
+- Befehl `…/tierN/klo/set` ← JSON wie `POST /api/litter` (ohne `pet`); `weight_kg` wird auch angenommen. MQTT prüft enger
+  (Gewicht bis 30 kg, Dauer bis 3600 s, Zeit höchstens 1 h voraus, `kind` nur als Text, retained wird ignoriert).

@@ -1,5 +1,12 @@
 # Gehäuse „Milow“
 
+> **Ehrlich gesagt: ein Provisorium.** Das Gehäuse 1.4.3 ist gedruckt und steht neben dem Napf (Fotos im
+> [README](../../README.md#so-sieht-er-in-echt-aus)). Beim Zusammenbau lief es aber nicht wie geplant: Stifte mussten
+> abgeschnitten werden, vieles ist geklebt, und einige Teile kamen schon gebrochen aus dem Drucker. Rastungen und
+> Steckverbindungen unten beschreiben den Entwurf, nicht das Ergebnis.
+> **Wer das Gehäuse verbessern möchte, ist herzlich willkommen.** Generator und Maße liegen hier; Hinweise und
+> Pull-Requests gern (siehe [CONTRIBUTING.md](../../CONTRIBUTING.md)).
+
 Milow als sitzender Cartoon-Kater nach dem echten Milow, etwa 13 cm hoch, im **Mischdruck**:
 
 - **Unten mehrfarbig (AMS):** Kopf und Körper liegen auf derselben Platte. In den unteren 22,4 mm (Körper ab dem Bett,
@@ -63,8 +70,9 @@ Endlage spannungsfrei.
 **Wandstärken** (`generator/wall_check.py`, Ziel ≥ 1,6 mm = 4 Linien): Kopf um Brillenschacht und Stecker-Hohlraum
 ≥ 1,8 mm, Außenwand um die Halsbuchse ≥ 2,6 mm, Zapfen um den Kabelkanal ≥ 2,2 mm.
 
-**Noch nicht gedruckt.** Alle Maße sind gerechnet und mit Bambu Studio gesliced, aber nicht am echten Druck geprüft.
-Sitzt etwas zu stramm oder zu locker, die Überdeckung in `generator/build3.py` ändern (`W_BUMP`, `BEAD`, Haken) und
+**Gedruckt, aber nicht wie geplant** (1.4.3, 30.11.2026): Die Maße sind gerechnet und mit Bambu Studio gesliced. Am
+echten Druck mussten Stifte abgeschnitten und Teile geklebt werden, einige brachen schon beim Drucken (siehe oben).
+Die USB-Halbschalen (seit 1.5.0) sind noch nicht gedruckt. Sitzt etwas zu stramm oder zu locker, die Überdeckung in `generator/build3.py` ändern (`W_BUMP`, `BEAD`, Haken) und
 neu erzeugen.
 
 ## Maße, die zur Elektronik passen müssen

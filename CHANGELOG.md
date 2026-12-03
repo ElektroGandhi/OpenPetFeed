@@ -1,7 +1,91 @@
 # Änderungen
 
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
-Displays, in der Web-App (Napf) und in `/api/state` (`version`).
+Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
+
+## 3.0.0 – 2026-12-03
+Firmware 1.7.0 (per WLAN installierbar, die Partitionstabelle bleibt gleich). **Reiter „Tier“ mit Gesundheit,
+Einstellungen hinter dem Zahnrad, ein schlankes Display, das auch ohne App läuft.** Tiere, Chips, Verlauf und
+Einstellungen bleiben; „Meine Sorten“ und der Futterverlauf ziehen beim ersten Start in den neuen Speicher `nvs2` um.
+Am echten Board noch nicht installiert (Stand 03.12.2026).
+
+**In der App**
+- **Neue Navigation:** unten Heute · Verlauf · Einblicke · Tier · Napf. Die Seite „Alle“ steckt jetzt in „Heute“: Ab
+  zwei Tieren schaltet oben ein Umschalter zwischen „Napf“ und „Alle Tiere“.
+- **Einstellungen hinter dem Zahnrad** oben rechts: WLAN, Home Assistant (MQTT), Näpfe koppeln und entfernen, Chips,
+  Display und Nachtruhe, Aussehen der App, Speicher und Firmware. Der Reiter „Napf“ zeigt nur noch den Napf: Zustand,
+  Waage auf null, Zielgewicht, Klappe, Schalen, Lieblingsfutter.
+- **Reiter „Tier“** (immer sichtbar): Tierwahl, Profil mit Foto, Name und Art, darunter **Gesundheit**:
+  - zwei Schalter, beide ab Werk aus: „Kalorien und Ernährung“ (bisher „Kalorien zählen“) und „Medikamente“;
+  - **Gewicht:** von Hand oder vom Katzenklo, mit Verlauf und Veränderung seit 4 Wochen. Das Gewicht von Hand gilt
+    auch für das Tagesziel;
+  - **Ernährung** (mit Kalorien-Schalter): Tagesziel, Aktivität, das Futter je Napf;
+  - **Nährwerte (7 Tage):** gefressene Gramm × Packungsangaben, je 1000 kcal verglichen mit den Mindestwerten der
+    FEDIAF für erwachsene Katzen oder Hunde. Protein und Fett mit Ampel („reicht“, „knapp“ ab 90 %, „zu wenig“), dazu
+    Faser, Wasser aus dem Futter und die Zusatzstoffe je Tag. Hinweis, keine Diagnose;
+  - **Zusätze extra** (mit Kalorien-Schalter): bis zu 6 je Tier (z. B. Gelenkpulver) mit Menge je Tag; sie stehen
+    bei den Nährwerten mit;
+  - **Katzenklo:** Besuche heute, Ø am Tag, Urin und Kot, Gewicht. Die Werte schickt Home Assistant (siehe unten);
+  - **Medikamente:** bis zu 6 Pläne je Tier mit bis zu 4 Uhrzeiten (täglich, alle 2 oder 3 Tage, wöchentlich, mit
+    Enddatum). Die App zeigt die nächste oder eine fällige Gabe. „Gegeben“ trägt die Gabe ins Tagebuch ein; ohne
+    SD-Karte zählt sie nur für den Plan. Ein Plan, der heute neu angelegt wird, gilt ab jetzt: Die Gabe vom Morgen
+    ist dann nicht fällig;
+  - **Tagebuch:** Auffälligkeiten (Art, Text, Zeitpunkt, auf Wunsch ein Foto) und Gaben. **Nur mit SD-Karte** im Hub;
+    ohne Karte steht dort ein Hinweis. Wird ein Tier gelöscht, werden seine Einträge ausgeblendet; auf der
+    Karte bleiben sie stehen.
+- **„Meine Sorten“ mit Packungsangaben:** Bestandteile (Protein, Fett, Faser, Asche, Feuchte) und bis zu 4
+  Zusatzstoffe (z. B. Taurin in mg/kg). Jede Sorte hat eine feste Nummer, Umbenennen behält sie; die Nummer einer
+  gelöschten Sorte wird nicht gleich wieder vergeben. Ein Futterwechsel speichert die Bestandteile zur Zeit des
+  Einfüllens, bei einer Mischung auch ihre Sorten und Anteile.
+- **„Nassfutter“ heißt jetzt „Lieblingsfutter“:** Ist diese Schale leer, macht ihr Auge das andere nach.
+- **SD-Karte formatieren:** Einstellungen → Speicher, zweimal tippen. FAT32 mit dem neutralen Namen „OPENCATFEED“;
+  alles auf der Karte ist danach weg.
+- **Ohne Verbindung** (z. B. unterwegs) erscheint statt einer Fehlermeldung ein frecher Spruch mit dem Namen des Tiers.
+
+**Am Display**
+- **4 statt 6 Seiten:** Napf, Tara/Ziel, Verlauf, Hub. Die Seiten „Statistik“ und „Heute“ fallen weg; die Zahlen
+  stehen in der App.
+- **Chip anlernen** (Hub-Seite): 120 s lang gehört der nächste Chip, den ein Napf meldet, Tier 1. Gibt es noch kein
+  Tier, entsteht die Katze „Milow“. Welche Chips die Klappe öffnen, lernt der Napf weiter selbst mit seiner Taste.
+- **App an/aus** (Hub-Seite, zweimal tippen, Neustart): Aus heißt kein WLAN, also keine App und kein Home Assistant;
+  Napf und Display laufen weiter. Ab Werk aus: Ein neues Board öffnet das Setup-WLAN erst, wenn die App an ist.
+  Boards mit eingetragenem WLAN behalten „an“.
+- Damit läuft der Hub auch ganz ohne App: Grammzahl, Zielgewicht, Tara, Koppeln und Chip anlernen gehen am Display.
+
+**In Home Assistant**
+- Je Tier neu: „Medikament fällig“ und „Nächste Gabe“ (nur mit Medikamenten-Schalter), „Gewicht (Klo)“ und
+  „Klo-Besuche heute“.
+- Neuer Befehl `opencatfeed/<id>/tier<N>/klo/set`: ein Klo-Besuch als JSON (Zeit, Gewicht, Dauer, Urin oder Kot).
+  Grenzen in docs/API.md. Die Anbindung eines Katzenklos (z. B. Neakasa M1) an Home Assistant ist ein eigener,
+  späterer Schritt.
+
+**Technisch**
+- **Zweiter NVS-Bereich `nvs2`:** 64 KB ab 0x7F0000, hinter den Fotos von Tier 2–4, zur Laufzeit angemeldet wie die
+  Fotobereiche. Der Haupt-NVS (24 KB) war mit Kopplung, WLAN, Tieren und Futterverlauf fast voll. In `nvs2` liegen
+  Sorten, Futterverlauf, Zusätze, Pläne, Klo- und Gewichtstage (180 je Tier) und `med_on`. `/api/storage` meldet die
+  Belegung beider Bereiche.
+- **Rückfall bleibt sicher:** 1.7.0 schreibt Sorten und Futterverlauf weiter auch im Format von 1.6.0 (`sorts`,
+  `f<N>`). Ein Rückfall auf 1.6.0 sieht also den aktuellen Stand. Ändert 1.6.0 danach etwas, übernimmt 1.7.0 das beim
+  nächsten Start; Sorten gleichen Namens behalten Nummer und Packungsangaben.
+- **SD-Karte immer eingebunden,** sobald eine steckt (Prüfung alle 60 s), nicht nur mit Verlaufs-Archiv. Eine
+  gezogene Karte erkennt das Board beim nächsten Zugriff. Neue Dateien: `opencatfeed/tagebuch.jsonl`,
+  `opencatfeed/fotos/<id>.jpg`, `opencatfeed/klo.jsonl`.
+- **JSON-Tiefe begrenzt:** cJSON liest rekursiv; ein tief verschachtelter Text hätte den Stack des Webservers (6 KB)
+  oder der MQTT-Aufgabe überlaufen lassen. Mehr als 8 Ebenen werden vor dem Parsen abgelehnt.
+- Neue Schnittstellen: `/api/extras`, `/api/meds` (mit `/given`), `/api/litter`, `/api/weight`, `/api/diary` (mit
+  `/delete` und `/photo`), `/api/storage/format`. `/api/sorts` und `/api/food` tragen die Bestandteile,
+  `/api/settings` hat `med_on` und `app_on`. Lange Antworten gehen in Stücken hinaus, nicht als Baum im
+  Arbeitsspeicher. Details: docs/API.md.
+- Display: weniger LVGL-Objekte. Spitze im Simulator 43 784 B statt 53 508 B (1.6.0), Budget jetzt 45 300 B.
+- Tests: `tools/run_tests.sh` hat jetzt 12 Gruppen. Neu sind `tools/test_health.sh` (Tage in Ortszeit samt
+  Zeitumstellung, Pläne, Klo- und Gewichtstage, Ring von 180 Tagen, HTTP) und `tools/test_diary.sh` (Tagebuch auf
+  einer Ordner-„Karte“: Blättern, Löschen, Fotos, Kartenwechsel), dazu der Web-Test `test_gesundheit.mjs`.
+  `test_pets.sh` prüft `sorts2`, `fd<N>` und den Rückfall, `test_mqtt_ha.sh` die neuen Entitäten und `klo/set`, der
+  Display-Simulator „Chip anlernen“ und den App-Schalter.
+
+**Gehäuse:** unverändert 1.4.3 – und ehrlich gesagt ein Provisorium. Beim Zusammenbau mussten Stifte abgeschnitten und
+vieles geklebt werden, einige Teile kamen schon gebrochen aus dem Drucker. Wer es verbessern möchte, ist herzlich
+willkommen (hardware/gehaeuse/README.md).
 
 ## 2.2.0 – 2026-12-02
 Firmware 1.6.0 (per WLAN installierbar). **Eigene Sorten statt Futterdatenbank, Mischungen, Standardnamen.**

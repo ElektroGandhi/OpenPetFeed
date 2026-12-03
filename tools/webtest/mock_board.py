@@ -1,4 +1,4 @@
-# Mock of the board API (firmware 1.5.0, docs/API.md) for web/index.html tests: python mock_board.py <web-dir> <port>
+# Mock of the board API (firmware 1.7.0, docs/API.md) for web/index.html tests: python mock_board.py <web-dir> <port>
 # Animals and feeders are separate: up to 4 animals (exist = have a name) with chips, food history per feeder bowl,
 # every event carries its animal (`pet`, same rules as main/pets.c pets_meal_pet).
 #   OCF_MOCK_CHIPS=1     the feeder reports microchips (one own cat, one visitor), no animal yet
@@ -282,16 +282,20 @@ class H(http.server.BaseHTTPRequestHandler):
             if not exists(pet): return bad(b'kein Tier')
             if p == '/api/extras':
                 l = j.get('extras')
-                if not isinstance(l, list) or len(l) > 6 or any(not x.get('name') or x.get('unit') not in ('g', 'mg', 'µg', 'ml', 'Stück', 'Tropfen', 'IE') or not 0 < x.get('amount', 0) <= 6500 for x in l): return bad(b'Zusaetze ungueltig')
+                if not isinstance(l, list) or len(l) > 6 or any(not x.get('name') or len(x['name'].encode()) > 23 or len((x.get('note') or '').encode()) > 31 or x.get('unit') not in ('g', 'mg', 'µg', 'ml', 'Stück', 'Tropfen', 'IE') or not 0 < x.get('amount', 0) <= 6500 for x in l): return bad(b'Zusaetze ungueltig')
                 hl(pet)['extras'] = l; board['v'] += 1; board['log'].append('extras')
                 return self.send(200, {'pet': pet, 'v': board['v'], 'extras': l})
             l = j.get('meds')
             date = lambda v: v is None or v == '' or (isinstance(v, str) and len(v) == 10 and v[4] == '-' and v[7] == '-')
-            if not isinstance(l, list) or len(l) > 6 or any(not m.get('name') or not 1 <= len(m.get('times', [])) <= 4 or not date(m.get('start')) or not date(m.get('end')) for m in l): return bad(b'Plaene ungueltig')
+            if not isinstance(l, list) or len(l) > 6 or any(not m.get('name') or len(m['name'].encode()) > 23 or len((m.get('dose') or '').encode()) > 15 or not 1 <= len(m.get('times', [])) <= 4 or not date(m.get('start')) or not date(m.get('end')) for m in l): return bad(b'Plaene ungueltig')
             hl(pet)['meds'] = l; board['v'] += 1; board['log'].append('meds')
             return self.send(200, med_state(pet))
+        if p == '/api/meds/given':   # a dose without the diary (no SD card)
+            j = json.loads(body or b'{}'); pet = j.get('pet', -1)
+            if not exists(pet): return bad(b'Tier unbekannt')
+            hl(pet)['given'] = int(j.get('t') or time.time()); board['log'].append('med_given'); return self.send(200, med_state(pet))
         if p in ('/api/litter', '/api/weight'):
-            j = json.loads(body or b'{}'); pet = j.get('pet', 0)
+            j = json.loads(body or b'{}'); pet = j.get('pet', -1)
             if not exists(pet): return bad(b'kein Tier')
             t = int(j.get('t') or time.time()); d = hl(pet)['litter'].setdefault(day_of(t), {'day': day_of(t), 'weight_g': 0, 'visits': 0, 'urine': 0, 'feces': 0, 'secs': 0, 'src': 0})
             w = int(j.get('weight_g') or 0)
@@ -309,10 +313,11 @@ class H(http.server.BaseHTTPRequestHandler):
             if not CARD['in']: return self.send(409, b'Keine SD-Karte', 'text/plain')
             j = json.loads(body or b'{}')
             if p == '/api/diary/delete':
-                ok = any(e['id'] == j.get('id') for e in DIARY)
+                if not any(e['id'] == j.get('id') for e in DIARY): return self.send(404, b'Eintrag unbekannt', 'text/plain')
                 DIARY[:] = [e for e in DIARY if e['id'] != j.get('id')]; PHOTOS.pop(j.get('id'), None)
-                return self.send(200, {'ok': ok})
-            if not exists(j.get('pet', -1)) or j.get('kind') not in ('obs', 'med') or len(j.get('text', '').encode()) > 239: return bad(b'Eintrag ungueltig')
+                return self.send(200, {'ok': True})
+            blen = lambda k, m: len((j.get(k) or '').encode()) <= m   # byte limits of diary_entry_t
+            if not exists(j.get('pet', -1)) or j.get('kind') not in ('obs', 'med') or not j.get('cat') or not (blen('cat', 23) and blen('text', 239) and blen('dose', 15)): return bad(b'Eintrag ungueltig')
             e = {'id': max([x['id'] for x in DIARY] + [0]) + 1, 't': int(j.get('t') or time.time()), 'pet': j['pet'], 'kind': j['kind'],
                  'cat': j.get('cat', ''), 'text': j.get('text', ''), 'dose': j.get('dose', ''), 'photo': False}
             DIARY.append(e)

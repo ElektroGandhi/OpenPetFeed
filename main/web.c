@@ -21,6 +21,7 @@
 //   GET  /wifi, POST /wifi  Wi-Fi setup page (also served at / to everyone who comes in over the setup network)
 //   GET  /mqtt, POST /mqtt  Home Assistant / MQTT broker (password never shown again)
 // Full description: docs/API.md. There is no login: OpenCatFeed belongs into the own (home) Wi-Fi only.
+#include "diary.h"
 #include "health.h"
 #include "web_util.h"
 #include "store2.h"
@@ -717,6 +718,7 @@ static esp_err_t h_pet_delete(httpd_req_t *req)
         catinfo_chips_drop_pet(p->valueint);
         pets_clear(p->valueint);
         health_clear(p->valueint);   // extras, plans, litter days (since 1.7.0)
+        diary_forget_pet(p->valueint);   // its diary entries stay on the card but are hidden
         catinfo_photo_clear(p->valueint);
         ok = catinfo_set_name(p->valueint, "");
     }

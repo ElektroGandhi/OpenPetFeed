@@ -44,6 +44,11 @@ void storage_card_release(void) { g_held--; }
 static int g_med_n, g_med_pet;
 static uint32_t g_med_t;
 void health_med_given(int pet, uint32_t t) { g_med_n++; g_med_pet = pet; g_med_t = t; }
+// nvs2 for the hidden entries of deleted animals ("dfl")
+static uint8_t g_dfl[16];
+static size_t g_dfl_n;
+bool store2_get(const char *k, void *b, size_t *n) { if (strcmp(k, "dfl") || !g_dfl_n || *n < g_dfl_n) return false; memcpy(b, g_dfl, g_dfl_n); *n = g_dfl_n; return true; }
+bool store2_set(const char *k, const void *b, size_t n) { if (strcmp(k, "dfl") || n > sizeof g_dfl) return false; memcpy(g_dfl, b, n); g_dfl_n = n; return true; }
 
 static char g_base[200];
 static void use_card(const char *name)
@@ -393,6 +398,25 @@ int main(int argc, char **argv)
     CHECK(add(0, DIARY_OBS, 1, "x", "", "") == 2001, "Neustart: Id 2001 (vom Dateiende, ohne die Datei zu lesen)");
     model_add(2001, 0);
     CHECK(lock_ok(), "Sperre: immer freigegeben, nie verschachtelt");
+
+    // ---------------------------------------------------------------- deleted animal, deep nesting (review 3.0.0)
+    {
+        use_card("loeschen");
+        const uint32_t now = (uint32_t)time(NULL);
+        const uint32_t a1 = add(3, DIARY_OBS, now - 100, "Erbrechen", "altes Tier", "");
+        diary_forget_pet(3);   // animal 3 deleted; a new animal gets number 3
+        const uint32_t a2 = add(3, DIARY_OBS, now + 5, "Appetit", "neues Tier", "");
+        diary_entry_t o[8];
+        int n = diary_list(3, 0, o, 8);
+        CHECK(a1 && a2 && n == 1 && o[0].id == a2, "geloeschtes Tier: alte Eintraege unter der Nummer ausgeblendet, neue sichtbar");
+        reboot();
+        n = diary_list(-1, 0, o, 8);
+        CHECK(n == 1 && o[0].id == a2, "nach Neustart weiter ausgeblendet (nvs2), auch in der Liste aller Tiere");
+        raw_append("{\"id\":999,\"t\":5,\"pet\":3,\"kind\":\"obs\",\"cat\":[[[[[[[[[[1]]]]]]]]]]}\n");
+        n = diary_list(-1, 0, o, 8);
+        CHECK(n == 1 && lock_ok(), "zu tief verschachtelte Zeile: uebersprungen, kein Absturz");
+        g_dfl_n = 0; s_floor_loaded = false;   // the runs below start without deleted animals
+    }
 
     // ---------------------------------------------------------------- random run against the model
     use_card("d");

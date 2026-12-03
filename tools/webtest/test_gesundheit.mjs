@@ -64,7 +64,7 @@ check(fe && fe.p === 34 && fe.f === 15 && fe.parts.length === 1 && fe.parts[0].i
 await tier();
 const nu = (await pg.textContent('[data-nutri="0"]')).replace(/\s+/g, ' ');
 check(/Protein\s*93,4 g\s*reicht/.test(nu) && /Fett\s*41,2 g\s*reicht/.test(nu), `Nährwerte je 1000 kcal gegen FEDIAF (Protein 6,8 g / 72,8 kcal → 93,4 g; Fett → 41,2 g): ${nu.slice(0, 160)}`);
-check(/Taurin\s*4,3 mg\/Tag/.test(nu) && /für 80 %/.test(nu), `Zusatzstoff je Tag (20 g × 1500 mg/kg / 7 Tage = 4,3 mg) und Anteil mit Packungsangaben 80 % (${nu.slice(160, 330)})`);
+check(/Taurin\s*(30|15) mg\/Tag/.test(nu) && /für 80 %/.test(nu), `Zusatzstoff je Tag (20 g × 1500 mg/kg = 30 mg, über die Tage mit Mahlzeiten) und Anteil mit Packungsangaben 80 % (${nu.slice(160, 330)})`);
 // Sorte ändern: Fett 16 %, Name und id bleiben
 await pg.click('[data-food="0"] >> nth=0'); await pg.waitForTimeout(300);
 await pg.click('[data-sortedit="0"]'); await pg.waitForTimeout(200);
@@ -159,7 +159,9 @@ for (const scheme of ['light', 'dark']) for (const width of [320, 390]) {
 await fetch(base + '/__nocard');
 await pg.reload(); await pg.waitForTimeout(800); await tier();
 t = await main();
-check(/braucht eine SD-Karte/.test(t) && !(await pg.$('[data-medgive]')) && /nur mit SD-Karte/.test(t), 'ohne SD-Karte: Tagebuch-Hinweis, „Gegeben“ fehlt mit Erklärung');
+check(/braucht eine SD-Karte/.test(t) && /Ohne SD-Karte zählt „Gegeben“/.test(t), 'ohne SD-Karte: Tagebuch-Hinweis, „Gegeben“ zählt trotzdem (mit Erklärung)');
+await pg.click('[data-medgive="0"]'); await pg.waitForTimeout(900);
+check((await board()).log.includes('med_given'), 'ohne SD-Karte: „Gegeben“ geht an /api/meds/given (kein Tagebuch)');
 await fetch(base + '/__card');
 
 // Einstellungen: SD-Karte formatieren (zweimal tippen)

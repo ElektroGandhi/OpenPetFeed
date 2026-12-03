@@ -502,7 +502,7 @@ int main(int argc, char **argv)
 
     // ---------------------------------------------------------------- HTTP API (web_health.c)
     web_health_register(NULL);
-    CHECK(g_nuris == 7, "web: 7 Adressen angemeldet");
+    CHECK(g_nuris == 8, "web: 8 Adressen angemeldet (mit /api/meds/given)");
     cJSON *a = call(HTTP_GET, "/api/extras", "pet=1", NULL);
     CHECK(a && num(a, "pet") == 1 && num(a, "v") > 0 && count(a, "extras") == 1 && strlen(str(elem(a, "extras", 0), "name")) == 23 &&
           num(elem(a, "extras", 0), "amount") == 1.5 && !strcmp(str(elem(a, "extras", 0), "unit"), "g") &&
@@ -613,6 +613,21 @@ int main(int argc, char **argv)
     CHECK(g_mw == 0, "web: Speicherwaechter bei jeder Anfrage begonnen und beendet");
 
     CHECK(host_sem == 0 && g_card_held == 0, "alle Sperren freigegeben");
+    // a plan made at 14:00 with a dose at 08:00 owes nothing today; the evening dose counts; no clock -> nothing due
+    {
+        health_med_t m = med("Neu", D("2026-12-03"), -1, 1, HM(8, 0), HM(20, 0), NT, NT);
+        m.start = at("2026-12-03", 14, 0);
+        health_meds_set(3, &m, 1);
+        bool due = true;
+        const uint32_t n1 = health_med_next_at(3, at("2026-12-03", 14, 5), &due);
+        CHECK(!due && n1 == at("2026-12-03", 20, 0), "neuer Plan um 14 Uhr: 08:00 nicht faellig, naechste Gabe 20:00");
+        CHECK(next_is(3, at("2026-12-03", 20, 30), at("2026-12-04", 8, 0), true), "20:00 ohne Gabe: faellig");
+        g_synced = false;
+        due = true;
+        CHECK(health_med_next(3, &due) == 0 && !due, "Uhr nicht gestellt: nichts faellig, keine naechste Gabe");
+        g_synced = true;
+        health_meds_set(3, NULL, 0);
+    }
     printf(fails ? "%d Fehler\n" : "alles ok\n", fails);
     return fails ? 1 : 0;
 }

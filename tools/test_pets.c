@@ -20,6 +20,8 @@ bool store2_ready(void) { return g_store2; }
 bool store2_get(const char *k, void *buf, size_t *len) { char kk[17]; key2(kk, k); return g_store2 && nvs_get_blob(0, kk, buf, len) == 0; }
 bool store2_set(const char *k, const void *buf, size_t len) { char kk[17]; key2(kk, k); return g_store2 && nvs_set_blob(0, kk, buf, len) == 0; }
 bool store2_erase(const char *k) { char kk[17]; key2(kk, k); if (g_store2) nvs_erase_key(0, kk); return g_store2; }
+bool store2_get_u8(const char *k, uint8_t *v) { size_t n = 1; return store2_get(k, v, &n) && n == 1; }
+bool store2_set_u8(const char *k, uint8_t v) { return store2_set(k, &v, 1); }
 int64_t g_now_us = 1000000;
 static bool g_synced = true;
 bool net_time_synced(void) { return g_synced; }
@@ -294,11 +296,11 @@ int main(void)
     CHECK(!pets_sort_put(&so, NULL) && (so.id = 99, strcpy(so.name, "Neu"), !pets_sort_put(&so, NULL)) && sorts() == 3,
           "Umbenennen auf den Namen einer anderen Sorte und unbekannte id abgelehnt");
     CHECK(old_sorts(o16) == 3 && !strcmp(o16[1].name, "Wildlachs") && o16[1].kcal10 == 960, "\"sorts\" (1.6.0) nach dem Speichern aktuell");
-    // ids: a new sort gets the smallest free one
+    // ids count up: a new sort never takes the id of a deleted one (old mixes keep pointing at their parts)
     CHECK(pets_sort_save("Pute", 3700) && pets_sort_find(0, "Pute", &r) && r.id == 4, "neue Sorte: id 4");
     CHECK(pets_sort_delete_id(2) && !pets_sort_delete_id(2) && !pets_sort_delete_id(77) && pets_sort_save("Ente", 3600) &&
-          pets_sort_find(0, "Ente", &r) && r.id == 2 && sorts() == 4 && !strcmp(g_s[3].name, "Ente"),
-          "nach Loeschen von id 2 bekommt die naechste neue Sorte id 2 (kleinste freie)");
+          pets_sort_find(0, "Ente", &r) && r.id == 5 && sorts() == 4 && !strcmp(g_s[3].name, "Ente"),
+          "nach Loeschen von id 2 bekommt die naechste neue Sorte id 5, nicht die alte 2");
     CHECK(pets_sort_delete("Ente") && old_sorts(o16) == 3 && !strcmp(o16[2].name, "Pute"), "Loeschen nach Name (1.6.0) geht weiter, \"sorts\" folgt");
     // the 1.6.0 call keeps the pack data of the sort
     CHECK(pets_sort_save("Huhn", 4000) && pets_sort_find(0, "Huhn", &r) && r.id == 1 && r.kcal10 == 4000 && r.nutr[PETS_P] == 320 &&
@@ -344,8 +346,8 @@ int main(void)
     nvs_set_blob(0, "sorts", o16, sizeof o16);
     reboot();
     CHECK(before_w == 3 && sorts() == 3 && g_s[0].id == 1 && g_s[0].kcal10 == 4100 && g_s[0].nutr[PETS_F] == 150 && !strcmp(g_s[0].add[0].n, "Taurin") &&
-          !strcmp(g_s[1].name, "Pute") && g_s[1].id == 4 && !strcmp(g_s[2].name, "Neu unter 1.6") && g_s[2].id == 2 &&
-          g_s[2].nutr[PETS_P] == PETS_NUTR_UNKNOWN, "nach Rueckfall unter 1.6.0 geaendert: uebernommen, ids und Packungsangaben bleiben");
+          !strcmp(g_s[1].name, "Pute") && g_s[1].id == 4 && !strcmp(g_s[2].name, "Neu unter 1.6") && g_s[2].id > 4 &&
+          g_s[2].nutr[PETS_P] == PETS_NUTR_UNKNOWN, "nach Rueckfall unter 1.6.0 geaendert: uebernommen, ids und Packungsangaben bleiben, neue Sorte mit neuer id");
     int w0 = g_nvs_writes;
     reboot();
     CHECK(g_nvs_writes == w0 && sorts() == 3 && g_s[0].nutr[PETS_P] == 320, "danach keine weitere Uebernahme (nichts geschrieben)");
@@ -356,7 +358,7 @@ int main(void)
           "nvs2 nicht nutzbar: Sorten mit Name und kcal weiter nutzbar");
     g_store2 = true;
     reboot();
-    CHECK(sorts() == 4 && g_s[0].nutr[PETS_P] == 320 && g_s[0].id == 1 && !strcmp(g_s[3].name, "Ohne nvs2") && g_s[3].id == 3,
+    CHECK(sorts() == 4 && g_s[0].nutr[PETS_P] == 320 && g_s[0].id == 1 && !strcmp(g_s[3].name, "Ohne nvs2") && g_s[3].id > g_s[1].id && g_s[3].id > g_s[2].id,
           "nvs2 wieder da: neue Sorte uebernommen, Packungsangaben der anderen sind wieder da");
 
     // ---- 1.7.0: food entries with constituents and mix parts (nvs2 "fd<N>"), "f<N>" (1.6.0) is kept up to date

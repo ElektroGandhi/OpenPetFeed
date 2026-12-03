@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-2.2.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-3.0.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-gedruckt%20%26%20l%C3%A4uft-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -58,20 +58,25 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 | | |
 |---|---|
 | 👀 **Augen statt Zahlen** | Jedes Auge ist so weit offen, wie sein Napf voll ist – links grün, rechts bernstein. Leer heißt: Lid zu. Frisst Milow, werden die Pupillen groß und zappelig, danach gibt's ein zufriedenes „^ ^“. |
-| 📱 **App auf dem Homescreen** | Heute, Verlauf, Einblicke und Napf, mit Name und Foto der Katze – auf jedem Handy dieselbe Katze. Hell und dunkel, auch auf kleinen Bildschirmen. |
+| 📱 **App auf dem Homescreen** | Heute, Verlauf, Einblicke, Tier und Napf, mit Name und Foto der Katze – auf jedem Handy dieselbe Katze. Hell und dunkel, auch auf kleinen Bildschirmen. Ist der Hub nicht erreichbar, gibt es statt einer Fehlermeldung einen frechen Spruch. |
 | 🐶 **Katze, Hund oder beides** | Bis zu 4 Tiere und 4 Näpfe an einem Hub. Ein Tier darf mehrere Näpfe haben, mehrere Tiere einen Napf: jede Mahlzeit zählt für das Tier, dessen Chip der Napf gelesen hat. Die App sieht katzig, hundig oder – bei beiden im Haus – neutral aus. |
-| 👥 **Gemeinsame Seite** | Ab zwei Tieren: wer heute wie viel gefressen hat, wer wann an welchem Napf war und wer im Schnitt mehr oder weniger als empfohlen frisst. Am Display als Seite „Heute“ mit einem Balken je Tier. |
-| 🔥 **Kalorien** (Schalter, ab Werk aus) | Futter je Schale: eigene Sorten einmal von der Packung eintragen (kcal oder Bestandteile), danach reicht einmal Antippen; Mischungen aus bis zu 4 Sorten (Anteile in Prozent); ohne Packung ein Richtwert für Trocken- oder Nassfutter. Mit Verlauf: Ein Futterwechsel lässt sich nachtragen, jede Mahlzeit rechnet mit dem Futter von damals. Der Napf vergleicht mit dem Tagesziel aus dem Gewicht. |
+| 👥 **Gemeinsame Seite** | Ab zwei Tieren schaltet „Heute“ oben auf „Alle Tiere“ um: wer heute wie viel gefressen hat, wer wann an welchem Napf war und wer im Schnitt mehr oder weniger als empfohlen frisst. |
+| 🔥 **Kalorien und Ernährung** (Schalter, ab Werk aus) | Futter je Schale: eigene Sorten einmal von der Packung eintragen (kcal, Bestandteile und bis zu 4 Zusatzstoffe wie Taurin), danach reicht einmal Antippen; Mischungen aus bis zu 4 Sorten (Anteile in Prozent); ohne Packung ein Richtwert für Trocken- oder Nassfutter. Mit Verlauf: Ein Futterwechsel lässt sich nachtragen, jede Mahlzeit rechnet mit dem Futter von damals. Der Napf vergleicht mit dem Tagesziel aus dem Gewicht. |
+| 🩺 **Tier und Gesundheit** | Der Reiter „Tier“: Gewicht (von Hand oder vom Katzenklo) mit Verlauf. Nährwerte der letzten 7 Tage, verglichen mit den Mindestwerten der FEDIAF, mit Ampel – ein Hinweis, keine Diagnose. Zusätze extra wie Gelenkpulver. Katzenklo-Besuche über Home Assistant. Medikamente mit Plan; Home Assistant meldet „Medikament fällig“. Ein Tagebuch für Auffälligkeiten mit Fotos – das Tagebuch nur mit SD-Karte. |
+| ⚙️ **Einstellungen hinter dem Zahnrad** | WLAN, Home Assistant, Näpfe, Chips, Display, Nachtruhe, Speicher und Firmware liegen oben rechts hinter dem Zahnrad. Die Reiter unten bleiben für den Alltag. |
+| 📟 **Display auch ohne App** | Grammzahl, Zielgewicht, Tara, Koppeln und **Chip anlernen** gehen am Display: Der nächste Chip am Napf gehört Tier 1. Welche Chips die Klappe öffnen, lernt der Napf selbst mit seiner eigenen Taste. Steht der Schalter „App“ auf aus, hat der Hub gar kein WLAN. |
 | 🔒 **Display-Sperre** | Kinderhände und Pfoten verstellen nichts: Bedienen erst nach 5 s Drücken, ein Countdown zeigt es an. Wischen über die Augen wechselt den Napf und zeigt kurz den Namen. |
 | 🔌 **Keine Cloud** | Kein Konto, kein Original-Hub, kein Internet nötig. Alles bleibt im eigenen WLAN. |
-| 🏠 **Home Assistant** | Auf Wunsch per MQTT: Gewichte, letzte Mahlzeit, Fressdauer, Klappe, Tier am Napf, Kalorien, Tara, Zielgewicht – je Napf und je Tier ein Gerät. |
+| 🏠 **Home Assistant** | Auf Wunsch per MQTT: Gewichte, letzte Mahlzeit, Fressdauer, Klappe, Tier am Napf, Kalorien, Tara, Zielgewicht, „Medikament fällig“, Klo-Besuche – je Napf und je Tier ein Gerät. Home Assistant kann jeden Klo-Besuch schicken (Gewicht, Dauer, Urin oder Kot). |
 | ⚖️ **Tara & Zielgewicht** | Am Display oder in der App, mit Rückfrage – damit niemand aus Versehen etwas verstellt. |
 | 🌙 **Nachtruhe** | Display nachts aus, Antippen weckt. Helligkeit einstellbar. |
 | 🐾 **Wer war's?** | Der Napf meldet die Chipnummer. Ordne sie in der App deinem Tier zu – Besuche fremder Tiere zählen dann nicht mit. |
 | ❤️ **Lieblingsschale** | Welche Schale nach dem Befüllen am schnellsten leer ist. Oder ganz einfach: eine große Schale über beide Wiegezellen. |
+| 🥫 **Lieblingsfutter** | Die Schale mit dem Lieblingsfutter ist oft schnell leer. Ist sie leer, macht ihr Auge das andere nach – so guckt niemand den ganzen Tag einäugig. |
 | 🔄 **Updates ohne Kabel** | Neue Firmware per WLAN aus der App oder von der SD-Karte. Startet sie nicht sauber, kehrt der Napf von selbst zur alten zurück. |
-| 💾 **SD-Karte** | Auf Wunsch landet der ganze Verlauf zusätzlich auf einer microSD-Karte – dann geht nie etwas verloren. |
-| 🖨️ **Zum Nachdrucken** | Unten feine Details per AMS (Schnauze, Nase, Pfoten, Schwanz), darüber große einfarbige Steckteile. Kein Druck dauert länger als 11 h. Alles rastet oder steckt, nichts wird geklebt. |
+| 💾 **SD-Karte** | Auf Wunsch landet der ganze Verlauf zusätzlich auf einer microSD-Karte – dann geht nie etwas verloren. Das Tagebuch mit seinen Fotos liegt nur dort. |
+| 🧹 **SD-Karte formatieren** | Direkt aus der App (Einstellungen → Speicher, zweimal tippen): FAT32 mit dem neutralen Namen „OPENCATFEED“. |
+| 🖨️ **Zum Nachdrucken** | Unten feine Details per AMS (Schnauze, Nase, Pfoten, Schwanz), darüber große einfarbige Steckteile. Kein Druck dauert länger als 11 h. Gedacht ist: alles rastet oder steckt. Beim ersten Druck musste trotzdem viel geklebt werden – das Gehäuse ist ein Provisorium (siehe [Ehrlicher Stand](#ehrlicher-stand)). |
 
 ## So funktioniert's
 
@@ -93,7 +98,7 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 1. **Drucken** – `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (Bambu Lab P1S; vier Platten: `_braun` mit AMS ca. 11 h, `_schwarz` 2,3 h, `_weiss` 0,6 h, `_beige` 0,2 h) in Bambu Studio öffnen und drucken.
 2. **Flashen** – Board per USB-C an den Rechner, eine Datei aufspielen (siehe [unten](#firmware-flashen)).
 3. **Zusammenstecken** – Display in die Brille schrauben, zwei Kabel durch den Kater ziehen, Micro-USB-Buchse anlöten, alles einrasten.
-4. **WLAN** – Milow zeigt beim ersten Start Netzname und sein eigenes Passwort an. Handy verbinden, Heim-WLAN eintragen.
+4. **WLAN** – Ab Werk ist die App aus: am Display zur Hub-Seite wischen und „App: aus“ zweimal tippen. Milow startet neu und zeigt Netzname und sein eigenes Passwort an. Handy verbinden, Heim-WLAN eintragen.
 5. **Koppeln** – „Koppeln“ am Display, dann die Connect-Taste am Napf. Fertig – Milow schaut.
 
 👉 Schritt für Schritt: **[Aufbau-Anleitung](docs/AUFBAU.md)** · Alle Teile: **[Stückliste](docs/STUECKLISTE.md)**
@@ -114,8 +119,13 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 <img src="docs/app/hund-home.png" width="23%" alt="App im Hunde-Look"> <img src="docs/app/mix-home.png" width="23%" alt="App mit Katze und Hund: neutraler Look, Napf-Auswahl oben">
 <img src="docs/app/light-futter.png" width="23%" alt="App: Futter wählen"> <img src="docs/display/21_sperre_countdown.png" width="23%" alt="Display: 5 s halten zum Bedienen">
 </p>
-<p align="center"><sub>Die App mit 30 Tagen Beispieldaten, oben als Katze, unten als Hund, gemischt und bei der Futterwahl; rechts der
-Countdown der Display-Sperre. Alle Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
+<p align="center">
+<img src="docs/app/light-tier.png" width="23%" alt="App: Reiter Tier mit Profil, Schaltern für Kalorien und Medikamente und dem Gewicht"> <img src="docs/app/light-gesundheit.png" width="23%" alt="App: Nährwerte der letzten 7 Tage gegen die FEDIAF-Mindestwerte, Zusätze extra">
+<img src="docs/app/light-settings.png" width="23%" alt="App: Einstellungen hinter dem Zahnrad mit Chips und Display">
+</p>
+<p align="center"><sub>Die App mit 30 Tagen Beispieldaten, oben als Katze, in der Mitte als Hund, gemischt und bei der Futterwahl, rechts der
+Countdown der Display-Sperre; unten der Reiter „Tier“ mit Gesundheit und die Einstellungen hinter dem Zahnrad. Alle
+Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 
 <p align="center"><img src="hardware/gehaeuse/bilder/explosion.png" width="80%" alt="Gehäuse: Explosionsansicht"></p>
 <p align="center"><sub>Vier Teile: Körper, Kopf, Brille (das Display) und der USB-Einsatz (zwei Halbschalen) am Schwanzansatz.</sub></p>
@@ -134,20 +144,23 @@ Countdown der Display-Sperre. Alle Display-Bilder stammen aus dem Simulator mit 
 - ✅ **Firmware 1.3.1 läuft auf dem echten Board**, installiert per WLAN mit automatischem Rückfall. Der Napf meldet
   Milows Chipnummer bei jeder Mahlzeit. Dazu viele Tests ohne Board (Display-Simulator, Web-App, MQTT, Statistik,
   Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code).
-- 🧪 SD-Karte und große Schale sind am echten Napf noch ungetestet.
-- 🖨️ **Das Gehäuse (1.4.3) ist gedruckt und zusammengebaut:** Milow steht, die Augen laufen (Fotos oben). Seit 1.5.0 besteht der USB-Einsatz aus zwei Halbschalen (die alte Kassette brach); die sind noch nicht gedruckt.
+- 🧪 **Firmware 1.7.0 (3.0.0)** ist am PC getestet (12 Testgruppen), auf dem echten Board noch nicht installiert.
+- 🧪 SD-Karte (auch Tagebuch und Formatieren) und große Schale sind am echten Napf noch ungetestet.
+- 🖨️ **Das Gehäuse (1.4.3) ist gedruckt und zusammengebaut – als Provisorium:** Milow steht, die Augen laufen (Fotos
+  oben). Beim Zusammenbau mussten Stifte abgeschnitten und vieles geklebt werden, einige Teile kamen schon gebrochen
+  aus dem Drucker. Wer das Gehäuse verbessern möchte, ist herzlich willkommen ([Gehäuse-README](hardware/gehaeuse/README.md)). Seit 1.5.0 besteht der USB-Einsatz aus zwei Halbschalen (die alte Kassette brach); die sind noch nicht gedruckt.
 - ❓ Zielgewicht und Schließverzögerung werden gesendet; ob der Napf darauf reagiert, ist noch nicht geprüft.
 
 Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Firmware flashen
 
-`firmware/` enthält die fertige Firmware **1.6.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
+`firmware/` enthält die fertige Firmware **1.7.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
 
 **Erstinstallation** (eine Datei, setzt alle Einstellungen zurück):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.6.0-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.7.0-komplett.bin
 ```
 
 **Von 1.0.0 / 1.1.0 auf 1.2.x, einmalig per USB** (neue Speicheraufteilung mit zwei Programmbereichen; Kopplung, WLAN,
@@ -159,7 +172,7 @@ esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash \
 ```
 
 **Ab 1.2.0 ohne Kabel:**
-- Web-App → Napf → Firmware → „Firmware-Datei wählen“ (`opencatfeed.bin`), oder
+- Web-App → Zahnrad (Einstellungen) → Firmware → „Firmware-Datei wählen“ (`opencatfeed.bin`), oder
   `curl --data-binary @firmware/opencatfeed.bin http://opencatfeed.local/api/update`
 - oder `opencatfeed.bin` ins Hauptverzeichnis der SD-Karte (FAT32) legen und neu starten.
 
@@ -171,7 +184,8 @@ die vorherige.
 Milow hat **keine Anmeldung**: Wer im selben WLAN ist, kann die Werte sehen und Tara, Zielgewicht und Einstellungen
 ändern. Also nur ins eigene Heim-WLAN, nicht in offene Netze, und den Port nicht ins Internet freigeben. Passwörter
 (WLAN, MQTT) liegen nur im Flash des Boards und werden nie wieder angezeigt – unverschlüsselt: Wer das Board in der
-Hand hat, könnte sie auslesen.
+Hand hat, könnte sie auslesen. Wer keine App braucht, schaltet sie am Display aus (Hub-Seite, „App“): Dann hat der Hub
+gar kein WLAN.
 
 ## Für Bastler
 
@@ -198,15 +212,17 @@ idf.py -p /dev/ttyACM0 flash monitor
 | Befehl | Prüft |
 |---|---|
 | **`tools/run_tests.sh [schnell]`** | **alle C-, Python- und Web-Tests unten auf einmal** (ohne Augen-Vorschau und Gehäuse-Prüfungen; `schnell` ohne Display-Simulator und Web-App); dazu `tools/check_docs.py`: tote Links, Versionen, Prüfsummen, Zugangsdaten, Richtwerte |
-| `tools/display_sim/run.sh [ordner]` | echte Display-Oberfläche (LVGL) am PC: Bilder aller Seiten, keine abgeschnittenen Texte |
+| `tools/display_sim/run.sh [ordner]` | echte Display-Oberfläche (LVGL) am PC: Bilder aller Seiten, keine abgeschnittenen Texte, Budget für den LVGL-Speicher |
 | `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | Augen-Renderer: Animation und alle Zustände |
-| `tools/test_catstats.sh` | Statistik am Display = Formeln der Web-App, auch mit Zufallsverläufen |
+| `tools/test_catstats.sh` | Statistik auf dem Board = Formeln der Web-App, auch mit Zufallsverläufen |
 | `tools/test_kcal.sh` | Kalorien: Board (`main/kcal.c`) = Web-App, 128 Fälle, Tagesziel, Energieformel |
 | `tools/test_catinfo.sh` | Name/Foto/Chip-Speicher: A/B-Plätze, abgebrochener Upload, Stromausfall, Chip → Tier, Übernahme aus 1.4 |
-| `tools/test_pets.sh` | Tiere und Futter: Übernahme aus 1.4, Futterverlauf (sortiert, Korrektur, Löschen), kcal je Tier nach Chip an mehreren Näpfen, „Meine Sorten“ (speichern, voll bei 16, löschen, Übernahme aus den Näpfen) |
+| `tools/test_pets.sh` | Tiere und Futter: Übernahme aus 1.4, Futterverlauf (sortiert, Korrektur, Löschen), kcal je Tier nach Chip an mehreren Näpfen, „Meine Sorten“ (speichern, voll bei 16, löschen, Übernahme aus den Näpfen), Sorten mit Packungsangaben in `nvs2` und Rückfall auf 1.6.0 |
+| `tools/test_health.sh` | Gesundheit (`main/health.c`, `web_health.c`): Tage in Ortszeit samt Zeitumstellung, Zusätze, Medikamentenpläne (nächste Gabe, fällig), Klo- und Gewichtstage, Ring von 180 Tagen, `klo.jsonl` auf der SD-Karte, HTTP-Schnittstelle |
+| `tools/test_diary.sh` | Tagebuch auf der SD-Karte (`main/diary.c`): neueste zuerst, je Tier, Blättern, Löschen samt Foto, Kartenwechsel, kaputte Zeilen, Gaben für die Medikamente, ohne Karte |
 | `tools/test_memwatch.sh` | Speicherwächter (`main/memwatch.c`): Tiefstwert, wann, was lief |
-| `tools/test_mqtt_ha.sh` | MQTT: Discovery-JSON, HA-Vorlagen (Jinja2), Befehle, Neustart des Clients |
-| `tools/webtest/run.sh` | Web-App gegen einen Board-Mock: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen, Speicher, Update, große Schale, Chips |
+| `tools/test_mqtt_ha.sh` | MQTT: Discovery-JSON, HA-Vorlagen (Jinja2), Befehle, Gesundheit je Tier, Klo-Besuche (`klo/set`), Neustart des Clients |
+| `tools/webtest/run.sh` | Web-App gegen einen Board-Mock: Upload, zweites Handy, ohne Verbindung, 320 px, Kontrast, Tippflächen, Speicher, Update, große Schale, Chips; `test_gesundheit.mjs`: Reiter „Tier“ mit Gesundheit, Tagebuch mit und ohne SD-Karte, Formatieren, Spruch ohne Verbindung |
 | `python3 tools/test_surepet.py` | Funkprotokoll: Decoder/Encoder |
 | `hardware/gehaeuse/generator/` | `wall_check.py`, `insertion_test.py`, `bambu/support_check.py`: Wände, Rastungen, Stützen |
 
@@ -219,7 +235,7 @@ Benötigt: gcc, zlib, Node.js, Python 3 mit `jinja2`, ESP-IDF (cJSON für den MQ
 
 | | |
 |---|---|
-| `main/` | Firmware: Funk (`radio.c`, `surepet_proto.c`, `hub.c`), Oberfläche und Augen (`ui_hub.c`, `eye_draw.c`), WLAN und App (`net.c`, `web.c`), Verlauf und Statistik (`catlog.c`, `catstats.c`), Name/Foto/Chips (`catinfo.c`), Tiere, Futter, „Meine Sorten“ (`pets.c`, `kcal.c`), Einstellungen (`settings.c`), Speicherwächter (`memwatch.c`), MQTT (`mqtt_ha.c`), Updates (`ota.c`), SD-Karte (`storage.c`), USB-Konsole (`console.c`) |
+| `main/` | Firmware: Funk (`radio.c`, `surepet_proto.c`, `hub.c`), Oberfläche und Augen (`ui_hub.c`, `eye_draw.c`), WLAN und App (`net.c`, `web.c`), Verlauf und Statistik (`catlog.c`, `catstats.c`), Name/Foto/Chips (`catinfo.c`), Tiere, Futter, „Meine Sorten“ (`pets.c`, `kcal.c`), Gesundheit (`health.c`, `web_health.c`), Tagebuch (`diary.c`, `web_diary.c`), zweiter NVS-Bereich `nvs2` (`store2.c`), Einstellungen (`settings.c`), Speicherwächter (`memwatch.c`), MQTT (`mqtt_ha.c`), Updates (`ota.c`), SD-Karte (`storage.c`), USB-Konsole (`console.c`) |
 | `web/` | die App – eine einzige HTML-Datei, steckt in der Firmware |
 | `hardware/gehaeuse/` | 3MF, STL, Bilder und der Generator, aus dem alles erzeugt wird ([README](hardware/gehaeuse/README.md)) |
 | `docs/` | [Aufbau](docs/AUFBAU.md), [Stückliste](docs/STUECKLISTE.md), [API](docs/API.md), [Funkprotokoll](docs/PROTOKOLL.md), [Entwicklung](docs/ENTWICKLUNG.md) |

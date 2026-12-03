@@ -6,6 +6,8 @@
 //   .../status  online|offline (LWT, retained)      .../state  JSON (retained, on change)
 //   .../meal    JSON per meal (cat closed the lid, >= 1 g eaten)
 //   .../cmd/tare (PRESS), .../cmd/target_l, .../cmd/target_r (grams 0..MQTT_HA_TARGET_MAX)
+//   .../tierN/state  JSON per animal (retained)  .../tierN/klo/set  one litter box visit from Home Assistant (since
+//   1.7.0, JSON {t?, weight_g? | weight_kg?, secs?, kind?}; not retained, at most 512 bytes; limits in mqtt_ha.c)
 #pragma once
 
 #include <stdbool.h>

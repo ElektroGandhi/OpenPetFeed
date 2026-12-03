@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.2.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-3.0.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-printed%20%26%20running-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -56,20 +56,25 @@ Rendered with the actual firmware code.</sub></p>
 | | |
 |---|---|
 | 👀 **Eyes instead of numbers** | Each eye is as open as its bowl is full – left green, right amber. Empty means: eyelid closed. While Milow eats, the pupils get big and fidgety; afterwards a content "^ ^". |
-| 📱 **Home-screen app** | Today, history, insights and feeder settings, with your cat's name and photo – every phone shows the same cat. Light and dark, small screens too. |
+| 📱 **Home-screen app** | Today, history, insights, animal and feeder, with your cat's name and photo – every phone shows the same cat. Light and dark, small screens too. If the hub cannot be reached, you get a cheeky saying instead of an error message. |
 | 🐶 **Cat, dog or both** | Up to 4 animals and 4 feeders on one hub. An animal may use several feeders and several animals one feeder: every meal counts for the animal whose microchip the feeder read. The app looks like a cat app, a dog app or – with both at home – neutral. |
-| 👥 **Shared page** | From two animals on: who ate how much today, who was at which feeder when, and who eats more or less than recommended on average. On the display as the page "Heute" with one bar per animal. |
-| 🔥 **Calories** (switch, off by default) | Food per bowl: enter your own sorts once from the pack (kcal or constituents), after that one tap is enough; mixes of up to 4 sorts in percent; without a pack a guide value for dry or wet food. With a history: a food change can be added later, every meal is counted with the food of its time. Compared with the daily goal from the body weight. |
+| 👥 **Shared page** | From two animals on, "Heute" (today) switches to "Alle Tiere" (all animals) at the top: who ate how much today, who was at which feeder when, and who eats more or less than recommended on average. |
+| 🔥 **Calories and nutrition** (switch, off by default) | Food per bowl: enter your own sorts once from the pack (kcal, constituents and up to 4 additives such as taurine), after that one tap is enough; mixes of up to 4 sorts in percent; without a pack a guide value for dry or wet food. With a history: a food change can be added later, every meal is counted with the food of its time. Compared with the daily goal from the body weight. |
+| 🩺 **Animal and health** | The "Tier" (animal) tab: body weight (entered or from the litter box) with its history. Nutrients of the last 7 days, compared with the FEDIAF minimum values, with a traffic light – a hint, not a diagnosis. Extras such as joint powder. Litter box visits via Home Assistant. Medication with a plan; Home Assistant reports "Medikament fällig" (dose due). A diary for anything unusual, with photos – the diary only with an SD card. |
+| ⚙️ **Settings behind the gear** | Wi-Fi, Home Assistant, feeders, chips, display, night mode, storage and firmware are behind the gear at the top right. The tabs at the bottom stay for everyday use. |
+| 📟 **Display without the app** | Grams, target weight, tare, pairing and **learning a chip** all work on the display: the next chip at the feeder belongs to animal 1. Which chips open the lid, the feeder learns itself with its own button. With the "App" switch off, the hub has no Wi-Fi at all. |
 | 🔒 **Display lock** | Children's hands and paws change nothing: the menu opens only after holding 5 s, a countdown shows it. Swiping over the eyes switches the feeder and shows the name. |
 | 🔌 **No cloud** | No account, no original hub, no internet needed. Everything stays in your own Wi-Fi. |
-| 🏠 **Home Assistant** | Optional via MQTT discovery: weights, last meal, meal duration, lid, animal at the bowl, calories, tare, target weight – one device per feeder and per animal. |
+| 🏠 **Home Assistant** | Optional via MQTT discovery: weights, last meal, meal duration, lid, animal at the bowl, calories, tare, target weight, dose due, litter box visits – one device per feeder and per animal. Home Assistant can send every litter box visit (weight, duration, urine or faeces). |
 | ⚖️ **Tare & target weight** | On the display or in the app, with a confirmation step – so nobody changes something by accident. |
 | 🌙 **Night mode** | Display off at night, a tap wakes it. Adjustable brightness. |
 | 🐾 **Who was it?** | The feeder reports the microchip. Assign it to your animal in the app – visits of strange animals are then left out. |
 | ❤️ **Favourite bowl** | The bowl that is eaten empty fastest after a refill. Or keep it simple: one big bowl across both load cells. |
+| 🥫 **Favourite food** | The bowl with the favourite food ("Lieblingsfutter") is often empty quickly. Once it is empty, its eye copies the other one – so nobody looks one-eyed all day. |
 | 🔄 **Wireless updates** | New firmware over Wi-Fi from the app or from the SD card. If it does not start cleanly, the feeder goes back to the old one by itself. |
-| 💾 **SD card** | Optionally the whole history is also kept on a microSD card – then nothing is ever lost. |
-| 🖨️ **Print your own** | Fine details printed with the AMS at the bottom (muzzle, nose, paws, tail), large single-colour plug-in parts above. No print takes longer than 11 h. Everything snaps or plugs together, no glue. |
+| 💾 **SD card** | Optionally the whole history is also kept on a microSD card – then nothing is ever lost. The diary and its photos live only there. |
+| 🧹 **Formatting the SD card** | Right from the app (settings → storage, tap twice): FAT32 with the neutral label "OPENCATFEED". |
+| 🖨️ **Print your own** | Fine details printed with the AMS at the bottom (muzzle, nose, paws, tail), large single-colour plug-in parts above. No print takes longer than 11 h. The plan: everything snaps or plugs together. On the first print a lot had to be glued all the same – the case is provisional (see [honest status](#honest-status)). |
 
 ## How it works
 
@@ -91,7 +96,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 1. **Print** – open `hardware/gehaeuse/3mf/Milow_P1S_braun.3mf` (Bambu Lab P1S; four plates: `_braun` with AMS about 11 h, `_schwarz` 2.3 h, `_weiss` 0.6 h, `_beige` 0.2 h) in Bambu Studio and print.
 2. **Flash** – connect the board via USB-C and flash a single file (see [below](#flashing-the-firmware)).
 3. **Assemble** – screw the display into the glasses, pull two wires through the cat, solder the micro-USB socket, snap everything together.
-4. **Wi-Fi** – on first start Milow shows the setup network and its own password. Connect your phone, enter your home Wi-Fi.
+4. **Wi-Fi** – the app is off by default: swipe to the hub page on the display and tap "App: aus" (app: off) twice. Milow restarts and shows the setup network and its own password. Connect your phone, enter your home Wi-Fi.
 5. **Pair** – tap "Koppeln" (pair) on the display, then press Connect on the feeder. Done – Milow is watching.
 
 👉 Step by step (German): **[assembly guide](docs/AUFBAU.md)** · all parts: **[bill of materials](docs/STUECKLISTE.md)**
@@ -112,7 +117,12 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 <img src="docs/app/hund-home.png" width="23%" alt="App in the dog look"> <img src="docs/app/mix-home.png" width="23%" alt="App with a cat and a dog: neutral look, feeder selection at the top">
 <img src="docs/app/light-futter.png" width="23%" alt="App: choosing the food"> <img src="docs/display/21_sperre_countdown.png" width="23%" alt="Display: hold 5 s to use it">
 </p>
-<p align="center"><sub>The app (German UI) with 30 days of sample data. All display pictures come from the simulator running the real UI code.</sub></p>
+<p align="center">
+<img src="docs/app/light-tier.png" width="23%" alt="App: animal tab with profile, switches for calories and medication, and the body weight"> <img src="docs/app/light-gesundheit.png" width="23%" alt="App: nutrients of the last 7 days against the FEDIAF minimum values, extras">
+<img src="docs/app/light-settings.png" width="23%" alt="App: settings behind the gear with chips and display">
+</p>
+<p align="center"><sub>The app (German UI) with 30 days of sample data; at the bottom the animal tab with its health part and the settings
+behind the gear. All display pictures come from the simulator running the real UI code.</sub></p>
 
 <p align="center"><img src="hardware/gehaeuse/bilder/explosion.png" width="80%" alt="Case: exploded view"></p>
 <p align="center"><sub>Four parts: body, head, glasses (the display) and the USB insert (two half-shells) at the base of the tail.</sub></p>
@@ -132,20 +142,23 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 - ✅ **Firmware 1.3.1 runs on the real board**, installed over Wi-Fi with automatic rollback. The feeder reports
   Milow's microchip with every meal. Plus many tests without a board (display simulator, web app, MQTT, statistics,
   photo storage, case wall thickness, snap fits, supports in the G-code).
-- 🧪 SD card and big bowl are untested on the real feeder.
-- 🖨️ **The case (1.4.3) is printed and assembled:** Milow stands, the eyes run (photos above). Since 1.5.0 the USB insert is made of two half-shells (the old cassette broke); they have not been printed yet.
+- 🧪 **Firmware 1.7.0 (3.0.0)** is tested on the PC (12 test groups), not yet installed on the real board.
+- 🧪 SD card (including diary and formatting) and big bowl are untested on the real feeder.
+- 🖨️ **The case (1.4.3) is printed and assembled – as a provisional solution:** Milow stands, the eyes run (photos
+  above). During assembly pins had to be cut off and a lot had to be glued; some parts came out of the printer already
+  broken. Anyone who wants to improve the case is very welcome ([case README](hardware/gehaeuse/README.md), German). Since 1.5.0 the USB insert is made of two half-shells (the old cassette broke); they have not been printed yet.
 - ❓ Target weight and lid close delay are sent; whether the feeder reacts has not been tested.
 
 Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.6.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.7.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.6.0-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.7.0-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history
@@ -157,7 +170,7 @@ esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash \
 ```
 
 **From 1.2.0 on, no cable:**
-- Web app → Feeder → Firmware → "Firmware-Datei wählen" (`opencatfeed.bin`), or
+- Web app → gear (settings) → Firmware → "Firmware-Datei wählen" (`opencatfeed.bin`), or
   `curl --data-binary @firmware/opencatfeed.bin http://opencatfeed.local/api/update`
 - or put `opencatfeed.bin` into the root folder of the SD card (FAT32) and restart.
 
@@ -169,7 +182,8 @@ after 5 minutes.
 Milow has **no login**: anyone on the same Wi-Fi can see the values and change tare, target weight and settings. So
 only use it in your own home Wi-Fi, not in open networks, and don't forward the port to the internet. Passwords
 (Wi-Fi, MQTT) are only stored in the board's flash and never shown again – unencrypted: someone holding the board
-could read them.
+could read them. If you don't need the app, switch it off on the display (hub page, "App"): then the hub has no
+Wi-Fi at all.
 
 ## For tinkerers
 
@@ -196,15 +210,17 @@ idf.py -p /dev/ttyACM0 flash monitor
 | Command | Checks |
 |---|---|
 | **`tools/run_tests.sh [schnell]`** | **all C, Python and web tests below at once** (not the eye preview and case checks; `schnell` skips the display simulator and web app); plus `tools/check_docs.py`: dead links, versions, checksums, credentials, guide values |
-| `tools/display_sim/run.sh [dir]` | real display UI (LVGL) on the PC: pictures of all pages, no clipped text |
+| `tools/display_sim/run.sh [dir]` | real display UI (LVGL) on the PC: pictures of all pages, no clipped text, LVGL memory budget |
 | `python3 tools/augen_gif.py out.gif`, `tools/eye_preview.c` | eye renderer: animation and all states |
-| `tools/test_catstats.sh` | statistics on the display = formulas of the web app, also with random histories |
+| `tools/test_catstats.sh` | statistics on the board = formulas of the web app, also with random histories |
 | `tools/test_kcal.sh` | calories: board (`main/kcal.c`) = web app, 128 cases, daily goal, energy formula |
 | `tools/test_catinfo.sh` | name/photo/chip storage: A/B slots, aborted upload, power loss, chip → animal, update from 1.4 |
-| `tools/test_pets.sh` | animals and food: update from 1.4, food history (sorted, correction, delete), kcal per animal by chip at several feeders, own sorts (save, full at 16, delete, taken over from the feeders) |
+| `tools/test_pets.sh` | animals and food: update from 1.4, food history (sorted, correction, delete), kcal per animal by chip at several feeders, own sorts (save, full at 16, delete, taken over from the feeders), sorts with pack data in `nvs2` and rollback to 1.6.0 |
+| `tools/test_health.sh` | health (`main/health.c`, `web_health.c`): days in local time incl. daylight saving changes, extras, medication plans (next dose, due), litter box and weight days, ring of 180 days, `klo.jsonl` on the SD card, HTTP API |
+| `tools/test_diary.sh` | diary on the SD card (`main/diary.c`): newest first, per animal, paging, delete incl. photo, card swap, broken lines, doses for the medication, no card |
 | `tools/test_memwatch.sh` | memory watch (`main/memwatch.c`): lowest free heap, when, what ran |
-| `tools/test_mqtt_ha.sh` | MQTT: discovery JSON, HA templates (Jinja2), commands, client restart |
-| `tools/webtest/run.sh` | web app against a board mock: upload, second phone, offline, 320 px, contrast, touch targets, storage, update, big bowl, chips |
+| `tools/test_mqtt_ha.sh` | MQTT: discovery JSON, HA templates (Jinja2), commands, health per animal, litter box visits (`klo/set`), client restart |
+| `tools/webtest/run.sh` | web app against a board mock: upload, second phone, offline, 320 px, contrast, touch targets, storage, update, big bowl, chips; `test_gesundheit.mjs`: animal tab with health, diary with and without SD card, formatting, saying when offline |
 | `python3 tools/test_surepet.py` | radio protocol: decoder/encoder |
 | `hardware/gehaeuse/generator/` | `wall_check.py`, `insertion_test.py`, `bambu/support_check.py`: walls, snap fits, supports |
 
@@ -217,7 +233,7 @@ Needs: gcc, zlib, Node.js, Python 3 with `jinja2`, ESP-IDF (cJSON for the MQTT t
 
 | | |
 |---|---|
-| `main/` | firmware: radio (`radio.c`, `surepet_proto.c`, `hub.c`), UI and eyes (`ui_hub.c`, `eye_draw.c`), Wi-Fi and app (`net.c`, `web.c`), history and statistics (`catlog.c`, `catstats.c`), name/photo/chips (`catinfo.c`), animals, food, own sorts (`pets.c`, `kcal.c`), settings (`settings.c`), memory watch (`memwatch.c`), MQTT (`mqtt_ha.c`), updates (`ota.c`), SD card (`storage.c`), USB console (`console.c`) |
+| `main/` | firmware: radio (`radio.c`, `surepet_proto.c`, `hub.c`), UI and eyes (`ui_hub.c`, `eye_draw.c`), Wi-Fi and app (`net.c`, `web.c`), history and statistics (`catlog.c`, `catstats.c`), name/photo/chips (`catinfo.c`), animals, food, own sorts (`pets.c`, `kcal.c`), health (`health.c`, `web_health.c`), diary (`diary.c`, `web_diary.c`), second NVS area `nvs2` (`store2.c`), settings (`settings.c`), memory watch (`memwatch.c`), MQTT (`mqtt_ha.c`), updates (`ota.c`), SD card (`storage.c`), USB console (`console.c`) |
 | `web/` | the app – a single HTML file, embedded in the firmware |
 | `hardware/gehaeuse/` | 3MF, STL, pictures and the generator everything is made from ([README](hardware/gehaeuse/README.md)) |
 | `docs/` | [assembly](docs/AUFBAU.md), [parts](docs/STUECKLISTE.md), [API](docs/API.md), [radio protocol](docs/PROTOKOLL.md), [development](docs/ENTWICKLUNG.md) (German) |

@@ -445,7 +445,7 @@ function demoRefresh() {
 async function api(path, body) {
   const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
   const r = await fetch(path, Object.assign({ cache: 'no-store' }, opt));
-  if (!r.ok) throw new Error(r.status);
+  if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(t && t.length < 120 ? t : String(r.status)); }
   return r.json();
 }
 
@@ -1172,13 +1172,19 @@ async function loadHealth(force) {
   if (!p) return;
   const h = hOf(p);
   if (demo) { if (!h.demo) demoHealth(p, h); return; }
-  if (!force && h.v !== undefined && h.v === state.v && h.diary) return;
+  if (!force && h.v !== undefined && h.v === state.v && h.diary && !h.diaryRetry) return;
+  h.diaryRetry = false;
   const q = '?pet=' + p.pet;   // one after the other: the board answers one request at a time
-  try { h.extras = (await api('/api/extras' + q)).extras || []; } catch (e) { }
-  try { h.meds = await api('/api/meds' + q); } catch (e) { }
-  try { h.litter = (await api('/api/litter' + q)).days || []; } catch (e) { }
-  try { h.diary = await api('/api/diary' + q + '&limit=20'); } catch (e) { h.diary = h.diary || { ready: false, entries: [] }; }
-  h.v = state.v;
+  let okAll = true;
+  if (force || h.v !== state.v) {
+    try { h.extras = (await api('/api/extras' + q)).extras || []; } catch (e) { okAll = false; }
+    try { h.meds = await api('/api/meds' + q); } catch (e) { okAll = false; }
+    try { h.litter = (await api('/api/litter' + q)).days || []; } catch (e) { okAll = false; }
+  }
+  try { h.diary = await api('/api/diary' + q + '&limit=20'); } catch (e) { okAll = false; h.diary = h.diary || { ready: false, entries: [] }; }
+  // a card inserted later (mounted within a minute) or a failed request: ask again at the next refresh
+  h.v = okAll && h.diary.ready ? state.v : undefined;
+  if (okAll && !h.diary.ready) h.v = state.v, h.diaryRetry = true;
 }
 function demoHealth(p, h) {
   const now = Date.now() / 1000, day = d => isoDay(new Date((now - d * 86400) * 1000));
@@ -1272,7 +1278,7 @@ function additivesOf(f) {
 }
 // nutrients of the last 7 days of one animal: grams × pack data of the food in the bowl at the meal time
 function nutrition(p) {
-  const t0 = today0() - 6 * 86400, r = { g: 0, kcal: 0, known: 0, prot: 0, fat: 0, fib: 0, water: 0, kcalP: 0, add: {}, days: 7 };
+  const t0 = today0() - 6 * 86400, r = { g: 0, kcal: 0, known: 0, prot: 0, fat: 0, fib: 0, water: 0, kcalP: 0, add: {}, days: 7 }, dayset = new Set();
   for (const e of allEvents) {
     if (e.t < t0 || petOf(e) !== p.pet || !(e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER)) continue;
     const food = foodOf(e.dev || 0);
@@ -1284,17 +1290,19 @@ function nutrition(p) {
       if (!f) continue;
       const k = gr * f.kcal / 100;
       r.kcal += k;
-      if (f.p == null || f.f == null) continue;
-      r.known += gr; r.kcalP += k;
-      r.prot += gr * f.p / 100; r.fat += gr * f.f / 100;
-      if (f.fi != null) r.fib += gr * f.fi / 100;
-      if (f.m != null) r.water += gr * f.m / 100;
+      dayset.add(Math.floor((e.t - t0) / 86400));
       for (const a of additivesOf(f)) {
         const key = a.n + '|' + a.u, per = a.u === '%' ? gr * a.v / 100 : gr * a.v / 1000;   // per kg as fed
         r.add[key] = (r.add[key] || 0) + per;
       }
+      if (f.m != null) r.water += gr * f.m / 100;
+      if (f.p == null || f.f == null) continue;
+      r.known += gr; r.kcalP += k;
+      r.prot += gr * f.p / 100; r.fat += gr * f.f / 100;
+      if (f.fi != null) r.fib += gr * f.fi / 100;
     }
   }
+  r.days = Math.max(1, dayset.size);   // per day: over the days with meals (a partial today is not divided by 7)
   return r;
 }
 function ampel(v, min) {
@@ -1304,13 +1312,12 @@ function ampel(v, min) {
 function viewNutrition(p) {
   const sp = speciesOf(p), fs = FACTORS[sp], calc = kcalGoal(p.weight_g, p.factor_pct), goal = petGoal(p), kt = p.kcal_today || 0;
   const { days, st } = sharedStats(), [vc, vt] = verdict(p, st[p.pet], days);
-  const nu = nutrition(p), ref = FEDIAF[sp], per = v => nu.kcalP ? v * 1000 / nu.kcalP : 0;
+  const nu = nutrition(p), ref = FEDIAF[sp], per = v => nu.kcalP ? v * 1000 / nu.kcalP : 0, ex = hOf(p).extras;
   const share = nu.g ? Math.round(nu.known * 100 / nu.g) : 0;
   const row = (label, v, min) => { const [c, t] = ampel(per(v), min);
     return `<div class="kv"><span>${label}</span><b>${per(v) ? per(v).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' g' : '–'} <span class="pill ${c}">${t}</span></b></div>`; };
   const adds = Object.entries(nu.add).map(([k, v]) => { const [n, u] = k.split('|'), unit = u === '%' || u === 'g/kg' ? 'g' : u.replace('/kg', '');
     return `<div class="kv"><span>${esc(n)}</span><b>${(v / nu.days).toLocaleString('de-DE', { maximumFractionDigits: 1 })} ${unit}/Tag</b></div>`; }).join('');
-  const ex = hOf(p).extras;
   return `<h2>Ernährung</h2>
   <section class="card">
     <div class="row"><span class="grow">Heute ${kc(kt)}${goal ? ' von ' + kc(goal) : ''}</span><b>${goal ? pctOf(kt, goal) + ' %' : ''}</b></div>
@@ -1331,6 +1338,7 @@ function viewNutrition(p) {
     <div class="kv"><span>Faser</span><b>${per(nu.fib) ? per(nu.fib).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' g' : '–'}</b></div>
     <div class="kv"><span>Wasser aus dem Futter</span><b>${Math.round(nu.water / nu.days)} ml/Tag</b></div>
     ${adds}
+    ${ex.map(x => `<div class="kv"><span>${esc(x.name)} <small class="muted">extra</small></span><b>${(+x.amount).toLocaleString('de-DE')} ${esc(x.unit)}/Tag</b></div>`).join('')}
     ${share < 100 ? `<div class="muted">Packungsangaben für ${share} % des gefressenen Futters bekannt.</div>` : ''}`
     : '<div class="muted">Noch keine Nährwerte: bei „Meine Sorten“ die Bestandteile von der Packung eintragen (Protein, Fett, Faser, Asche, Feuchte).</div>'}
     <div class="muted" style="margin-top:8px">Hinweis, keine Diagnose. Bei Fragen zur Ernährung: Tierarztpraxis.</div>
@@ -1361,12 +1369,12 @@ const hhmm = t => fmtTime(t);
 function viewMeds(p) {
   const m = hOf(p).meds || { meds: [] }, ready = hOf(p).diary && hOf(p).diary.ready, now = Date.now() / 1000;
   const plans = (m.meds || []).map((x, i) => `<div class="kv"><span>${esc(x.name)} <small class="muted">${esc(x.dose || '')} · ${x.times.join(', ')} Uhr${x.every_days > 1 ? `, alle ${x.every_days} Tage` : ''}${x.active ? '' : ' · pausiert'}</small></span>
-      ${ready && x.active ? `<button class="chip" data-medgive="${i}">Gegeben</button>` : ''}</div>`).join('');
+      ${x.active ? `<button class="chip" data-medgive="${i}">Gegeben</button>` : ''}</div>`).join('');
   return `<h2>Medikamente</h2>
   <section class="card" data-meds="${p.pet}">
     ${m.due ? '<div class="verdict"><span class="pill bad">Eine Gabe ist fällig</span></div>' : m.next ? `<div class="verdict"><span class="pill ok">Nächste Gabe ${m.next - now < 86400 ? 'um ' + hhmm(m.next) + ' Uhr' : fmtSince(m.next)}</span></div>` : ''}
     ${plans || '<div class="muted">Noch kein Plan. Ein Plan sagt, wann was fällig ist – Home Assistant kann daran erinnern.</div>'}
-    ${ready ? '' : '<div class="muted" style="margin-top:8px">Gaben eintragen geht nur mit SD-Karte im Napf-Hub (Tagebuch).</div>'}
+    ${ready ? '' : '<div class="muted" style="margin-top:8px">Ohne SD-Karte zählt „Gegeben“ für den Plan, steht aber in keinem Tagebuch.</div>'}
     <button class="btn ghost" data-act="meds">Pläne bearbeiten</button>
   </section>`;
 }
@@ -1434,15 +1442,24 @@ function diarySheet() {
     <button class="btn ghost" data-act="close">Abbrechen</button>`);
 }
 async function healthPost(path, body, okMsg) {
-  try { const r = demo ? null : await api(path, body); toast(okMsg); return r || true; } catch (e) { toast('Senden fehlgeschlagen'); return null; }
+  try { const r = demo ? null : await api(path, body); toast(okMsg); return r || true; }
+  catch (e) { toast(/^\d+$/.test(e.message) ? 'Senden fehlgeschlagen' : 'Abgelehnt: ' + e.message); return null; }
 }
 // photo for the diary: scaled to at most 1280 px, JPEG ~85 %
-function shrinkJpeg(file, max = 1280) {
+// (the board takes at most 300 KB: smaller and lower quality until it fits)
+function shrinkJpeg(file) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
-      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); c.toBlob(b => b ? res(b) : rej(), 'image/jpeg', 0.85); };
+    img.onload = async () => {
+      URL.revokeObjectURL(url);
+      for (const [max, q] of [[1280, 0.85], [1280, 0.7], [1024, 0.7], [800, 0.6], [640, 0.5]]) {
+        const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const b = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+        if (b && b.size <= 290 * 1024) { res(b); return; }
+      }
+      rej(new Error('zu groß'));
+    };
     img.onerror = rej; img.src = url;
   });
 }
@@ -2062,14 +2079,17 @@ document.addEventListener('click', ev => {
     const nm = document.getElementById('nm'); if (nm) nm.placeholder = defaultName(newSpecies); return;
   }
   if (d.species && d.p !== undefined) { const p = petById(+d.p); if (p && d.species !== speciesOf(p)) savePet(+d.p, { species: d.species }); return; }
-  if (d.fd !== undefined && (d.food !== undefined || d.fdel)) curDev = +d.fd;   // food lists of all feeders on the animal page
+  if (d.fd !== undefined && (d.food !== undefined || d.fdel) && +d.fd !== curDev) {   // food lists of all feeders on the animal page
+    curDev = +d.fd; store.set('dev', curDev); load();   // its state (one or two bowls) comes with the next answer
+  }
   if (d.food !== undefined) { foodSheet(+d.food); return; }
   if (d.tierpet !== undefined) { curPet = +d.tierpet; store.set('pet', curPet); render(); loadHealth().then(render); return; }
   if (d.dcat) { diaryCat = d.dcat; document.querySelectorAll('[data-dcat]').forEach(b => { b.classList.toggle('on', b.dataset.dcat === diaryCat); b.setAttribute('aria-pressed', b.dataset.dcat === diaryCat); }); return; }
   if (d.mdact !== undefined) { const m = medDraft[+d.mdact]; m.active = !m.active; el.setAttribute('aria-checked', m.active); return; }
   if (d.medgive !== undefined) {
-    const p = tierPet(), m = hOf(p).meds.meds[+d.medgive];
-    healthPost('/api/diary', { pet: p.pet, kind: 'med', cat: m.name, text: '', dose: m.dose }, `✓ ${m.name} eingetragen`).then(r => {
+    const p = tierPet(), m = hOf(p).meds.meds[+d.medgive], t = Math.round(Date.now() / 1000), withDiary = hOf(p).diary && hOf(p).diary.ready;
+    (withDiary ? healthPost('/api/diary', { pet: p.pet, kind: 'med', t, cat: cutBytes(m.name, 23), text: '', dose: cutBytes(m.dose || '', 15) }, `✓ ${m.name} eingetragen`)
+      : healthPost('/api/meds/given', { pet: p.pet, t }, `✓ ${m.name} gegeben`)).then(r => {
       if (demo && r) { const h = hOf(p); h.diary.entries.unshift({ id: Date.now(), t: Date.now() / 1000, pet: p.pet, kind: 'med', cat: m.name, text: '', dose: m.dose, photo: false }); h.meds.due = false; }
       loadHealth(true).then(render); });
     return;
@@ -2155,7 +2175,7 @@ document.addEventListener('click', ev => {
         const name = cleanText(v('name')), amount = parseFloat(v('amount').replace(',', '.'));
         if (!name) continue;
         if (!(amount > 0 && amount <= 6500)) { toast(`„${name}“: Menge fehlt`); return; }
-        rows.push({ name, amount: Math.round(amount * 10) / 10, unit: v('unit'), note: cleanText(v('note')) });
+        rows.push({ name: cutBytes(name, 23), amount: Math.round(amount * 10) / 10, unit: v('unit'), note: cutBytes(cleanText(v('note')), 31) });
       }
       healthPost('/api/extras?pet=' + p.pet, { extras: rows }, '✓ Zusätze gespeichert').then(r => { if (r) { if (demo) hOf(p).extras = rows; closeSheet(); loadHealth(true).then(render); } });
       break;
@@ -2169,26 +2189,26 @@ document.addEventListener('click', ev => {
         const times = [0, 1, 2, 3].map(k => v('time' + k)).filter(Boolean).sort();
         if (!times.length) { toast(`„${name}“: mindestens eine Uhrzeit`); return; }
         const old = medDraft[i];   // dates as "YYYY-MM-DD" (board: whole local days, the end day included)
-        rows.push({ name, dose: cleanText(v('dose')), times, every_days: +v('every') || 1, active: !!old.active,
+        rows.push({ name: cutBytes(name, 23), dose: cutBytes(cleanText(v('dose')), 15), times, every_days: +v('every') || 1, active: !!old.active,
           start: old.start || isoDay(), end: v('end') || null });
       }
       healthPost('/api/meds?pet=' + p.pet, { meds: rows }, '✓ Pläne gespeichert').then(r => { if (r) { if (demo) hOf(p).meds.meds = rows; closeSheet(); loadHealth(true).then(render); } });
       break;
     }
     case 'diary-save': {
-      const p = tierPet(), text = cleanText(document.getElementById('dtext').value), tv = document.getElementById('dtime').value;
+      const p = tierPet(), text = cutBytes(cleanText(document.getElementById('dtext').value), 239), tv = document.getElementById('dtime').value;
       const t = tv ? Math.round(new Date(tv).getTime() / 1000) : Math.round(Date.now() / 1000);
       const file = (document.getElementById('dphoto').files || [])[0];
       if (demo) { hOf(p).diary.entries.unshift({ id: Date.now(), t, pet: p.pet, kind: 'obs', cat: diaryCat, text, dose: '', photo: false }); toast('✓ Notiert'); closeSheet(); render(); break; }
       el.disabled = true;
-      api('/api/diary', { pet: p.pet, kind: 'obs', t, cat: diaryCat, text }).then(async e => {
+      api('/api/diary', { pet: p.pet, kind: 'obs', t, cat: cutBytes(diaryCat, 23), text }).then(async e => {
         if (file) {
           try { const blob = await shrinkJpeg(file);
             const r = await fetch('/api/diary/photo?id=' + e.id, { method: 'POST', body: blob });
             if (!r.ok) throw 0; } catch (x) { toast('Eintrag gespeichert, Foto nicht'); }
         }
         toast('✓ Notiert'); closeSheet(); await loadHealth(true); render();
-      }).catch(() => { el.disabled = false; toast('Speichern fehlgeschlagen (SD-Karte?)'); });
+      }).catch(e => { el.disabled = false; toast(/^\d+$/.test(e.message) ? 'Speichern fehlgeschlagen' : 'Abgelehnt: ' + e.message); });
       break;
     }
     case 'settings':
@@ -2305,7 +2325,7 @@ document.addEventListener('change', ev => {
       if (num > 0 && num <= 65) {
         const w = Math.round(num * 1000);
         if (demo) savePet(p, { weight_g: w });
-        else api('/api/weight', { pet: p, weight_g: w }).then(() => { toast('✓ Gewicht eingetragen'); load(); loadHealth(true).then(render); }).catch(() => toast('Senden fehlgeschlagen'));
+        else api('/api/weight', { pet: p, weight_g: w, t: Math.round(Date.now() / 1000) }).then(() => { toast('✓ Gewicht eingetragen'); load(); loadHealth(true).then(render); }).catch(() => toast('Senden fehlgeschlagen'));
       } else if (!el.value) savePet(p, { weight_g: 0 });
     }
     if (el.dataset.pet === 'goal') savePet(p, { goal_set: num > 0 ? Math.min(9000, Math.round(num)) : 0 });

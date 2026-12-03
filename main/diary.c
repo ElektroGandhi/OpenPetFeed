@@ -25,6 +25,9 @@
 // RAM: s_buf 1 KB (scan, line to write), pending set 4 * DIARY_PENDING bytes, a few dozen bytes of state. cJSON
 // parses only the lines that are returned (and lines in an unusual spelling).
 #include "diary.h"
+#include "store2.h"
+
+static bool shallow(const char *s, int n);   // nesting check before cJSON (below)
 #include "health.h"
 #include "storage.h"
 
@@ -173,7 +176,7 @@ static bool number(const char **p, const char *end, uint32_t *v)
 // Lines in another spelling (written by hand): ask cJSON
 static int classify_json(const char *s, int n, uint32_t *id, int *pet)
 {
-    cJSON *j = cJSON_ParseWithLength(s, (size_t)n);
+    cJSON *j = shallow(s, n) ? cJSON_ParseWithLength(s, (size_t)n) : NULL;
     int k = L_BAD;
     const cJSON *a;
     if (cJSON_IsObject(j)) {
@@ -240,9 +243,41 @@ static void copy_str(char *dst, size_t n, const cJSON *j)
     utf8_trim(dst);
 }
 
+// A line of the card is parsed recursively by cJSON: refuse nesting deeper than 4 (a hand-edited card could
+// otherwise overflow the httpd stack)
+static bool shallow(const char *s, int n)
+{
+    int d = 0;
+    bool str = false;
+    for (int i = 0; i < n; i++) {
+        if (str) { if (s[i] == '\\' && i + 1 < n) i++; else if (s[i] == '"') str = false; continue; }
+        if (s[i] == '"') str = true;
+        else if (s[i] == '{' || s[i] == '[') { if (++d > 4) return false; }
+        else if (s[i] == '}' || s[i] == ']') d--;
+    }
+    return true;
+}
+
+// entries of a deleted animal up to the time of deleting are hidden (diary_forget_pet)
+static uint32_t s_floor[4];
+static bool s_floor_loaded;
+static uint32_t pet_floor(int pet)
+{
+    if (!s_floor_loaded) { size_t n = sizeof s_floor; if (!store2_get("dfl", s_floor, &n) || n != sizeof s_floor) memset(s_floor, 0, sizeof s_floor); s_floor_loaded = true; }
+    return pet >= 0 && pet < 4 ? s_floor[pet] : 0;
+}
+void diary_forget_pet(int pet)
+{
+    if (pet < 0 || pet >= 4) return;
+    pet_floor(0);
+    const uint32_t now = (uint32_t)time(NULL);
+    s_floor[pet] = now > s_floor[pet] ? now : s_floor[pet] + 1;
+    store2_set("dfl", s_floor, sizeof s_floor);
+}
+
 static bool parse_entry(const char *s, int n, diary_entry_t *e)
 {
-    cJSON *j = cJSON_ParseWithLength(s, (size_t)n);
+    cJSON *j = shallow(s, n) ? cJSON_ParseWithLength(s, (size_t)n) : NULL;
     const cJSON *id = cJSON_GetObjectItemCaseSensitive(j, "id"), *t = cJSON_GetObjectItemCaseSensitive(j, "t"),
                 *pet = cJSON_GetObjectItemCaseSensitive(j, "pet"), *kind = cJSON_GetObjectItemCaseSensitive(j, "kind"),
                 *photo = cJSON_GetObjectItemCaseSensitive(j, "photo");
@@ -590,6 +625,7 @@ static int list(int pet, uint32_t before_id, diary_entry_t *out, int max)
             pend_take(id, &del, &photo);
             if (id >= hi || del || (pet >= 0 && lpet != pet)) continue;
             if (!parse_entry(line, len, &out[n]) || out[n].id != id || (pet >= 0 && out[n].pet != pet)) continue;
+            if (out[n].t <= pet_floor(out[n].pet)) continue;   // animal deleted after this entry
             out[n].photo = out[n].photo || photo;
             if (s_cur.lost && unsure < 0) unsure = n;
             n++;
