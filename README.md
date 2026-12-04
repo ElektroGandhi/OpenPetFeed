@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-3.1.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-3.1.1-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-gedruckt%20%26%20l%C3%A4uft-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">

@@ -80,7 +80,9 @@ neu erzeugen.
   Lochbild 39 × 17,4 mm; die M2-Löcher sind in der Höhe Langlöcher (±0,5 mm, deckt 16,4…18,4 mm ab), 0,3 mm Luft
   rund ums Display. Werte in `generator/catsdf.py` (`DISP_*`, `HOLE_*`).
 - USB-C des Boards: Schlitz an beiden Seiten der Brille (13 mm hoch) – Kabel passt, wenn die Brille abgezogen ist.
-- Micro-USB-Platine 15 × 14 × 1,6 mm (15 mm an der Buchsenkante), Buchse ca. 3 mm hoch, ca. 0,6 mm Überstand
+- Micro-USB-Platine 15 × 14 × 1,6 mm (15 mm an der Buchsenkante), Buchse ca. 3 mm hoch, ca. 0,6 mm Überstand.
+  Seit 3.1.1 hält hinten je eine Schulter (1,5 mm, neben dem Kabelabgang) die Platine, wenn ein Stecker eingesteckt wird
+  (vorher rutschte sie nach innen in die Kabelkammer)
   (`PCB_*`, `REC_OVH` in `build3.py`). Kabel direkt anlöten. Hinter der Platine eine Kabelkammer (1,0 cm³, reicht für
   5–10 cm Reserve von 4 Dupont-Kabeln), Ausgang 8 × 4 mm, geteilt.
 

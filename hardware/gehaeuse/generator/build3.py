@@ -315,6 +315,11 @@ shell -= box(-6.4, 6.4, 14.5, Y_PCB1 + 0.15, ZP - 1.8, ZP)                      
 shell -= box(-8.6, 8.6, Y_PCB1 + 0.1, Y_SH1, 1.9, 10.1)                                # Kabelkammer
 shell -= box(-6.6, 6.6, Y_SH1 - 0.1, Y_SH2, 2.6, 9.4)                            # Kabelkammer, hinterer Teil
 shell -= box(-4.0, 4.0, Y_SH2 - 0.1, Y_SH3 + 1, 3.0, 7.0)                              # Ausgang (8 x 4 mm, geteilt)
+# Anschlag hinter der Platine (3.1, Rückmeldung nach dem Druck): Die Kabelkammer ist breiter als die Platine und schnitt
+# das hintere Ende der Nut weg - beim Einstecken rutschte die Platine nach innen. Je Seite eine Schulter 1,5 mm tief,
+# außerhalb des Kabelabgangs (|x| >= 6,5), die Platinenkante (|x| bis 7,5) liegt 1 mm daran an.
+for sx in (-1, 1):
+    shell += box(*sorted((sx * 6.5, sx * 8.7)), Y_PCB1 + 0.15, Y_PCB1 + 1.65, ZP - 0.6, ZP + PCB_T + 1.2)
 # Rastarme oben und unten an jeder Hälfte: liegen längs (y), federn in z - im Druck liegen sie in den Schichten.
 ARM_X0, ARM_Y0, ARM_Y1, ARM_T, ARM_SLOT = 6.6, 4.0, 13.4, 1.2, 0.6
 ARM_BUMP = TUN_H + 0.45 - SH_Z1                                  # Rastnase: oberste Kante 0,05 mm unter dem Raum dahinter

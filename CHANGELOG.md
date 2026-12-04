@@ -3,6 +3,14 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.1.1 – 2026-12-04
+Nur Gehäuse (Firmware bleibt 1.8.0).
+- **USB-Halbschalen: Anschlag hinter der Platine.** Die Kabelkammer war breiter als die Platine und schnitt das hintere
+  Ende der Nut weg: Beim Einstecken eines Micro-USB-Steckers rutschte die Platine nach innen (Rückmeldung nach dem
+  Druck). Jetzt hat jede Hälfte eine Schulter 1,5 mm tief neben dem Kabelabgang; die Platinenkanten liegen je 1 mm an.
+  Nachgemessen: in Ruhelage keine Überschneidung, 0,3 mm weiter innen steht die Platine an (vorher frei bis über 3 mm).
+  Neu drucken: nur `3mf/Milow_P1S_schwarz_usb.3mf` (0,3 h, 4 g).
+
 ## 3.1.0 – 2026-12-04
 Firmware 1.8.0 (per WLAN installierbar). **Idealgewicht und ein Kalorienziel, das zum Tier passt.**
 - **Profil:** Geschlecht, kastriert, Geburtsmonat (Alter, ab 11 Jahren bei Katzen bzw. 8 bei Hunden „Senior“),
