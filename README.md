@@ -25,13 +25,13 @@ Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub
 > **Projektstand (Dezember 2026): Prototyp, der für uns reicht.**
 > - **Software:** Firmware und App laufen bei Milow jeden Tag und können alles, was wir brauchen. Neue Versionen gibt es
 >   ab und zu, aber ohne Fahrplan.
-> - **Gehäuse:** ein **erster Entwurf**, der so nicht wirklich funktioniert: Er hält nur mit Kleber. Für ein echtes
->   Release müsste er überarbeitet werden. Das haben wir voraussichtlich nicht vor, denn unser Prototyp genügt uns.
+> - **Gehäuse:** ein **erster Entwurf**. Es ist gesteckt, aber die Halterungen passen nicht gut und brechen schnell;
+>   mit Kleber hält es. Für ein echtes Release müssten sie nachentwickelt werden. Das haben wir voraussichtlich nicht vor, denn unser Prototyp genügt uns.
 >   Wer das Gehäuse verbessern möchte, ist herzlich willkommen ([Gehäuse-README](hardware/gehaeuse/README.md)).
 
 ## So sieht er in echt aus
 
-Gedruckt, zusammengeklebt, aufgestellt: Milow auf dem Nachttisch. Das Display ist die Sonnenbrille, die Augen laufen
+Gedruckt, zusammengesteckt, aufgestellt: Milow auf dem Nachttisch. Das Display ist die Sonnenbrille, die Augen laufen
 auf dem Board.
 
 <p align="center">
@@ -84,7 +84,7 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 | 🔄 **Updates ohne Kabel** | Neue Firmware per WLAN aus der App oder von der SD-Karte. Startet sie nicht sauber, kehrt der Napf von selbst zur alten zurück. |
 | 💾 **SD-Karte** | Auf Wunsch landet der ganze Verlauf zusätzlich auf einer microSD-Karte – dann geht nie etwas verloren. Das Tagebuch mit seinen Fotos liegt nur dort. |
 | 🧹 **SD-Karte formatieren** | Direkt aus der App (Einstellungen → Speicher, zweimal tippen): FAT32 mit dem neutralen Namen „OPENCATFEED“. |
-| 🖨️ **Zum Nachdrucken** | Unten feine Details per AMS (Schnauze, Nase, Pfoten, Schwanz), darüber große einfarbige Steckteile. Kein Druck dauert länger als 11 h. Gedacht ist: alles rastet oder steckt. Beim ersten Druck musste trotzdem viel geklebt werden – das Gehäuse ist ein erster Entwurf, der nur mit Kleber hält (siehe [Ehrlicher Stand](#ehrlicher-stand)). |
+| 🖨️ **Zum Nachdrucken** | Unten feine Details per AMS (Schnauze, Nase, Pfoten, Schwanz), darüber große einfarbige Steckteile. Kein Druck dauert länger als 11 h. Gedacht ist: alles rastet oder steckt. Beim ersten Druck musste trotzdem viel geklebt werden – das Gehäuse ist ein erster Entwurf: Die Halterungen passen nicht gut und brechen schnell (siehe [Ehrlicher Stand](#ehrlicher-stand)). |
 
 ## So funktioniert's
 
@@ -155,10 +155,10 @@ Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
   Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code).
 - ✅ **SD-Karte steckt im echten Board** (seit 04.12.2026, 59 GB, Tagebuch und Klo-Protokoll bereit). 🧪 Formatieren aus der App
   und die große Schale sind am echten Napf noch ungetestet.
-- 🖨️ **Das Gehäuse ist ein erster Entwurf und funktioniert so nicht wirklich.** Gedruckt und zusammengebaut (1.4.3)
-  hält es nur mit Kleber: Stifte mussten abgeschnitten werden, Steck- und Rastverbindungen greifen nicht wie geplant,
-  einige Teile kamen schon gebrochen aus dem Drucker. Milow steht trotzdem, die Augen laufen (Fotos oben). Für ein
-  echtes Release müsste das Gehäuse überarbeitet werden; das ist nicht geplant. Verbesserungen sind herzlich willkommen
+- 🖨️ **Das Gehäuse ist ein erster Entwurf.** Gedruckt und zusammengesteckt (1.4.3), aber die Halterungen passen nicht
+  gut und brechen schnell: Stifte mussten abgeschnitten werden, einige Teile kamen schon gebrochen aus dem Drucker.
+  Mit Kleber hält es. Milow steht trotzdem, die Augen laufen (Fotos oben). Für ein
+  echtes Release müssten die Halterungen nachentwickelt werden; das ist nicht geplant. Verbesserungen sind herzlich willkommen
   ([Gehäuse-README](hardware/gehaeuse/README.md)). Seit 1.5.0 besteht der USB-Einsatz aus zwei Halbschalen, seit 3.1.1
   mit Anschlag hinter der Platine; gedruckt sind sie noch nicht.
 - ❓ Zielgewicht und Schließverzögerung werden gesendet; ob der Napf darauf reagiert, ist noch nicht geprüft.

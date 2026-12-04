@@ -1,13 +1,12 @@
 # Gehäuse „Milow“
 
-> **Ehrlich gesagt: ein erster Entwurf, der so nicht wirklich funktioniert.** Das Gehäuse 1.4.3 ist gedruckt und
-> steht neben dem Napf (Fotos im [README](../../README.md#so-sieht-er-in-echt-aus)), aber es **hält nur mit Kleber**:
-> Stifte mussten abgeschnitten werden, Rast- und Steckverbindungen greifen nicht wie geplant, und einige Teile kamen
-> schon gebrochen aus dem Drucker. Alles, was unten über Rastungen und Steckverbindungen steht, beschreibt den Entwurf,
-> nicht das Ergebnis.
+> **Ehrlich gesagt: ein erster Entwurf.** Das Gehäuse 1.4.3 ist gedruckt, zusammengesteckt und steht neben dem Napf
+> (Fotos im [README](../../README.md#so-sieht-er-in-echt-aus)). Die **Halterungen passen aber nicht gut und brechen
+> schnell**: Stifte mussten abgeschnitten werden, und einige Teile kamen schon gebrochen aus dem Drucker. Mit Kleber
+> hält es. Was unten über Rastungen und Steckverbindungen steht, beschreibt den Entwurf, nicht das Ergebnis.
 >
-> **Für ein echtes Release müsste das Gehäuse überarbeitet werden.** Das haben wir voraussichtlich nicht vor: Der
-> geklebte Prototyp reicht uns. **Wer das Gehäuse verbessern möchte, ist herzlich willkommen.** Generator und Maße
+> **Für ein echtes Release müssten die Halterungen nachentwickelt werden.** Das haben wir voraussichtlich nicht vor:
+> Der Prototyp reicht uns. **Wer das Gehäuse verbessern möchte, ist herzlich willkommen.** Generator und Maße
 > liegen hier; Hinweise und Pull-Requests gern (siehe [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 Milow als sitzender Cartoon-Kater nach dem echten Milow, etwa 13 cm hoch, im **Mischdruck**:

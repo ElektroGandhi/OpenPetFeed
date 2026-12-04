@@ -46,8 +46,8 @@
 ## Nächste Schritte
 
 > **Projektstand 04.12.2026:** Die Software hat einen Stand erreicht, der im Alltag voll reicht; neue Versionen kommen
-> ab und zu, ohne Fahrplan. Das Gehäuse ist ein erster Entwurf, der nur mit Kleber hält; eine Überarbeitung ist nicht
-> geplant. Die Liste unten sammelt offene Prüfungen und Ideen, sie ist **kein Fahrplan**.
+> ab und zu, ohne Fahrplan. Das Gehäuse ist ein erster Entwurf: gesteckt, aber die Halterungen passen nicht gut und
+> brechen schnell (mit Kleber hält es); eine Nachentwicklung ist nicht geplant. Die Liste unten sammelt offene Prüfungen und Ideen, sie ist **kein Fahrplan**.
 
 0. Firmware 1.8.1 (3.2.0) läuft auf dem Board (04.12.2026, per WLAN, nach 5 min stabil, 50 KB frei, Tiefstwert 20 KB;
    nur die App ist neu: Gesundheitsprofil auf der Tier-Seite). Das Katzenklo (Neakasa M1) meldet seine Besuche über eine

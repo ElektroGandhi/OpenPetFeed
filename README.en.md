@@ -25,13 +25,13 @@ The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with 
 > **Project status (December 2026): a prototype that is good enough for us.**
 > - **Software:** firmware and app run for Milow every day and do everything we need. New versions come now and then,
 >   but without a roadmap.
-> - **Case:** a **first draft** that does not really work as designed: it only holds together with glue. A real
->   release would need a reworked case. We most likely won't do that, because our prototype is enough for us.
+> - **Case:** a **first draft**. It plugs together, but the mounts do not fit well and break easily; with glue it
+>   holds. A real release would need reworked mounts. We most likely won't do that, because our prototype is enough for us.
 >   Anyone who wants to improve the case is very welcome ([case README](hardware/gehaeuse/README.md), German).
 
 ## In real life
 
-Printed, glued together, set up: Milow on the bedside table. The display is the sunglasses; the eyes run on the board.
+Printed, plugged together, set up: Milow on the bedside table. The display is the sunglasses; the eyes run on the board.
 
 <p align="center">
 <img src="docs/bilder/foto_portrait.jpg" width="31%" alt="Milow from the front, eyes on the display">
@@ -153,10 +153,9 @@ behind the gear. All display pictures come from the simulator running the real U
   photo storage, case wall thickness, snap fits, supports in the G-code).
 - ✅ **SD card is in the real board** (since 2026-12-04, 59 GB, diary and litter log ready). 🧪 Formatting from the app
   and the big bowl are still untested on the real feeder.
-- 🖨️ **The case is a first draft and does not really work as designed.** Printed and assembled (1.4.3), it only
-  holds together with glue: pins had to be cut off, plug-in and snap fits do not grip as planned, some parts came out
-  of the printer already broken. Milow stands anyway and the eyes run (photos above). A real release would need a
-  reworked case; that is not planned. Improvements are very welcome ([case README](hardware/gehaeuse/README.md),
+- 🖨️ **The case is a first draft.** Printed and plugged together (1.4.3), but the mounts do not fit well and break
+  easily: pins had to be cut off, some parts came out of the printer already broken. With glue it holds. Milow stands anyway and the eyes run (photos above). A real release would need
+  reworked mounts; that is not planned. Improvements are very welcome ([case README](hardware/gehaeuse/README.md),
   German). Since 1.5.0 the USB insert is two half-shells, since 3.1.1 with a stop behind the board; not printed yet.
 - ❓ Target weight and lid close delay are sent; whether the feeder reacts has not been tested.
 
