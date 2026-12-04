@@ -1279,6 +1279,8 @@ function profileDetails(p) {
     ${seg('neutered', [['ja', 'kastriert'], ['nein', 'nicht kastriert']], neut, 'Kastriert')}
     ${seg('activity', [['traege', 'träge'], ['normal', 'normal'], ['aktiv', 'aktiv']], p.details ? p.activity : '', 'Aktivität')}
     <div class="kv" style="margin-top:6px"><span>Geht auch nach draußen</span><button class="switch" role="switch" aria-checked="${!!p.outdoor}" data-prof="outdoor" data-p="${n}" aria-label="Geht auch nach draußen"></button></div>
+    <label for="cond${n}" style="font-weight:650;display:block;margin-top:6px">Erkrankungen</label>
+    <input id="cond${n}" class="field" maxlength="90" data-profin="conditions" data-p="${n}" value="${esc(p.conditions || '')}" placeholder="z. B. Arthrose, Nierenschwäche" autocomplete="off">
     <label for="birth${n}" style="font-weight:650;display:block;margin-top:6px">Geboren (Monat, ungefähr reicht)</label>
     <input id="birth${n}" class="field" type="month" data-profin="birth" data-p="${n}" value="${p.birth || ''}" max="${isoDay().slice(0, 7)}">
     ${p.age_m != null ? `<div class="muted" style="margin-top:4px">${Math.floor(p.age_m / 12)} Jahre${p.age_m % 12 ? ', ' + p.age_m % 12 + ' Monate' : ''}${p.age_m >= (dog ? 96 : 132) ? ' – Senior' : p.age_m < 12 ? ' – wächst noch' : ''}</div>` : ''}
@@ -1481,10 +1483,11 @@ function viewLitter(p) {
 const hhmm = t => fmtTime(t);
 function viewMeds(p) {
   const m = hOf(p).meds || { meds: [] }, ready = hOf(p).diary && hOf(p).diary.ready, now = Date.now() / 1000;
-  const plans = (m.meds || []).map((x, i) => `<div class="kv"><span>${esc(x.name)} <small class="muted">${esc(x.dose || '')} · ${x.times.join(', ')} Uhr${x.every_days > 1 ? `, alle ${x.every_days} Tage` : ''}${x.active ? '' : ' · pausiert'}</small></span>
+  const plans = (m.meds || []).map((x, i) => `<div class="kv"><span>${esc(x.name)} <small class="muted">${esc(x.dose || '')}${x.on_demand ? ` · bei Bedarf${x.times.length ? ', meist ' + x.times.join(', ') + ' Uhr' : ''}` : ` · ${x.times.join(', ')} Uhr${x.every_days > 1 ? `, alle ${x.every_days} Tage` : ''}`}${x.active ? '' : ' · pausiert'}</small></span>
       ${x.active ? `<button class="chip" data-medgive="${i}">Gegeben</button>` : ''}</div>`).join('');
   return `<h2>Medikamente</h2>
   <section class="card" data-meds="${p.pet}">
+    ${m.last ? `<div class="kv"><span>Letzte Gabe</span><b>${fmtSince(m.last)}</b></div>` : ''}
     ${m.due ? '<div class="verdict"><span class="pill bad">Eine Gabe ist fällig</span></div>' : m.next ? `<div class="verdict"><span class="pill ok">Nächste Gabe ${m.next - now < 86400 ? 'um ' + hhmm(m.next) + ' Uhr' : fmtSince(m.next)}</span></div>` : ''}
     ${plans || '<div class="muted">Noch kein Plan. Ein Plan sagt, wann was fällig ist – Home Assistant kann daran erinnern.</div>'}
     ${ready ? '' : '<div class="muted" style="margin-top:8px">Ohne SD-Karte zählt „Gegeben“ für den Plan, steht aber in keinem Tagebuch.</div>'}
@@ -1533,6 +1536,7 @@ function medsSheet() {
       <div class="mixrow" style="grid-template-columns:repeat(4,1fr)">${[0, 1, 2, 3].map(k => `<input class="field" type="time" data-md="time${k}" data-i="${i}" value="${m.times[k] || ''}" aria-label="Plan ${i + 1}: Uhrzeit ${k + 1}">`).join('')}</div>
       <div class="mixrow" style="grid-template-columns:1fr 1fr"><select class="field" data-md="every" data-i="${i}" aria-label="Plan ${i + 1}: wie oft">${[[1, 'täglich'], [2, 'alle 2 Tage'], [3, 'alle 3 Tage'], [7, 'wöchentlich']].map(([v, l]) => `<option value="${v}" ${m.every_days === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <input class="field" type="date" data-md="end" data-i="${i}" value="${m.end || ''}" min="${today}" aria-label="Plan ${i + 1}: bis (leer = ohne Ende)"></div>
+      <div class="kv" style="border:0"><span>nur bei Bedarf <small class="muted">(nie fällig, Uhrzeit nur als Hinweis)</small></span><button class="switch" role="switch" aria-checked="${!!m.on_demand}" data-mdod="${i}" aria-label="Plan ${i + 1} nur bei Bedarf"></button></div>
       <div class="kv" style="border:0"><span>aktiv</span><button class="switch" role="switch" aria-checked="${!!m.active}" data-mdact="${i}" aria-label="Plan ${i + 1} aktiv"></button></div>
     </fieldset>`).join('')}
     <button class="btn" data-act="meds-save">Speichern</button>
@@ -2207,6 +2211,7 @@ document.addEventListener('click', ev => {
   if (d.tierpet !== undefined) { curPet = +d.tierpet; store.set('pet', curPet); render(); loadHealth().then(render); return; }
   if (d.dcat) { diaryCat = d.dcat; document.querySelectorAll('[data-dcat]').forEach(b => { b.classList.toggle('on', b.dataset.dcat === diaryCat); b.setAttribute('aria-pressed', b.dataset.dcat === diaryCat); }); return; }
   if (d.mdact !== undefined) { const m = medDraft[+d.mdact]; m.active = !m.active; el.setAttribute('aria-checked', m.active); return; }
+  if (d.mdod !== undefined) { const m = medDraft[+d.mdod]; m.on_demand = !m.on_demand; el.setAttribute('aria-checked', m.on_demand); return; }
   if (d.medgive !== undefined) {
     const p = tierPet(), m = hOf(p).meds.meds[+d.medgive], t = Math.round(Date.now() / 1000), withDiary = hOf(p).diary && hOf(p).diary.ready;
     (withDiary ? healthPost('/api/diary', { pet: p.pet, kind: 'med', t, cat: cutBytes(m.name, 23), text: '', dose: cutBytes(m.dose || '', 15) }, `✓ ${m.name} eingetragen`)
@@ -2308,9 +2313,9 @@ document.addEventListener('click', ev => {
         const name = cleanText(v('name'));
         if (!name) continue;
         const times = [0, 1, 2, 3].map(k => v('time' + k)).filter(Boolean).sort();
-        if (!times.length) { toast(`„${name}“: mindestens eine Uhrzeit`); return; }
+        if (!times.length && !medDraft[i].on_demand) { toast(`„${name}“: mindestens eine Uhrzeit (oder „nur bei Bedarf“)`); return; }
         const old = medDraft[i];   // dates as "YYYY-MM-DD" (board: whole local days, the end day included)
-        rows.push({ name: cutBytes(name, 23), dose: cutBytes(cleanText(v('dose')), 15), times, every_days: +v('every') || 1, active: !!old.active,
+        rows.push({ name: cutBytes(name, 23), dose: cutBytes(cleanText(v('dose')), 15), times, every_days: +v('every') || 1, active: !!old.active, on_demand: !!old.on_demand,
           start: old.start || isoDay(), end: v('end') || null });
       }
       healthPost('/api/meds?pet=' + p.pet, { meds: rows }, '✓ Pläne gespeichert').then(r => { if (r) { if (demo) hOf(p).meds.meds = rows; closeSheet(); loadHealth(true).then(render); } });
@@ -2437,6 +2442,7 @@ document.addEventListener('change', ev => {
   if (ev.target.dataset && ev.target.dataset.profin) {   // birth month, feline BMI in cm
     const el = ev.target, k = el.dataset.profin, pet = +el.dataset.p;
     if (k === 'birth') { saveProfile(pet, { birth: el.value || null }); return; }
+    if (k === 'conditions') { saveProfile(pet, { conditions: cutBytes(cleanText(el.value), 95) }); return; }
     const cm = parseFloat((el.value || '').replace(',', '.'));
     if (el.value && !(cm > 0 && cm < (k === 'rib_mm' ? 150 : 60))) { toast('Bitte in cm eintragen'); return; }
     saveProfile(pet, { [k]: el.value ? Math.round(cm * 10) : 0 }); return;

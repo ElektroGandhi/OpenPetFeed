@@ -655,6 +655,7 @@ static esp_err_t send_cat_pet(httpd_req_t *req, int pet)
         cJSON_AddStringToObject(j, "activity", ACT[x.ext && x.activity < 3 ? x.activity : 1]);
         cJSON_AddBoolToObject(j, "outdoor", x.outdoor);
         if (x.bcs) cJSON_AddNumberToObject(j, "bcs", x.bcs); else cJSON_AddNullToObject(j, "bcs");
+        cJSON_AddStringToObject(j, "conditions", x.cond);
         cJSON_AddNumberToObject(j, "rib_mm", x.rib_mm);
         cJSON_AddNumberToObject(j, "leg_mm", x.leg_mm);
         const uint16_t id = kcal_ideal_g(p.weight_g, &k);
@@ -697,7 +698,7 @@ static void default_name(bool dog, char *out, size_t n)
 //                       factor_pct?, goal_set?}
 static esp_err_t h_cat_set(httpd_req_t *req)
 {
-    cJSON *in = read_json(req);
+    cJSON *in = web_read_json(req, 1024);   // profile details with conditions: longer than 256 bytes
     bool ok = in != NULL;
     cJSON *pj = in ? cJSON_GetObjectItem(in, "pet") : NULL;
     int pet = web_query_pet(req);
@@ -732,7 +733,7 @@ static esp_err_t h_cat_set(httpd_req_t *req)
     }
     // profile details (since 1.8.0): sex "m"/"f"/null, neutered bool/null, birth "YYYY-MM"/null, activity, outdoor, bcs 1..9/null,
     // rib_mm, leg_mm (0 = not measured)
-    static const char *const DK[] = {"sex", "neutered", "birth", "activity", "outdoor", "bcs", "rib_mm", "leg_mm"};
+    static const char *const DK[] = {"sex", "neutered", "birth", "activity", "outdoor", "bcs", "rib_mm", "leg_mm", "conditions"};
     bool any = false;
     for (size_t i = 0; in && i < sizeof DK / sizeof DK[0]; i++) any = any || cJSON_GetObjectItem(in, DK[i]);
     if (ok && any) {
@@ -768,6 +769,11 @@ static esp_err_t h_cat_set(httpd_req_t *req)
         }
         if (ok && (v = cJSON_GetObjectItem(in, "rib_mm"))) { if (cJSON_IsNumber(v) && v->valuedouble >= 0 && v->valuedouble <= 1500) x.rib_mm = (uint16_t)v->valuedouble; else ok = false; }
         if (ok && (v = cJSON_GetObjectItem(in, "leg_mm"))) { if (cJSON_IsNumber(v) && v->valuedouble >= 0 && v->valuedouble <= 600) x.leg_mm = (uint16_t)v->valuedouble; else ok = false; }
+        if (ok && (v = cJSON_GetObjectItem(in, "conditions"))) {   // free text, no control characters
+            ok = cJSON_IsString(v) && strlen(v->valuestring) < sizeof x.cond;
+            for (const unsigned char *c = ok ? (const unsigned char *)v->valuestring : (const unsigned char *)""; ok && *c; c++) ok = *c >= 0x20 && *c != 0x7f;
+            if (ok) snprintf(x.cond, sizeof x.cond, "%s", v->valuestring);
+        }
         ok = ok && pets_ext_set(pet, &x);
     }
     cJSON_Delete(in);

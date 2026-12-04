@@ -610,6 +610,7 @@ int main(int argc, char **argv)
     CHECK(!call(HTTP_GET, "/api/litter", "pet=3", NULL) && refused("Tier unbekannt") && !call(HTTP_GET, "/api/meds", "pet=9", NULL) &&
           refused("Tier unbekannt") && (a = call(HTTP_GET, "/api/litter", NULL, NULL)) && num(a, "pet") == 0, "web: GET ohne ?pet = erstes Tier");
     cJSON_Delete(g_ans);
+    g_ans = NULL;
     CHECK(g_mw == 0, "web: Speicherwaechter bei jeder Anfrage begonnen und beendet");
 
     CHECK(host_sem == 0 && g_card_held == 0, "alle Sperren freigegeben");
@@ -626,6 +627,19 @@ int main(int argc, char **argv)
         due = true;
         CHECK(health_med_next(3, &due) == 0 && !due, "Uhr nicht gestellt: nichts faellig, keine naechste Gabe");
         g_synced = true;
+        health_meds_set(3, NULL, 0);
+    }
+    // a plan "only when needed" (e.g. pain relief, not as a long-term therapy): never due, doses still noted
+    {
+        health_med_t m = med("Melosus", D("2026-12-01"), -1, 1, HM(8, 0), NT, NT, NT);
+        m.flags = HEALTH_MED_ON_DEMAND;
+        health_meds_set(3, &m, 1);
+        CHECK(next_is(3, at("2026-12-03", 9, 0), 0, false), "Plan bei Bedarf: nie faellig, keine naechste Gabe");
+        health_med_given(3, at("2026-12-03", 8, 5));
+        CHECK(health_med_given_last(3) == at("2026-12-03", 8, 5), "Gabe bei Bedarf wird trotzdem vermerkt");
+        cJSON *r = call(HTTP_POST, "/api/meds", "pet=0", "{\"meds\":[{\"name\":\"Melosus\",\"dose\":\"0,9 ml\",\"times\":[],\"on_demand\":true}]}");
+        CHECK(r && cJSON_IsTrue(cJSON_GetObjectItem(elem(r, "meds", 0), "on_demand")) && !call(HTTP_POST, "/api/meds", "pet=0", "{\"meds\":[{\"name\":\"X\",\"times\":[]}]}"),
+              "web: bei Bedarf ohne Uhrzeit erlaubt, fester Plan ohne Uhrzeit abgelehnt");
         health_meds_set(3, NULL, 0);
     }
     printf(fails ? "%d Fehler\n" : "alles ok\n", fails);

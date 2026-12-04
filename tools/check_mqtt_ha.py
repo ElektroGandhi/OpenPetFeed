@@ -28,9 +28,9 @@ gone = [d for d in disc_all if not d[2]]
 g_feed = [d for d in gone if '_n3/' in d[1] or '_n4/' in d[1]]
 g_tier = [d for d in gone if '_tier3/' in d[1] or '_tier4/' in d[1]]
 g_goal = [d for d in gone if d[1].endswith('/kcal_goal_pct/config') and ('/opencatfeed_131415/' in d[1] or '_n2/' in d[1])]
-check(len(g_feed) == 30 and len(g_tier) == 26 and len(g_goal) == 2 and len(gone) == 58 and all(d[3] == '1' for d in gone),
-      f'leere Konfigurationen: Napf 3+4 {len(g_feed)}/30, Tier 3+4 {len(g_tier)}/26, Tagesziel je Napf (alt, jetzt je Tier) {len(g_goal)}/2, gesamt {len(gone)}/58')
-check(len(disc) == 54 and all(d[3] == "1" for d in disc), f'{len(disc)} Discovery-Nachrichten (erwartet 2 Näpfe x 14 + 2 Tiere x 13), alle retained')
+check(len(g_feed) == 30 and len(g_tier) == 38 and len(g_goal) == 2 and len(gone) == 70 and all(d[3] == '1' for d in gone),
+      f'leere Konfigurationen: Napf 3+4 {len(g_feed)}/30, Tier 3+4 {len(g_tier)}/38, Tagesziel je Napf (alt, jetzt je Tier) {len(g_goal)}/2, gesamt {len(gone)}/70')
+check(len(disc) == 66 and all(d[3] == "1" for d in disc), f'{len(disc)} Discovery-Nachrichten (erwartet 2 Näpfe x 14 + 2 Tiere x 19), alle retained')
 n2 = [d for d in disc if '/opencatfeed_131415_n2/' in d[1]]
 c2 = {d[1].split('/')[3]: json.loads(d[2]) for d in n2}
 check(len(n2) == 14 and c2['cat']['name'] == 'Hund am Napf' and c2['cat']['icon'] == 'mdi:dog'
@@ -43,9 +43,9 @@ check(c1['weight_l']['unique_id'] == 'opencatfeed_131415_weight_l' and c1['weigh
 check(state2.get('kcal_today') is None and 'last_meal_g' not in state2, 'Napf 2: ohne bekanntes Futter keine Kalorien, keine Mahlzeit von Napf 1')
 t1 = {d[1].split('/')[3]: json.loads(d[2]) for d in disc if '/opencatfeed_131415_tier1/' in d[1]}
 t2 = {d[1].split('/')[3]: json.loads(d[2]) for d in disc if '/opencatfeed_131415_tier2/' in d[1]}
-check(len(t1) == 13 and t1['kcal_today']['device']['name'] == 'Milow' and t1['kcal_today']['state_topic'] == 'opencatfeed/131415/tier1/state'
+check(len(t1) == 19 and t1['kcal_today']['device']['name'] == 'Milow' and t1['kcal_today']['state_topic'] == 'opencatfeed/131415/tier1/state'
       and t1['kcal_today']['unique_id'] == 'opencatfeed_131415_tier1_kcal_today' and t1['g_today']['icon'] == 'mdi:cat'
-      and t1['kcal_today']['device']['model'] == 'Tier (OpenCatFeed)' and len(t2) == 13 and t2['g_today']['icon'] == 'mdi:dog',
+      and t1['kcal_today']['device']['model'] == 'Tier (OpenCatFeed)' and len(t2) == 19 and t2['g_today']['icon'] == 'mdi:dog',
       'je Tier ein eigenes Gerät (Name = Tier), eigene Topics und Kennungen')
 r = lambda cfg, st: Template(cfg['value_template']).render(value_json=st).strip()
 want1 = {'g_today': '10.1', 'meals_today': '3', 'last_meal_time': '2026-11-18T11:06:40+00:00', 'last_feeder': '1',
@@ -115,7 +115,12 @@ HEALTH = {'med_due': ('binary_sensor', 'Medikament fällig', {'device_class': 'p
           'litter_visits_today': ('sensor', 'Klo-Besuche heute', {'state_class': 'measurement'}),
           # 1.8.0: weight from the profile and the ideal weight
           'weight': ('sensor', 'Gewicht', {'unit_of_measurement': 'g', 'device_class': 'weight', 'state_class': 'measurement'}),
-          'ideal_weight': ('sensor', 'Idealgewicht', {'unit_of_measurement': 'g', 'device_class': 'weight', 'state_class': 'measurement'})}
+          'ideal_weight': ('sensor', 'Idealgewicht', {'unit_of_measurement': 'g', 'device_class': 'weight', 'state_class': 'measurement'}),
+          # 1.8.0: profile, conditions, age, body condition, body fat, last dose
+          'profile': ('sensor', 'Profil', {}), 'conditions': ('sensor', 'Erkrankungen', {}),
+          'age': ('sensor', 'Alter', {'unit_of_measurement': 'Jahre'}), 'bcs': ('sensor', 'Körperzustand', {'state_class': 'measurement'}),
+          'body_fat': ('sensor', 'Körperfett', {'unit_of_measurement': '%', 'state_class': 'measurement'}),
+          'med_last': ('sensor', 'Letzte Gabe', {'device_class': 'timestamp'})}
 bad = []
 for tier, dn in ((1, 'Milow'), (2, 'Aayla')):
     cc = comp_cfg(tier)
@@ -131,21 +136,24 @@ for tier, dn in ((1, 'Milow'), (2, 'Aayla')):
 check(not bad, 'Gesundheit je Tier: Medikament fällig (problem), Nächste Gabe (timestamp), Gewicht (Klo) (g, weight, measurement), '
                f'Klo-Besuche heute (measurement), Kennungen/Topics/Gerät wie die übrigen Tier-Entitäten {bad}')
 hv1 = {k: r(t1[k], tier1) for k in HEALTH}
-check(hv1 == {'med_due': 'ON', 'med_next': '2026-12-04T07:00:00+00:00', 'litter_weight': '4210', 'litter_visits_today': '3', 'weight': 'None', 'ideal_weight': 'None'},
+check(hv1 == {'med_due': 'ON', 'med_next': '2026-12-04T07:00:00+00:00', 'litter_weight': '4210', 'litter_visits_today': '3', 'weight': 'None', 'ideal_weight': 'None',
+           'profile': 'Kater, kastriert, träge, Freigänger', 'conditions': 'Arthrose, Nierenschwäche', 'age': 'None', 'bcs': '6', 'body_fat': 'None',
+           'med_last': '2026-12-04T05:00:00+00:00'},
       f'Milow: fällig, nächste Gabe, neuestes Gewicht (gestern, nicht das ältere), Besuche des Ortstags (00:30 in Berlin = 04.12.): {hv1}')
 hv2 = {k: r(t2[k], tier2) for k in HEALTH}
-check(hv2 == {'med_due': 'OFF', 'med_next': 'None', 'litter_weight': 'None', 'litter_visits_today': '0', 'weight': 'None', 'ideal_weight': 'None'},
+check(hv2 == {'med_due': 'OFF', 'med_next': 'None', 'litter_weight': 'None', 'litter_visits_today': '0', 'weight': 'None', 'ideal_weight': 'None',
+           'profile': 'None', 'conditions': 'keine', 'age': 'None', 'bcs': 'None', 'body_fat': 'None', 'med_last': 'None'},
       f'Aayla: kein Plan -> nicht fällig, keine Gabe unbekannt, nie gewogen unbekannt, heute kein Besuch = 0: {hv2}')
 def phase(a, b):
     ph = alle[a:b]
     pubs = [l.split('\t') for l in ph if l.startswith('PUB\thomeassistant/')]
     states = [json.loads(l.split('\t')[2]) for l in ph if l.startswith('PUB\topencatfeed/131415/tier1/state\t')]
     return {d[1] for d in pubs if not d[2]}, {d[1] for d in pubs if d[2]}, states
-MED_TOPICS = {f'homeassistant/{c}/opencatfeed_131415_tier{t}/{o}/config' for t in (1, 2) for c, o in (('binary_sensor', 'med_due'), ('sensor', 'med_next'))}
+MED_TOPICS = {f'homeassistant/{c}/opencatfeed_131415_tier{t}/{o}/config' for t in (1, 2) for c, o in (('binary_sensor', 'med_due'), ('sensor', 'med_next'), ('sensor', 'med_last'))}
 off_g, off_k, off_st = phase(m_off, m_on)
 check({t for t in off_g if '_tier' in t} == MED_TOPICS and not (off_k & MED_TOPICS) and 'homeassistant/sensor/opencatfeed_131415_tier1/litter_weight/config' in off_k
       and off_st and not any(k.startswith('med_') for k in off_st[-1]) and off_st[-1].get('litter_visits_today') == 3,
-      f'Medikamente aus: beide Medikament-Entitäten je Tier entfernt ({len(off_g & MED_TOPICS)}/4), Klo bleibt, Zustand ohne med_*')
+      f'Medikamente aus: die drei Medikament-Entitäten je Tier entfernt ({len(off_g & MED_TOPICS)}/6), Klo bleibt, Zustand ohne med_*')
 on_g, on_k, on_st = phase(m_on, h_beg)
 check(MED_TOPICS <= on_k and not (on_g & MED_TOPICS) and on_st and on_st[-1].get('med_due') is True,
       'Medikamente wieder an: Entitäten und Werte kommen zurück')

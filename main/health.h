@@ -33,7 +33,7 @@ typedef struct {
     uint16_t times[4];             // minutes of the day of each dose, 0xFFFF = unused (times per day = used ones)
     uint8_t every_days;            // 1 = daily, 2 = every other day ...
     uint8_t active;
-    uint16_t pad;
+    uint16_t flags;                // bit 0: only when needed (no schedule, never due; times are a hint)
     uint32_t start, end;           // unix time, end 0 = open-ended
 } health_med_t;
 int health_meds_get(int pet, health_med_t out[HEALTH_MEDS]);
@@ -56,6 +56,7 @@ uint32_t health_med_next(int pet, bool *due);
 uint32_t health_med_next_at(int pet, uint32_t now, bool *due);   // the same for a given time (tests, MQTT)
 // A dose was noted in the diary at time t (0 = now). Keeps the newest time per animal (nvs2 "hg<N>").
 void health_med_given(int pet, uint32_t t);
+#define HEALTH_MED_ON_DEMAND 1u
 uint32_t health_med_given_last(int pet);       // newest dose noted (0 = none)
 uint32_t health_med_version(void);             // changes with plans or doses (MQTT republish)
 

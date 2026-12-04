@@ -262,9 +262,9 @@ static esp_err_t send_meds(httpd_req_t *req, int pet)
     char ds[11];
     jw_t w;
     jw_begin(&w, req);
-    jw_fmt(&w, "{\"pet\":%d,\"v\":%lu,\"med_on\":%s,\"next\":%lu,\"due\":%s,\"meds\":[", pet,
+    jw_fmt(&w, "{\"pet\":%d,\"v\":%lu,\"med_on\":%s,\"next\":%lu,\"due\":%s,\"last\":%lu,\"meds\":[", pet,
            (unsigned long)health_med_version(), settings_med_on() ? "true" : "false", (unsigned long)next,
-           due ? "true" : "false");
+           due ? "true" : "false", (unsigned long)health_med_given_last(pet));
     for (int i = 0; i < n; i++) {
         jw_raw(&w, i ? ",{\"name\":" : "{\"name\":");
         jw_str(&w, m[i].name);
@@ -274,8 +274,8 @@ static esp_err_t send_meds(httpd_req_t *req, int pet)
         for (int j = 0; j < 4 && m[i].times[j] < 1440; j++)
             jw_fmt(&w, "%s\"%02u:%02u\"", j ? "," : "", m[i].times[j] / 60u, m[i].times[j] % 60u);
         health_day_str(health_day_of(m[i].start), ds);
-        jw_fmt(&w, "],\"every_days\":%u,\"active\":%s,\"start\":\"%s\",\"end\":", m[i].every_days,
-               m[i].active ? "true" : "false", ds);
+        jw_fmt(&w, "],\"every_days\":%u,\"active\":%s,\"on_demand\":%s,\"start\":\"%s\",\"end\":", m[i].every_days,
+               m[i].active ? "true" : "false", (m[i].flags & HEALTH_MED_ON_DEMAND) ? "true" : "false", ds);
         if (m[i].end) {
             health_day_str(health_day_of(m[i].end), ds);
             jw_fmt(&w, "\"%s\"}", ds);
@@ -303,7 +303,10 @@ static const char *med_parse(const cJSON *e, health_med_t *m)
     if (!text_get(e, "dose", m->dose, sizeof m->dose, false)) return "Plan: Dosis zu lang (hoechstens 15 Byte)";
     const cJSON *ts = item(e, "times");
     const int nt = cJSON_IsArray(ts) ? cJSON_GetArraySize(ts) : 0;
-    if (nt < 1 || nt > 4) return "Plan: 1 bis 4 Uhrzeiten erwartet";
+    const cJSON *od = item(e, "on_demand");
+    if (od && !cJSON_IsBool(od)) return "Plan: on_demand ungueltig";
+    m->flags = cJSON_IsTrue(od) ? HEALTH_MED_ON_DEMAND : 0;
+    if (nt < (m->flags ? 0 : 1) || nt > 4) return "Plan: 1 bis 4 Uhrzeiten erwartet (bei Bedarf 0 bis 4)";
     for (int j = 0; j < 4; j++) m->times[j] = 0xFFFF;
     int j = 0;
     const cJSON *t;

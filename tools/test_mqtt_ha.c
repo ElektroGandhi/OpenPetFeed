@@ -49,6 +49,9 @@ bool hub_get_dev(int i, hub_dev_info_t *d) { memset(d, 0, sizeof *d); if (i > 1)
     d->right_g = 8.0f; d->zero_r = 10.0f; d->target_l = 40; d->target_r = 35; d->battery_v = 5.62f; d->lid_open = true; d->lid_animal = true; return true; }
 void catinfo_get_name(int pet, char *out, size_t n) { snprintf(out, n, "%s", pet == 0 ? "Milow" : pet == 1 ? "Aayla" : ""); }
 void pets_get(int pet, pet_t *out) { memset(out, 0, sizeof *out); out->species = pet == 1 ? PET_DOG : PET_CAT; out->factor_pct = 100; }
+void pets_ext_get(int pet, pet_ext_t *o)   // Milow: details stored; Aayla: none
+{ memset(o, 0, sizeof *o); if (pet == 0) { o->ext = 1; o->sex = 1; o->neutered = 1; o->activity = 0; o->outdoor = 1; o->bcs = 6; strcpy(o->cond, "Arthrose, Nierenschwäche"); } }
+uint32_t health_med_given_last(int pet) { return pet == 0 ? 1796360400u : 0; }   // 2026-12-04 05:00 UTC
 void pets_profile_of(int pet, kcal_profile_t *o)   // no details: ideal weight = weight
 { pet_t p; pets_get(pet, &p); memset(o, 0, sizeof *o); o->species = p.species; o->neutered = 2; o->activity = 1; o->age_m = -1; }
 uint16_t pets_food_kcal10(int dev, int bowl, uint32_t t) { (void)t; return dev == 1 ? 0 : bowl ? 770 : 3750; }   // feeder 2: food unknown

@@ -16,7 +16,11 @@ Firmware 1.8.0 (per WLAN installierbar). **Idealgewicht und ein Kalorienziel, da
   Ruhebedarf beim Idealgewicht). Die App zeigt die Rechnung; ein Ziel von Hand hat weiter Vorrang. Tiere ohne
   Profilangaben rechnen wie bisher.
 - **Freigänger:** Die App sagt, dass die kcal am Napf eine Untergrenze sind und Klo-Besuche draußen fehlen.
-- Home Assistant: je Tier neu „Gewicht“ und „Idealgewicht“.
+- **Erkrankungen** als Feld im Profil (z. B. „Arthrose, Nierenschwäche“).
+- **Medikament „nur bei Bedarf“:** ein Plan ohne feste Zeiten (z. B. ein Schmerzmittel, das nicht dauerhaft gegeben
+  werden soll). Er wird nie fällig, jede Gabe wird vermerkt; die App zeigt die letzte Gabe.
+- Home Assistant: je Tier neu „Gewicht“, „Idealgewicht“, „Profil“, „Erkrankungen“, „Alter“, „Körperzustand“,
+  „Körperfett“ und (mit Medikamenten) „Letzte Gabe“.
 - Technik: Formeln in `main/kcal.c` und identisch in der App, `tools/test_kcal.sh` vergleicht 11 520 Profile;
   Profilangaben in nvs2 `px<N>` (das Profil von 1.7.0 bleibt unverändert, ein Rückfall verliert nichts).
 

@@ -70,6 +70,8 @@ it = (await pg.textContent('[data-ideal="0"]')).replace(/\s+/g, ' ');
 check(s.pets['0'].fat_pct === 35.7 && s.pets['0'].ideal_g === 3617 && /35,7 %/.test(it) && /3,62 kg/.test(it), `Feline BMI: 35,7 % Fett, Idealgewicht 3617 g (${s.pets['0'].fat_pct}, ${s.pets['0'].ideal_g})`);
 await pg.click('[data-prof="bcs"][data-v="7"]'); await pg.waitForTimeout(800);
 check((await board()).pets['0'].bcs === null, 'BCS nochmal antippen: wieder offen');
+await pg.fill('#cond0', 'Arthrose, Nierenschwäche'); await pg.press('#cond0', 'Tab'); await pg.waitForTimeout(800);
+check((await board()).pets['0'].conditions === 'Arthrose, Nierenschwäche', 'Erkrankungen gespeichert');
 
 // Sorte mit Packungsangaben: kcal aus den Bestandteilen, Zusatzstoff Taurin, eingefüllt mit Bestandteilen und Bezug
 await pg.click('[data-food="0"] >> nth=0'); await pg.waitForTimeout(300);
@@ -124,6 +126,18 @@ await pg.click('[data-medgive="0"]'); await pg.waitForTimeout(1000);
 s = await board();
 check(s.diary.some(e => e.kind === 'med' && e.cat === 'Metacam' && e.dose === '0,5 ml') && /Metacam/.test(await pg.textContent('main')), '„Gegeben“: Gabe im Tagebuch (SD-Karte)');
 check(!/Eine Gabe ist fällig/.test(await pg.textContent('[data-meds="0"]')), 'nach der Gabe nichts mehr fällig');
+
+// Plan „nur bei Bedarf“ (z. B. Schmerzmittel, keine Dauertherapie): nie fällig, ohne Uhrzeit möglich
+await pg.click('[data-act="meds"]'); await pg.waitForTimeout(300);
+await pg.fill('[data-md="name"][data-i="1"]', 'Melosus'); await pg.fill('[data-md="dose"][data-i="1"]', '0,9 ml');
+await pg.fill('[data-md="time0"][data-i="1"]', '');
+await pg.click('[data-mdod="1"]');
+await pg.click('[data-act="meds-save"]'); await pg.waitForTimeout(1000);
+s = await board();
+check(s.health['0'].meds[1] && s.health['0'].meds[1].on_demand === true && s.health['0'].meds[1].times.length === 0 && /bei Bedarf/.test(await pg.textContent('[data-meds="0"]')),
+      'Plan bei Bedarf ohne Uhrzeit gespeichert und als „bei Bedarf“ angezeigt');
+await pg.click('[data-medgive="1"]'); await pg.waitForTimeout(1000);
+check((await board()).diary.some(e => e.cat === 'Melosus') && /Letzte Gabe/.test(await pg.textContent('[data-meds="0"]')), 'Gabe bei Bedarf eingetragen, „Letzte Gabe“ angezeigt');
 
 // Katzenklo: zwei Besuche von Home Assistant
 await post('/api/litter', { pet: 0, weight_g: 4420, secs: 90, kind: 'urine' });

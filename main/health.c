@@ -223,7 +223,8 @@ static bool med_ok(const health_med_t *m)
         used++;
     }
     const int sd = health_day_of(m->start);
-    return used && sd >= 0 && (!m->end || health_day_of(m->end) >= sd);
+    if (m->flags & ~HEALTH_MED_ON_DEMAND) return false;
+    return (used || (m->flags & HEALTH_MED_ON_DEMAND)) && sd >= 0 && (!m->end || health_day_of(m->end) >= sd);   // on demand: times optional
 }
 
 bool health_meds_set(int pet, const health_med_t *in, int n)
@@ -241,6 +242,7 @@ bool health_meds_set(int pet, const health_med_t *in, int n)
         m->active = in[i].active;
         m->start = in[i].start;
         m->end = in[i].end;
+        m->flags = in[i].flags;
         // times sorted, each once, unused at the end
         for (int j = 0; j < 4; j++) m->times[j] = NO_TIME;
         for (int j = 0; j < 4; j++) {
@@ -281,7 +283,7 @@ uint32_t health_med_next_at(int pet, uint32_t now, bool *due)
     const int n = list_read('m', pet, s_buf.med, sizeof s_buf.med[0], HEALTH_MEDS);
     for (int i = 0; i < n; i++) {
         const health_med_t *m = &s_buf.med[i];
-        if (!m->active || !m->name[0] || !m->every_days) continue;
+        if (!m->active || !m->name[0] || !m->every_days || (m->flags & HEALTH_MED_ON_DEMAND)) continue;   // on demand: never due
         const int sd = health_day_of(m->start);
         const int ed = m->end ? health_day_of(m->end) : 0x7fffffff;
         if (sd < 0 || ed < 0) continue;

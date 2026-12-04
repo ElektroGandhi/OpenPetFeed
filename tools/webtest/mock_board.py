@@ -33,7 +33,7 @@ def litter_out(pet):
 def med_state(pet):   # health_med_next (simplified like the board: daily plans, due within 12 h after a planned time)
     now, h = time.time(), hl(pet); nxt, due = 0, False
     for m in h['meds']:
-        if not m.get('active'): continue
+        if not m.get('active') or m.get('on_demand'): continue   # on demand: never due
         for back in range(0, 3):
             d = datetime.date.today() - datetime.timedelta(days=back - 1)
             for tm in m['times']:
@@ -41,7 +41,7 @@ def med_state(pet):   # health_med_next (simplified like the board: daily plans,
                 t = datetime.datetime.combine(d, datetime.time(hh, mm)).timestamp()
                 if t > now and (not nxt or t < nxt): nxt = int(t)
                 if now - 12 * 3600 <= t <= now and h['given'] < t - 3600: due = True   # HEALTH_MED_EARLY: 1 h before counts
-    return {'pet': pet, 'v': board['v'], 'med_on': SETTINGS['med_on'], 'next': nxt, 'due': due, 'meds': [{**m, 'end': m.get('end') or None} for m in h['meds']]}
+    return {'pet': pet, 'v': board['v'], 'med_on': SETTINGS['med_on'], 'next': nxt, 'due': due, 'last': h['given'], 'meds': [{**m, 'end': m.get('end') or None} for m in h['meds']]}
 DEVS = {0: dict(STATE0)}                    # paired feeders
 EVENTS = [{'t': now - 3600 * h, 'dev': 0, 'action': 1, 'secs': 40 + h, 'l_from': 40, 'l_to': 36, 'r_from': 30, 'r_to': 29} for h in range(1, 6)]
 if os.environ.get('OCF_MOCK_CHIPS'):
@@ -159,7 +159,7 @@ def cat(p):
 def details_out(x):
     d = x.get('det') or {}
     return {'details': bool(d), 'sex': d.get('sex'), 'neutered': d.get('neutered'), 'birth': d.get('birth'), 'activity': d.get('activity', 'normal'),
-            'outdoor': bool(d.get('outdoor')), 'bcs': d.get('bcs'), 'rib_mm': d.get('rib_mm', 0), 'leg_mm': d.get('leg_mm', 0), **prof(x)}
+            'outdoor': bool(d.get('outdoor')), 'bcs': d.get('bcs'), 'conditions': d.get('conditions', ''), 'rib_mm': d.get('rib_mm', 0), 'leg_mm': d.get('leg_mm', 0), **prof(x)}
 def state(dev):
     pets, devs = summary()
     kon = SETTINGS['kcal_on']
@@ -264,7 +264,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 if k in j:
                     if not (isinstance(j[k], (int, float)) and 0 <= j[k] <= hi): return bad()
                     x[k] = int(j[k]); board['log'].append(k)
-            DK = ('sex', 'neutered', 'birth', 'activity', 'outdoor', 'bcs', 'rib_mm', 'leg_mm')
+            DK = ('sex', 'neutered', 'birth', 'activity', 'outdoor', 'bcs', 'rib_mm', 'leg_mm', 'conditions')
             if any(k in j for k in DK):   # profile details (1.8.0), checked like web.c
                 d = dict(x.get('det') or {'neutered': None, 'activity': 'normal'})
                 ok = (j.get('sex', 'm') in ('m', 'f', None) and j.get('neutered', True) in (True, False, None)
@@ -273,6 +273,7 @@ class H(http.server.BaseHTTPRequestHandler):
                       and all(isinstance(j.get(k, 0), int) and 0 <= j.get(k, 0) <= m for k, m in (('rib_mm', 1500), ('leg_mm', 600))))
                 b = j.get('birth')
                 if b not in (None, '') and not (isinstance(b, str) and len(b) == 7 and b[4] == '-' and 1 <= int(b[5:]) <= 12): ok = False
+                if not isinstance(j.get('conditions', ''), str) or len(j.get('conditions', '').encode()) > 95: ok = False
                 if not ok: return bad()
                 d.update({k: j[k] for k in DK if k in j}); d['birth'] = d.get('birth') or None
                 x['det'] = d; board['log'].append('details')
@@ -330,7 +331,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self.send(200, {'pet': pet, 'v': board['v'], 'extras': l})
             l = j.get('meds')
             date = lambda v: v is None or v == '' or (isinstance(v, str) and len(v) == 10 and v[4] == '-' and v[7] == '-')
-            if not isinstance(l, list) or len(l) > 6 or any(not m.get('name') or len(m['name'].encode()) > 23 or len((m.get('dose') or '').encode()) > 15 or not 1 <= len(m.get('times', [])) <= 4 or not date(m.get('start')) or not date(m.get('end')) for m in l): return bad(b'Plaene ungueltig')
+            if not isinstance(l, list) or len(l) > 6 or any(not m.get('name') or len(m['name'].encode()) > 23 or len((m.get('dose') or '').encode()) > 15 or not (0 if m.get('on_demand') else 1) <= len(m.get('times', [])) <= 4 or not date(m.get('start')) or not date(m.get('end')) for m in l): return bad(b'Plaene ungueltig')
             hl(pet)['meds'] = l; board['v'] += 1; board['log'].append('meds')
             return self.send(200, med_state(pet))
         if p == '/api/meds/given':   # a dose without the diary (no SD card)

@@ -130,6 +130,7 @@ typedef struct {
     uint8_t bcs;                   // 1..9, 0 = not judged
     uint16_t birth_ym;             // year * 12 + month - 1, 0 = unknown
     uint16_t rib_mm, leg_mm;       // feline BMI, 0 = not measured
+    char cond[96];                 // known conditions, free text UTF-8 (e.g. "Arthrose, Nierenschwaeche"), "" = none
 } pet_ext_t;
 void pets_ext_get(int pet, pet_ext_t *out);
 bool pets_ext_set(int pet, const pet_ext_t *in);

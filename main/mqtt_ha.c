@@ -308,6 +308,23 @@ static void publish_discovery_pet(esp_mqtt_client_handle_t c, int pet, bool gone
     disco(c, u, DN, "sensor", "ideal_weight", "Idealgewicht",
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.ideal_g | default(none) }}\",\"unit_of_measurement\":\"g\","
             "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"mdi:target\"", st));
+    // profile, conditions, age, body condition, body fat (1.8.0)
+    disco(c, u, DN, "sensor", "profile", "Profil",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.profile | default(none) }}\",\"icon\":\"mdi:card-account-details\"", st));
+    disco(c, u, DN, "sensor", "conditions", "Erkrankungen",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.conditions | default(none) }}\",\"icon\":\"mdi:medical-bag\"", st));
+    disco(c, u, DN, "sensor", "age", "Alter",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.age_y | default(none) }}\",\"unit_of_measurement\":\"Jahre\","
+            "\"icon\":\"mdi:cake-variant\"", st));
+    disco(c, u, DN, "sensor", "bcs", "Körperzustand",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.bcs | default(none) }}\",\"state_class\":\"measurement\","
+            "\"icon\":\"mdi:human-handsdown\"", st));
+    disco(c, u, DN, "sensor", "body_fat", "Körperfett",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.fat_pct | default(none) }}\",\"unit_of_measurement\":\"%%\","
+            "\"state_class\":\"measurement\",\"icon\":\"mdi:scale-balance\"", st));
+    disco(c, u, MN, "sensor", "med_last", "Letzte Gabe",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.med_last_iso | default(none) }}\",\"device_class\":\"timestamp\","
+            "\"icon\":\"mdi:needle\"", st));
     disco(c, u, DN, "sensor", "litter_visits_today", "Klo-Besuche heute",
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.litter_visits_today | default(none) }}\",\"state_class\":\"measurement\","
             "\"icon\":\"mdi:toilet\"", st));
@@ -475,6 +492,25 @@ static char *pet_state_json(int pet)
             cJSON_AddNumberToObject(j, "weight_g", pp.weight_g);
             cJSON_AddNumberToObject(j, "ideal_g", kcal_ideal_g(pp.weight_g, &k));
         }
+        pet_ext_t x;
+        pets_ext_get(pet, &x);
+        if (x.ext) {   // "Kater, kastriert, träge, Freigänger"
+            const bool dog = pp.species == PET_DOG;
+            char pr[96];
+            snprintf(pr, sizeof pr, "%s%s%s%s%s",
+                     x.sex == 1 ? (dog ? "Rüde" : "Kater") : x.sex == 2 ? (dog ? "Hündin" : "Katze") : (dog ? "Hund" : "Katze"),
+                     x.neutered == 1 ? ", kastriert" : x.neutered == 0 ? ", nicht kastriert" : "",
+                     x.activity == 0 ? ", träge" : x.activity == 2 ? ", aktiv" : "", x.outdoor ? ", Freigänger" : "", "");
+            cJSON_AddStringToObject(j, "profile", pr);
+            kcal_profile_t k;
+            pets_profile_of(pet, &k);
+            if (k.age_m >= 0) cJSON_AddNumberToObject(j, "age_y", lroundf(k.age_m * 10.0f / 12.0f) / 10.0);
+            if (x.bcs) cJSON_AddNumberToObject(j, "bcs", x.bcs);
+            const int f10 = pp.species == PET_CAT ? kcal_fat10(x.rib_mm, x.leg_mm) : -1;
+            if (f10 >= 0) cJSON_AddNumberToObject(j, "fat_pct", f10 / 10.0);
+        }
+        cJSON_AddStringToObject(j, "conditions", x.cond[0] ? x.cond : "keine");
+        if (settings_med_on()) add_iso(j, "med_last_iso", health_med_given_last(pet));
     }
     add_iso(j, "last_meal_iso", pd->last_t);
     if (pd->last_t && pd->last_dev >= 0) cJSON_AddNumberToObject(j, "last_feeder", pd->last_dev + 1);
