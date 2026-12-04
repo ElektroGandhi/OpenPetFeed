@@ -58,7 +58,7 @@ static void lvgl_start(const board_t *b)
     const lvgl_port_display_cfg_t disp_cfg = {
         .io_handle = b->io,
         .panel_handle = b->panel,
-        .buffer_size = BOARD_LCD_H_RES * 40,
+        .buffer_size = BOARD_LCD_H_RES * 20,   // 20 lines (1.8.0, was 40): about 20 KB more free RAM (two buffers + rotation buffer), slightly slower drawing
         .double_buffer = true,
         .hres = BOARD_LCD_H_RES,
         .vres = BOARD_LCD_V_RES,

@@ -21,6 +21,8 @@ Firmware 1.8.0 (per WLAN installierbar). **Idealgewicht und ein Kalorienziel, da
   werden soll). Er wird nie fällig, jede Gabe wird vermerkt; die App zeigt die letzte Gabe.
 - Home Assistant: je Tier neu „Gewicht“, „Idealgewicht“, „Profil“, „Erkrankungen“, „Alter“, „Körperzustand“,
   „Körperfett“ und (mit Medikamenten) „Letzte Gabe“.
+- **Mehr freier Arbeitsspeicher:** Die Zeichenpuffer des Displays fassen 20 statt 40 Zeilen (rund 20 KB mehr frei;
+  das Display zeichnet in kleineren Stücken, etwas träger). Mit eingelegter SD-Karte war es zuletzt knapp.
 - **Hänger:** Der Watchdog startet das Board nach 20 s Stillstand der Funk-Schleife neu, statt es hängen zu lassen
   (am 04.12. blieb 1.7.0 einmal stehen). `/api/storage` meldet den Grund des letzten Neustarts (`reset`) und `uptime_s`.
 - Technik: Formeln in `main/kcal.c` und identisch in der App, `tools/test_kcal.sh` vergleicht 11 520 Profile;
