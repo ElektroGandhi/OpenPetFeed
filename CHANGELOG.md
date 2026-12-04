@@ -3,6 +3,23 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.1.0 – 2026-12-04
+Firmware 1.8.0 (per WLAN installierbar). **Idealgewicht und ein Kalorienziel, das zum Tier passt.**
+- **Profil:** Geschlecht, kastriert, Geburtsmonat (Alter, ab 11 Jahren bei Katzen bzw. 8 bei Hunden „Senior“),
+  Aktivität (träge, normal, aktiv) und „geht auch nach draußen“.
+- **Körperzustand (BCS 1–9)** mit kurzer Tastbeschreibung; jeder Punkt über 5 bedeutet etwa 10 % Übergewicht. Bei
+  Katzen optional **messen (Feline BMI):** Brustumfang und Unterschenkel ergeben den Körperfettanteil, das Idealgewicht
+  ist dann die Magermasse bei 20 % Fett.
+- **Kalorienziel automatisch:** Ruhebedarf beim Idealgewicht (70 × kg^0,75) × Faktor aus Kastration, Alter, Aktivität und
+  Freigang (Katze kastriert 1,2, nicht kastriert 1,4; Hund 1,6/1,8; Senior −0,1/−0,2; träge −0,2; aktiv +0,2/+0,4;
+  draußen +0,1; unter einem Jahr 2,5). Ab 5 % über dem Idealgewicht ein langsames Abnehmziel (Katze 0,8, Hund 1,0 ×
+  Ruhebedarf beim Idealgewicht). Die App zeigt die Rechnung; ein Ziel von Hand hat weiter Vorrang. Tiere ohne
+  Profilangaben rechnen wie bisher.
+- **Freigänger:** Die App sagt, dass die kcal am Napf eine Untergrenze sind und Klo-Besuche draußen fehlen.
+- Home Assistant: je Tier neu „Gewicht“ und „Idealgewicht“.
+- Technik: Formeln in `main/kcal.c` und identisch in der App, `tools/test_kcal.sh` vergleicht 11 520 Profile;
+  Profilangaben in nvs2 `px<N>` (das Profil von 1.7.0 bleibt unverändert, ein Rückfall verliert nichts).
+
 ## 3.0.0 – 2026-12-03
 Firmware 1.7.0 (per WLAN installierbar, die Partitionstabelle bleibt gleich). **Reiter „Tier“ mit Gesundheit,
 Einstellungen hinter dem Zahnrad, ein schlankes Display, das auch ohne App läuft.** Tiere, Chips, Verlauf und

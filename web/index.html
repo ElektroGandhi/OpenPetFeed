@@ -393,7 +393,9 @@ function demoData() {
       target_l: tl, target_r: tr, lid_open: false, close_delay: 'normal', version: 'Demo', pairing: 0 };
   };
   if (hasCat) {
-    pets.push({ pet: 0, name: 'Milow', species: 'cat', photo: false, v: 1, weight_g: 4800, factor_pct: 100, goal_set: 0 });
+    pets.push({ pet: 0, name: 'Milow', species: 'cat', photo: false, v: 1, weight_g: 4800, factor_pct: 100, goal_set: 0,
+      sex: 'm', neutered: true, birth: '2013-05', activity: 'traege', outdoor: true, bcs: 6, rib_mm: 0, leg_mm: 0 });
+    profDerive(pets[pets.length - 1]);
     chips.push({ chip: MILOW, name: 'Milow', pet: 0 });
     st(0, 60, 35);
     // the dry food changed five days ago: the history shows both, older meals keep the old food
@@ -425,7 +427,7 @@ function demoRefresh() {
   const T0 = today0(), from = Date.now() / 1000 - 14 * 86400;
   devs.forEach(d => { d.pets = []; });
   pets.forEach(p => Object.assign(p, { g_today: 0, meals_today: 0, last_t: 0, last_dev: -1, kcal_today: 0, kcal_known: true,
-    goal: p.goal_set || kcalGoal(p.weight_g, p.factor_pct), chips: chips.filter(c => c.pet === p.pet).map(c => c.chip) }));
+    goal: p.goal_set || (p.details ? p.goal_auto : kcalGoal(p.weight_g, p.factor_pct)), chips: chips.filter(c => c.pet === p.pet).map(c => c.chip) }));
   for (const e of allEvents) {
     if (e.t < from) break;
     const p = petById(petOf(e));
@@ -506,7 +508,7 @@ async function load() {
   document.getElementById('demo').hidden = !demo;
   applyLook();
   // do not rebuild the page while a setting is being edited (slider, time field)
-  if (document.activeElement && document.activeElement.matches('input[data-set], input[data-pet], select[data-pet]')) return;
+  if (document.activeElement && document.activeElement.matches('input[data-set], input[data-pet], select[data-pet], input[data-profin]')) return;
   render();
 }
 async function saveSetting(patch) {
@@ -706,6 +708,36 @@ function energyME(p, f, fi, a, w) {  // kcal/100 g from the label (all in %), nu
   if ([p, f, fi, a, w].some(v => !(v >= 0)) || nfe < -0.5) return null;
   return Math.round(3.5 * p + 8.5 * f + 3.5 * Math.max(0, nfe));
 }
+// since 3.1 (board 1.8.0, main/kcal.c): ideal weight and the daily goal from the profile
+// p = {species: 0 cat / 1 dog, neutered: 0/1/2, activity: 0 lazy / 1 / 2 active, outdoor: 0/1, bcs: 0..9, age_m: -1.., rib_mm, leg_mm}
+function kcalFat10(rib, leg) {
+  if (!rib || !leg) return -1;
+  const rc = rib / 10, lim = leg / 10, bf = ((rc / 0.7062) - lim) / 0.9156 - lim;
+  if (bf < 3 || bf > 70) return -1;
+  return Math.floor(bf * 10 + 0.5);
+}
+function kcalIdeal(w, p) {
+  if (!w) return 0;
+  const f10 = p.species === 0 ? kcalFat10(p.rib_mm, p.leg_mm) : -1;
+  let id = w;
+  if (f10 >= 0) id = w * (1000 - f10) / 800;
+  else if (p.bcs >= 1 && p.bcs <= 9) id = w * 100 / (100 + (p.bcs - 5) * 10);
+  return Math.min(65000, Math.floor(id + 0.5));
+}
+function kcalFactor(p, w, ideal) {
+  const dog = p.species === 1, young = p.age_m >= 0 && p.age_m < 12;
+  let f;
+  if (young) f = 250;
+  else {
+    f = dog ? (p.neutered === 0 ? 180 : 160) : (p.neutered === 0 ? 140 : 120);
+    if (p.age_m >= (dog ? 96 : 132)) f -= dog ? 20 : 10;
+    if (p.activity === 0) f -= 20; else if (p.activity === 2) f += dog ? 40 : 20;
+    if (!dog && p.outdoor) f += 10;
+    if (ideal && ideal * 100 < w * 95) f = dog ? 100 : 80;
+  }
+  return Math.max(80, Math.min(250, f));
+}
+const kcalGoalAuto = (w, p) => { const id = kcalIdeal(w, p); return kcalGoal(id, kcalFactor(p, w, id)); };
 /* KCAL-END */
 const foodOf = dev => foods[dev] || [[], []];
 const mealKcal = e => kcalOf(e, foodOf(e.dev || 0));
@@ -1226,10 +1258,48 @@ function petProfile(p) {
         <div class="muted">${at.length ? 'frisst an: ' + at.join(', ') : 'noch an keinem Napf gesehen'}</div></button></div>
     <div class="seg" style="grid-template-columns:1fr 1fr;margin:14px 0 4px" role="group" aria-label="Tierart von ${esc(p.name)}">
       <button class="${sp === 'cat' ? 'on' : ''}" data-species="cat" data-p="${n}">Katze</button><button class="${sp === 'dog' ? 'on' : ''}" data-species="dog" data-p="${n}">Hund</button></div>
+    ${profileDetails(p)}
     <div class="chips" style="padding-top:10px">
       ${pets.length < 4 ? '<button class="chip" data-act="pet-new">Weiteres Tier</button>' : ''}
       <button class="chip" data-act="pet-del" data-p="${n}">${esc(p.name)} löschen</button></div>
   </section>`;
+}
+// profile details (since 3.1, board 1.8.0): they make the daily goal fit the animal
+const BCS = [, 'abgemagert: Rippen, Wirbel und Becken sichtbar, kein Fett', 'sehr dünn: Rippen sichtbar, kaum Muskeln',
+  'dünn: Rippen ohne Fett tastbar, deutliche Taille', 'schlank: Rippen leicht tastbar, Taille gut zu sehen',
+  'ideal: Rippen mit dünner Fettschicht tastbar, Taille hinter den Rippen, kaum Bauchfett',
+  'etwas zu schwer: Rippen unter etwas mehr Fett, Taille undeutlich', 'übergewichtig: Rippen schwer zu tasten, kaum Taille, runder Bauch',
+  'fettleibig: Rippen nicht tastbar, keine Taille, deutlicher Bauch', 'stark fettleibig: dicke Fettpolster, Bauch hängt'];
+function profileDetails(p) {
+  const n = p.pet, dog = speciesOf(p) === 'dog', seg = (key, opts, cur, label) => `<div class="seg" style="grid-template-columns:repeat(${opts.length},1fr);margin-top:8px" role="group" aria-label="${label}">
+    ${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-prof="${key}" data-v="${v}" data-p="${n}">${l}</button>`).join('')}</div>`;
+  const neut = p.neutered === true ? 'ja' : p.neutered === false ? 'nein' : '';
+  return `<div style="margin-top:12px">
+    ${seg('sex', dog ? [['m', 'Rüde'], ['f', 'Hündin']] : [['m', 'Kater'], ['f', 'Katze']], p.sex || '', 'Geschlecht')}
+    ${seg('neutered', [['ja', 'kastriert'], ['nein', 'nicht kastriert']], neut, 'Kastriert')}
+    ${seg('activity', [['traege', 'träge'], ['normal', 'normal'], ['aktiv', 'aktiv']], p.details ? p.activity : '', 'Aktivität')}
+    <div class="kv" style="margin-top:6px"><span>Geht auch nach draußen</span><button class="switch" role="switch" aria-checked="${!!p.outdoor}" data-prof="outdoor" data-p="${n}" aria-label="Geht auch nach draußen"></button></div>
+    <label for="birth${n}" style="font-weight:650;display:block;margin-top:6px">Geboren (Monat, ungefähr reicht)</label>
+    <input id="birth${n}" class="field" type="month" data-profin="birth" data-p="${n}" value="${p.birth || ''}" max="${isoDay().slice(0, 7)}">
+    ${p.age_m != null ? `<div class="muted" style="margin-top:4px">${Math.floor(p.age_m / 12)} Jahre${p.age_m % 12 ? ', ' + p.age_m % 12 + ' Monate' : ''}${p.age_m >= (dog ? 96 : 132) ? ' – Senior' : p.age_m < 12 ? ' – wächst noch' : ''}</div>` : ''}
+  </div>`;
+}
+// demo / after a change: the values the board derives from the profile (same formulas, KCAL block)
+function profDerive(a) {
+  const age = a.birth ? (() => { const [y, m] = a.birth.split('-').map(Number), d = new Date(); return (d.getFullYear() * 12 + d.getMonth()) - (y * 12 + m - 1); })() : -1;
+  const k = { species: speciesOf(a) === 'dog' ? 1 : 0, neutered: a.neutered === true ? 1 : a.neutered === false ? 0 : 2,
+    activity: { traege: 0, normal: 1, aktiv: 2 }[a.activity] ?? 1, outdoor: a.outdoor ? 1 : 0, bcs: a.bcs || 0, age_m: age, rib_mm: a.rib_mm || 0, leg_mm: a.leg_mm || 0 };
+  const id = kcalIdeal(a.weight_g, k), f10 = k.species === 0 ? kcalFat10(k.rib_mm, k.leg_mm) : -1;
+  Object.assign(a, { details: true, age_m: age >= 0 ? age : null, ideal_g: id, fat_pct: f10 >= 0 ? f10 / 10 : null,
+    factor_auto: kcalFactor(k, a.weight_g, id), goal_auto: kcalGoalAuto(a.weight_g, k) });
+  a.goal = a.goal_set || a.goal_auto;
+}
+async function saveProfile(pet, patch) {
+  try {
+    if (demo) { const a = petById(pet); Object.assign(a, patch); profDerive(a); demoRefresh(); }
+    else { mergePet(await api('/api/cat?pet=' + pet, Object.assign({ pet }, patch))); load(); }
+    toast('✓ Gespeichert'); render();
+  } catch (e) { toast(/^\d+$/.test(e.message) ? 'Senden fehlgeschlagen' : 'Abgelehnt: ' + e.message); }
 }
 function viewHealthSwitches() {
   return `<section class="card">
@@ -1258,7 +1328,31 @@ function viewWeight(p) {
     ${last ? `<div class="kv"><span>Zuletzt ${last.src & 2 ? 'gewogen' : 'auf dem Klo'}</span><b>${kgStr(last.weight_g)} · ${dayStr(last.day)}</b></div>` : ''}
     ${trend !== null ? `<div class="kv"><span>Seit 4 Wochen</span><b>${trend > 0 ? '+' : trend < 0 ? '−' : '±'}${Math.abs(trend).toLocaleString('de-DE')} g</b></div>` : ''}
     ${sparkline(days.slice(0, 60).reverse().map(d => d.weight_g))}
-    <div class="muted" style="margin-top:8px">Gewicht von Hand oder vom Katzenklo (über Home Assistant). Aus dem Gewicht rechnet der Napf das Tagesziel.</div>
+    <div class="muted" style="margin-top:8px">Gewicht von Hand oder vom Katzenklo (über Home Assistant).</div>
+  </section>
+  ${viewIdeal(p)}`;
+}
+// ideal weight: body condition score (feel ribs and waist) and, for cats, the feline BMI with a tape measure
+function viewIdeal(p) {
+  const n = p.pet, dog = speciesOf(p) === 'dog', w = p.weight_g, id = p.ideal_g || 0;
+  const diff = w && id ? Math.round((w - id) * 100 / id) : 0;
+  const state = !w ? '' : !p.bcs && p.fat_pct == null ? 'Noch nicht eingeschätzt' : diff >= 5 ? `${diff} % über dem Idealgewicht`
+    : diff <= -5 ? `${-diff} % unter dem Idealgewicht` : 'im Idealbereich';
+  return `<h2>Körperzustand und Idealgewicht</h2>
+  <section class="card" data-ideal="${n}">
+    <div class="muted" style="margin-bottom:6px">Mit der flachen Hand über die Seite streichen: Wie gut sind die Rippen zu fühlen, ist hinter den Rippen eine Taille? 5 ist ideal.</div>
+    <div class="chips" role="group" aria-label="Körperzustand 1 bis 9">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(b => `<button class="chip ${p.bcs === b ? 'on' : ''}" aria-pressed="${p.bcs === b}" data-prof="bcs" data-v="${b}" data-p="${n}">${b}</button>`).join('')}</div>
+    ${p.bcs ? `<div style="margin:6px 0"><b>${p.bcs}:</b> ${BCS[p.bcs]}</div>` : ''}
+    ${dog ? '' : `<details ${p.rib_mm ? 'open' : ''}><summary style="font-weight:650;padding:10px 0;min-height:44px">Genauer: messen (Feline BMI)</summary>
+      <div class="muted" style="margin-bottom:8px">Katze steht. <b>Brustumfang</b>: Maßband um den Brustkorb, wo er am breitesten ist (etwa eine Handbreit hinter den Vorderbeinen).
+        <b>Unterschenkel</b>: Hinterbein von der Kniescheibe bis zum Fersenhöcker. Daraus folgt der Körperfettanteil, ideal sind 15–30 %.</div>
+      <div class="grid3in"><label>Brustumfang (cm)<input class="field" inputmode="decimal" data-profin="rib_mm" data-p="${n}" value="${p.rib_mm ? (p.rib_mm / 10).toLocaleString('de-DE') : ''}"></label>
+        <label>Unterschenkel (cm)<input class="field" inputmode="decimal" data-profin="leg_mm" data-p="${n}" value="${p.leg_mm ? (p.leg_mm / 10).toLocaleString('de-DE') : ''}"></label></div>
+    </details>`}
+    ${w ? `<div class="kv"><span>Idealgewicht</span><b>${kgStr(id)}</b></div>
+    ${p.fat_pct != null ? `<div class="kv"><span>Körperfett (gemessen)</span><b>${p.fat_pct.toLocaleString('de-DE')} %</b></div>` : ''}
+    <div class="verdict"><span class="pill ${state === 'im Idealbereich' ? 'ok' : /über|unter/.test(state) ? 'warm' : 'off'}">${state}</span></div>` : '<div class="muted">Erst das Gewicht eintragen.</div>'}
+    <div class="muted" style="margin-top:6px">${p.fat_pct != null ? 'Idealgewicht aus der Messung (Magermasse bei 20 % Körperfett).' : p.bcs ? 'Idealgewicht aus dem Körperzustand: je Punkt über 5 etwa 10 % zu viel.' : ''} Einschätzung, keine Diagnose.</div>
   </section>`;
 }
 // food entry of a bowl at time t (as kcalAt), null = none
@@ -1305,6 +1399,21 @@ function nutrition(p) {
   r.days = Math.max(1, dayset.size);   // per day: over the days with meals (a partial today is not divided by 7)
   return r;
 }
+// how the goal comes about (profile details): resting energy at the ideal weight times the factor, with the reasons
+function goalExplain(p) {
+  const dog = speciesOf(p) === 'dog', f = p.factor_auto || 0, rer = Math.round(70 * Math.pow((p.ideal_g || 0) / 1000, 0.75));
+  const young = p.age_m != null && p.age_m < 12, lose = !young && p.ideal_g && p.ideal_g * 100 < p.weight_g * 95;
+  const why = young ? ['wächst noch'] : lose ? ['Abnehmen: langsam, etwa 1 % Gewicht pro Woche'] : [
+    p.neutered === false ? 'nicht kastriert' : 'kastriert', p.age_m != null && p.age_m >= (dog ? 96 : 132) ? 'Senior' : '',
+    p.activity === 'traege' ? 'träge' : p.activity === 'aktiv' ? 'aktiv' : '', !dog && p.outdoor ? 'Freigänger' : ''].filter(Boolean);
+  return `<div class="kv" style="margin-top:10px"><span>Ruhebedarf beim Idealgewicht ${kgStr(p.ideal_g || 0)}</span><b>${kc(rer)}</b></div>
+    <div class="kv"><span>× Faktor ${(f / 100).toLocaleString('de-DE')} <small class="muted">(${why.join(', ')})</small></span><b>${kc(p.goal_auto || 0)}</b></div>`;
+}
+// outdoor animals eat and go to the toilet elsewhere too: the feeder sees only part of it
+function outdoorNote(p, vc) {
+  if (!p.outdoor) return '';
+  return `<div class="muted" style="margin-top:6px">Geht nach draußen: Was ${esc(p.name)} dort frisst, sieht der Napf nicht. Die kcal am Napf sind eine Untergrenze${vc === 'warm' || vc === 'bad' ? ', „weniger als empfohlen“ kann täuschen' : ''}.</div>`;
+}
 function ampel(v, min) {
   if (!(v > 0)) return ['off', 'unbekannt'];
   return v >= min ? ['ok', 'reicht'] : v >= 0.9 * min ? ['warm', 'knapp'] : ['bad', 'zu wenig'];
@@ -1323,12 +1432,15 @@ function viewNutrition(p) {
     <div class="row"><span class="grow">Heute ${kc(kt)}${goal ? ' von ' + kc(goal) : ''}</span><b>${goal ? pctOf(kt, goal) + ' %' : ''}</b></div>
     ${goal ? kcalBar(kt, goal, 'Tagesziel ' + p.name) : ''}
     <div class="verdict"><span class="pill ${vc}">${esc(vt)}</span></div>
-    <label for="fac${p.pet}" style="display:block;margin-top:12px;font-weight:650">Aktivität</label>
+    ${outdoorNote(p, vc)}
+    ${p.details ? goalExplain(p) : `<label for="fac${p.pet}" style="display:block;margin-top:12px;font-weight:650">Aktivität</label>
     <select id="fac${p.pet}" class="field" data-pet="factor" data-p="${p.pet}">${fs.map(([v, l]) => `<option value="${v}" ${p.factor_pct === v ? 'selected' : ''}>${l} (× ${(v / 100).toLocaleString('de-DE')})</option>`).join('')}
       ${fs.some(([v]) => v === p.factor_pct) ? '' : `<option value="${p.factor_pct}" selected>eigener Faktor (× ${(p.factor_pct / 100).toLocaleString('de-DE')})</option>`}</select>
+    <div class="muted" style="margin-top:6px">Genauer wird es mit Geschlecht, Kastration, Alter, Aktivität und Körperzustand oben im Profil.</div>`}
     <label for="goal${p.pet}" style="display:block;margin-top:12px;font-weight:650">Tagesziel von Hand (kcal)</label>
-    <input id="goal${p.pet}" class="field" type="number" inputmode="numeric" min="0" max="9000" step="1" data-pet="goal" data-p="${p.pet}" value="${p.goal_set || ''}" placeholder="${calc || 'berechnet'}">
+    <input id="goal${p.pet}" class="field" type="number" inputmode="numeric" min="0" max="9000" step="1" data-pet="goal" data-p="${p.pet}" value="${p.goal_set || ''}" placeholder="${(p.details ? p.goal_auto : calc) || 'berechnet'}">
     <div class="muted" style="margin-top:8px">${p.goal_set ? `Ziel von Hand: ${kc(p.goal_set)}. Feld leeren für den berechneten Wert.`
+      : p.details ? 'Feld leer: das berechnete Ziel gilt. Richtwert – die Tierärztin weiß es genauer.'
       : calc ? `Berechnet: ${kc(calc)} am Tag (Ruhebedarf 70 × kg<sup>0,75</sup> × Faktor). Richtwert – die Tierärztin weiß es genauer.` : 'Mit dem Gewicht rechnet der Napf das Tagesziel aus.'}</div>
   </section>
   <h2>Nährwerte (7 Tage)</h2>
@@ -1359,6 +1471,7 @@ function viewLitter(p) {
   const rows = days.slice(0, 14).map(d => `<div class="kv"><span>${dayStr(d.day)}</span><b>${d.visits}×${d.urine || d.feces ? ` (${d.urine} Urin, ${d.feces} Kot)` : ''}${d.weight_g && d.src & 1 ? ' · ' + kgStr(d.weight_g) : ''}</b></div>`).join('');
   return `<h2>Katzenklo</h2>
   <section class="card" data-litter="${p.pet}">
+    ${p.outdoor ? '<div class="muted" style="margin-bottom:8px">Geht auch draußen aufs Klo: Die Besuche hier sind nicht alle.</div>' : ''}
     <div class="stats3" style="grid-template-columns:1fr 1fr">
       <div class="stat"><b>${today ? today.visits : 0}</b><span>Besuche heute</span></div>
       <div class="stat"><b>${(days.slice(0, 7).reduce((a, d) => a + d.visits, 0) / Math.min(7, days.length)).toLocaleString('de-DE', { maximumFractionDigits: 1 })}</b><span>Ø am Tag</span></div></div>
@@ -1713,7 +1826,7 @@ function mergePet(c) {
 }
 async function savePet(pet, patch) {
   try {
-    if (demo) { const a = petById(pet); Object.assign(a, patch); a.goal = a.goal_set || kcalGoal(a.weight_g, a.factor_pct); demoRefresh(); }
+    if (demo) { const a = petById(pet); Object.assign(a, patch); if (a.details) profDerive(a); a.goal = a.goal_set || (a.details ? a.goal_auto : kcalGoal(a.weight_g, a.factor_pct)); demoRefresh(); }
     else { mergePet(await api('/api/cat?pet=' + pet, Object.assign({ pet }, patch))); if (patch.species || patch.name) load(); }
     applyLook(); toast('✓ Gespeichert'); render();
   } catch (e) { toast('Senden fehlgeschlagen'); }
@@ -2078,6 +2191,14 @@ document.addEventListener('click', ev => {
     document.querySelectorAll('[data-newsp]').forEach(b => b.classList.toggle('on', b.dataset.newsp === newSpecies));
     const nm = document.getElementById('nm'); if (nm) nm.placeholder = defaultName(newSpecies); return;
   }
+  if (d.prof && d.p !== undefined) {   // profile details (sex, neutered, activity, outdoor, body condition score)
+    const a = petById(+d.p);
+    if (!a) return;
+    const v = d.v, k = d.prof;
+    const val = k === 'outdoor' ? !a.outdoor : k === 'neutered' ? v === 'ja' : k === 'bcs' ? (a.bcs === +v ? null : +v)
+      : k === 'sex' ? (a.sex === v ? null : v) : v;
+    saveProfile(+d.p, { [k]: val }); return;
+  }
   if (d.species && d.p !== undefined) { const p = petById(+d.p); if (p && d.species !== speciesOf(p)) savePet(+d.p, { species: d.species }); return; }
   if (d.fd !== undefined && (d.food !== undefined || d.fdel) && +d.fd !== curDev) {   // food lists of all feeders on the animal page
     curDev = +d.fd; store.set('dev', curDev); load();   // its state (one or two bowls) comes with the next answer
@@ -2313,6 +2434,13 @@ document.addEventListener('input', ev => {
   if (el.dataset && el.dataset.set === 'brightness') document.getElementById('brv').textContent = el.value + ' %';
 });
 document.addEventListener('change', ev => {
+  if (ev.target.dataset && ev.target.dataset.profin) {   // birth month, feline BMI in cm
+    const el = ev.target, k = el.dataset.profin, pet = +el.dataset.p;
+    if (k === 'birth') { saveProfile(pet, { birth: el.value || null }); return; }
+    const cm = parseFloat((el.value || '').replace(',', '.'));
+    if (el.value && !(cm > 0 && cm < (k === 'rib_mm' ? 150 : 60))) { toast('Bitte in cm eintragen'); return; }
+    saveProfile(pet, { [k]: el.value ? Math.round(cm * 10) : 0 }); return;
+  }
   if (ev.target.dataset && ev.target.dataset.mixsel !== undefined) {
     mixRows[+ev.target.dataset.mixsel].i = +ev.target.value; document.getElementById('mixsum').textContent = mixSummary(); return;
   }

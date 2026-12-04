@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "catlog.h"
+#include "kcal.h"
 
 #define PETS_MAX 4                 // animals
 #define PETS_FEEDERS CATLOG_DEVS   // feeders
@@ -116,6 +117,23 @@ uint32_t pets_version(void);        // changes on every change of profiles or fo
 uint16_t pets_kcal10_at(const feeder_food_t *f, int bowl, uint32_t t);   // food energy at time t (0 = unknown)
 uint16_t pets_food_kcal10(int dev, int bowl, uint32_t t);                 // same, from the stored list (no copy)
 uint32_t pets_goal(int pet);        // kcal per day (set by hand or computed; 0 = unknown)
+
+// Profile details (since 1.8.0, nvs2 "px<N>"; the 1.7.0 profile "t<N>" stays as it is): sex, neutered, birth, activity,
+// outdoor, body condition score and the feline BMI measurement. With details stored the goal comes from the ideal
+// weight (kcal.h kcal_goal_auto); a goal set by hand still wins. ext = false: animal without details (old factor).
+typedef struct {
+    uint8_t ext;                   // 1 = details stored
+    uint8_t sex;                   // 0 unknown, 1 male, 2 female
+    uint8_t neutered;              // 0 no, 1 yes, 2 unknown
+    uint8_t activity;              // 0 lazy, 1 normal, 2 active
+    uint8_t outdoor;               // goes outside too
+    uint8_t bcs;                   // 1..9, 0 = not judged
+    uint16_t birth_ym;             // year * 12 + month - 1, 0 = unknown
+    uint16_t rib_mm, leg_mm;       // feline BMI, 0 = not measured
+} pet_ext_t;
+void pets_ext_get(int pet, pet_ext_t *out);
+bool pets_ext_set(int pet, const pet_ext_t *in);
+void pets_profile_of(int pet, kcal_profile_t *out);   // for kcal_* (age from the clock)
 
 // Animal of a record (see the rules at the top); -1 = strange animal or unknown
 int pets_meal_pet(const catlog_entry_t *e);

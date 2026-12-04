@@ -18,6 +18,18 @@ int main(void)
     for (unsigned i = 0; i < sizeof w / sizeof w[0]; i++)
         for (unsigned j = 0; j < sizeof f / sizeof f[0]; j++)
             printf(",{\"w\":%d,\"f\":%d,\"goal\":%u}", w[i], f[j], (unsigned)kcal_goal((uint16_t)w[i], (uint8_t)f[j]));
+    // since 1.8.0: ideal weight, factor and goal from the profile (species x neutered x activity x outdoor x age x BCS x feline BMI)
+    const int pw[] = {0, 3900, 8000, 18000}, ages[] = {-1, 6, 60, 150}, bcs[] = {0, 3, 5, 7, 9};
+    const int meas[][2] = {{0, 0}, {420, 140}, {380, 160}, {900, 50}};
+    for (int sp = 0; sp < 2; sp++) for (int ne = 0; ne < 3; ne++) for (int ac = 0; ac < 3; ac++) for (int od = 0; od < 2; od++)
+    for (unsigned a = 0; a < 4; a++) for (unsigned b = 0; b < 5; b++) for (unsigned m = 0; m < 4; m++) for (unsigned i = 0; i < 4; i++) {
+        kcal_profile_t p = {.species = (uint8_t)sp, .neutered = (uint8_t)ne, .activity = (uint8_t)ac, .outdoor = (uint8_t)od,
+                            .bcs = (uint8_t)bcs[b], .age_m = (int16_t)ages[a], .rib_mm = (uint16_t)meas[m][0], .leg_mm = (uint16_t)meas[m][1]};
+        const uint16_t id = kcal_ideal_g((uint16_t)pw[i], &p);
+        printf(",{\"p\":[%d,%d,%d,%d,%d,%d,%d,%d],\"pw\":%d,\"fat10\":%d,\"ideal\":%u,\"fac\":%u,\"auto\":%u}", sp, ne, ac, od, bcs[b], ages[a],
+               meas[m][0], meas[m][1], pw[i], kcal_fat10(p.rib_mm, p.leg_mm), id, kcal_factor_pct(&p, (uint16_t)pw[i], id),
+               (unsigned)kcal_goal_auto((uint16_t)pw[i], &p));
+    }
     printf("]\n");
     return 0;
 }

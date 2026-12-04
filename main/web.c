@@ -638,6 +638,33 @@ static esp_err_t send_cat_pet(httpd_req_t *req, int pet)
     cJSON_AddNumberToObject(j, "factor_pct", p.factor_pct);
     cJSON_AddNumberToObject(j, "goal_set", p.goal_kcal);          // 0 = computed
     cJSON_AddNumberToObject(j, "goal", pets_goal(pet));
+    {   // profile details, ideal weight and the goal from them (since 1.8.0)
+        pet_ext_t x;
+        pets_ext_get(pet, &x);
+        kcal_profile_t k;
+        pets_profile_of(pet, &k);
+        static const char *const ACT[] = {"traege", "normal", "aktiv"};
+        cJSON_AddBoolToObject(j, "details", x.ext);
+        if (x.sex) cJSON_AddStringToObject(j, "sex", x.sex == 1 ? "m" : "f"); else cJSON_AddNullToObject(j, "sex");
+        if (x.ext && x.neutered < 2) cJSON_AddBoolToObject(j, "neutered", x.neutered); else cJSON_AddNullToObject(j, "neutered");
+        if (x.birth_ym) {
+            char b[8];
+            snprintf(b, sizeof b, "%04u-%02u", x.birth_ym / 12, x.birth_ym % 12 + 1);
+            cJSON_AddStringToObject(j, "birth", b);
+        } else cJSON_AddNullToObject(j, "birth");
+        cJSON_AddStringToObject(j, "activity", ACT[x.ext && x.activity < 3 ? x.activity : 1]);
+        cJSON_AddBoolToObject(j, "outdoor", x.outdoor);
+        if (x.bcs) cJSON_AddNumberToObject(j, "bcs", x.bcs); else cJSON_AddNullToObject(j, "bcs");
+        cJSON_AddNumberToObject(j, "rib_mm", x.rib_mm);
+        cJSON_AddNumberToObject(j, "leg_mm", x.leg_mm);
+        const uint16_t id = kcal_ideal_g(p.weight_g, &k);
+        const int f10 = k.species == 0 ? kcal_fat10(x.rib_mm, x.leg_mm) : -1;
+        cJSON_AddNumberToObject(j, "ideal_g", id);
+        if (f10 >= 0) cJSON_AddNumberToObject(j, "fat_pct", f10 / 10.0); else cJSON_AddNullToObject(j, "fat_pct");
+        cJSON_AddNumberToObject(j, "factor_auto", kcal_factor_pct(&k, p.weight_g, id));
+        cJSON_AddNumberToObject(j, "goal_auto", kcal_goal_auto(p.weight_g, &k));
+        if (k.age_m >= 0) cJSON_AddNumberToObject(j, "age_m", k.age_m); else cJSON_AddNullToObject(j, "age_m");
+    }
     cJSON *ch = cJSON_AddArrayToObject(j, "chips");
     catinfo_chip_t c[CATINFO_CHIPS];
     int n = catinfo_chips(c);
@@ -702,6 +729,46 @@ static esp_err_t h_cat_set(httpd_req_t *req)
         if (ok && fa) { ok = cJSON_IsNumber(fa); if (ok) p.factor_pct = (uint8_t)(fa->valuedouble < 0 ? 0 : fa->valuedouble > 255 ? 255 : fa->valuedouble); }
         if (ok && go) { ok = cJSON_IsNumber(go) && go->valuedouble >= 0 && go->valuedouble <= 9000; if (ok) p.goal_kcal = (uint16_t)go->valuedouble; }
         ok = ok && pets_set_profile(pet, p.species, p.weight_g, p.factor_pct, p.goal_kcal);
+    }
+    // profile details (since 1.8.0): sex "m"/"f"/null, neutered bool/null, birth "YYYY-MM"/null, activity, outdoor, bcs 1..9/null,
+    // rib_mm, leg_mm (0 = not measured)
+    static const char *const DK[] = {"sex", "neutered", "birth", "activity", "outdoor", "bcs", "rib_mm", "leg_mm"};
+    bool any = false;
+    for (size_t i = 0; in && i < sizeof DK / sizeof DK[0]; i++) any = any || cJSON_GetObjectItem(in, DK[i]);
+    if (ok && any) {
+        pet_ext_t x;
+        pets_ext_get(pet, &x);
+        if (!x.ext) { x.neutered = 2; x.activity = 1; }
+        cJSON *v;
+        if ((v = cJSON_GetObjectItem(in, "sex"))) {
+            if (cJSON_IsNull(v)) x.sex = 0;
+            else if (cJSON_IsString(v) && (!strcmp(v->valuestring, "m") || !strcmp(v->valuestring, "f"))) x.sex = v->valuestring[0] == 'm' ? 1 : 2;
+            else ok = false;
+        }
+        if (ok && (v = cJSON_GetObjectItem(in, "neutered"))) { if (cJSON_IsNull(v)) x.neutered = 2; else if (cJSON_IsBool(v)) x.neutered = cJSON_IsTrue(v); else ok = false; }
+        if (ok && (v = cJSON_GetObjectItem(in, "birth"))) {
+            unsigned y, m;
+            if (cJSON_IsNull(v) || (cJSON_IsString(v) && !v->valuestring[0])) x.birth_ym = 0;
+            else if (cJSON_IsString(v) && sscanf(v->valuestring, "%4u-%2u", &y, &m) == 2 && y >= 1980 && y <= 2100 && m >= 1 && m <= 12)
+                x.birth_ym = (uint16_t)(y * 12 + m - 1);
+            else ok = false;
+        }
+        if (ok && (v = cJSON_GetObjectItem(in, "activity"))) {
+            if (!cJSON_IsString(v)) ok = false;
+            else if (!strcmp(v->valuestring, "traege")) x.activity = 0;
+            else if (!strcmp(v->valuestring, "normal")) x.activity = 1;
+            else if (!strcmp(v->valuestring, "aktiv")) x.activity = 2;
+            else ok = false;
+        }
+        if (ok && (v = cJSON_GetObjectItem(in, "outdoor"))) { if (cJSON_IsBool(v)) x.outdoor = cJSON_IsTrue(v); else ok = false; }
+        if (ok && (v = cJSON_GetObjectItem(in, "bcs"))) {
+            if (cJSON_IsNull(v)) x.bcs = 0;
+            else if (cJSON_IsNumber(v) && v->valueint >= 1 && v->valueint <= 9 && v->valuedouble == v->valueint) x.bcs = (uint8_t)v->valueint;
+            else ok = false;
+        }
+        if (ok && (v = cJSON_GetObjectItem(in, "rib_mm"))) { if (cJSON_IsNumber(v) && v->valuedouble >= 0 && v->valuedouble <= 1500) x.rib_mm = (uint16_t)v->valuedouble; else ok = false; }
+        if (ok && (v = cJSON_GetObjectItem(in, "leg_mm"))) { if (cJSON_IsNumber(v) && v->valuedouble >= 0 && v->valuedouble <= 600) x.leg_mm = (uint16_t)v->valuedouble; else ok = false; }
+        ok = ok && pets_ext_set(pet, &x);
     }
     cJSON_Delete(in);
     if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Angaben ungueltig");

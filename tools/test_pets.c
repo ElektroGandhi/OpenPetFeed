@@ -69,7 +69,7 @@ void catlog_eaten10(const catlog_entry_t *e, int32_t *l10, int32_t *r10)
     *r10 = lroundf((e->r_from - e->r_to) * 10);
 }
 
-static void reboot(void) { memset(s_p, 0, sizeof s_p); memset(s_f, 0x55, sizeof s_f); pets_init(); }
+static void reboot(void) { memset(s_x_loaded, 0, sizeof s_x_loaded); memset(s_x, 0x55, sizeof s_x); memset(s_p, 0, sizeof s_p); memset(s_f, 0x55, sizeof s_f); pets_init(); }
 static pets_sort_t g_s[PETS_SORTS];
 static int sorts(void) { return pets_sorts_get(g_s); }
 static void fresh(void) { g_now_us += 61000000; }   // the summary cache times out after 60 s
@@ -435,6 +435,30 @@ int main(void)
     snprintf(g_name0, sizeof g_name0, "Mimi"); g_learned_pet = -9;
     pets_learn_chip(CHIP_AAYLA);
     CHECK(!strcmp(g_name0, "Mimi") && g_learned_pet == 0 && !memcmp(g_learned, CHIP_AAYLA, 7), "Chip anlernen mit Tier 1: Name bleibt, Chip gehoert Tier 1");
+    // profile details (1.8.0, nvs2 "px<N>"): stored, survive a restart, the goal comes from the ideal weight
+    {
+        g_mask |= 0x4;
+        pets_clear(2);
+        pets_set_profile(2, PET_CAT, 8000, 100, 0);
+        CHECK(pets_goal(2) == kcal_goal(8000, 100), "ohne Details: Ziel mit dem alten Faktor");
+        pet_ext_t x = {.sex = 1, .neutered = 1, .activity = 0, .outdoor = 1, .bcs = 7, .birth_ym = 2012 * 12 + 4};
+        CHECK(pets_ext_set(2, &x), "Details gespeichert");
+        reboot();
+        pet_ext_t y;
+        pets_ext_get(2, &y);
+        kcal_profile_t k;
+        pets_profile_of(2, &k);
+        const uint16_t id = kcal_ideal_g(8000, &k);
+        CHECK(y.ext && y.sex == 1 && y.bcs == 7 && y.outdoor && k.age_m > 160 && id == 6667 && kcal_factor_pct(&k, 8000, id) == 80 &&
+              pets_goal(2) == kcal_goal(6667, 80), "nach Neustart: BCS 7 -> Idealgewicht 6667 g, Abnehmziel 0,8 x Ruhebedarf");
+        pets_set_profile(2, PET_CAT, 8000, 100, 300);
+        CHECK(pets_goal(2) == 300, "Ziel von Hand hat Vorrang");
+        pet_ext_t bad = y; bad.bcs = 10;
+        CHECK(!pets_ext_set(2, &bad), "BCS 10 abgelehnt");
+        pets_clear(2);
+        pets_ext_get(2, &y);
+        CHECK(!y.ext && (reboot(), pets_ext_get(2, &y), !y.ext), "Tier geloescht: Details weg (auch nach Neustart)");
+    }
     CHECK(host_sem == 0, "alle Sperren freigegeben");
     printf(fails ? "%d Fehler\n" : "alles ok\n", fails);
     return fails ? 1 : 0;

@@ -301,6 +301,13 @@ static void publish_discovery_pet(esp_mqtt_client_handle_t c, int pet, bool gone
     disco(c, u, DN, "sensor", "litter_weight", "Gewicht (Klo)",
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.litter_weight_g | default(none) }}\",\"unit_of_measurement\":\"g\","
             "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"mdi:scale-bathroom\"", st));
+    // since 1.8.0: body weight (profile) and the ideal weight (body condition score or feline BMI)
+    disco(c, u, DN, "sensor", "weight", "Gewicht",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.weight_g | default(none) }}\",\"unit_of_measurement\":\"g\","
+            "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"mdi:weight\"", st));
+    disco(c, u, DN, "sensor", "ideal_weight", "Idealgewicht",
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.ideal_g | default(none) }}\",\"unit_of_measurement\":\"g\","
+            "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"mdi:target\"", st));
     disco(c, u, DN, "sensor", "litter_visits_today", "Klo-Besuche heute",
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.litter_visits_today | default(none) }}\",\"state_class\":\"measurement\","
             "\"icon\":\"mdi:toilet\"", st));
@@ -459,6 +466,16 @@ static char *pet_state_json(int pet)
     cJSON *j = cJSON_CreateObject();
     cJSON_AddNumberToObject(j, "g_today", pd->g10 / 10.0);
     cJSON_AddNumberToObject(j, "meals_today", pd->meals);
+    {   // since 1.8.0: weight and ideal weight
+        pet_t pp;
+        pets_get(pet, &pp);
+        if (pp.weight_g) {
+            kcal_profile_t k;
+            pets_profile_of(pet, &k);
+            cJSON_AddNumberToObject(j, "weight_g", pp.weight_g);
+            cJSON_AddNumberToObject(j, "ideal_g", kcal_ideal_g(pp.weight_g, &k));
+        }
+    }
     add_iso(j, "last_meal_iso", pd->last_t);
     if (pd->last_t && pd->last_dev >= 0) cJSON_AddNumberToObject(j, "last_feeder", pd->last_dev + 1);
     if (kcal_on()) {

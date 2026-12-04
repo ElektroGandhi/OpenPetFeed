@@ -6,3 +6,25 @@
 int32_t kcal_meal10(int32_t l10, int32_t r10, uint16_t kl10, uint16_t kr10);
 // Daily energy need in kcal: resting energy 70 * kg^0.75 (NRC 2006) times factor_pct / 100; 0 if the weight is unknown
 uint32_t kcal_goal(uint16_t weight_g, uint8_t factor_pct);
+
+// ---- since 1.8.0: ideal weight and the daily goal from the animal's profile (same formulas in the web app, KCAL block)
+typedef struct {
+    uint8_t species;       // 0 cat, 1 dog
+    uint8_t neutered;      // 0 no, 1 yes, 2 unknown (counts as neutered)
+    uint8_t activity;      // 0 lazy, 1 normal, 2 active
+    uint8_t outdoor;       // 1 = goes outside too (cats: +0.1)
+    uint8_t bcs;           // body condition score 1..9 (5 = ideal), 0 = not judged
+    int16_t age_m;         // age in months, -1 = unknown
+    uint16_t rib_mm;       // feline BMI: ribcage circumference behind the 9th rib (mm), 0 = not measured
+    uint16_t leg_mm;       // feline BMI: lower hind leg, knee to heel (mm), 0 = not measured
+} kcal_profile_t;
+// Body fat in % * 10 from the feline BMI (Hawthorne & Butterwick 2000): ((rib/0.7062) - leg) / 0.9156 - leg, cm;
+// -1 = not measured or implausible (outside 3..70 %)
+int kcal_fat10(uint16_t rib_mm, uint16_t leg_mm);
+// Ideal weight in g: cats with a measurement -> lean mass at 20 % body fat; else BCS (each point above 5 = 10 %
+// overweight); else the weight itself
+uint16_t kcal_ideal_g(uint16_t weight_g, const kcal_profile_t *p);
+// Factor * 100 for the resting energy at the ideal weight (WSAVA / NRC rules of thumb, see docs/KONZEPT_TIER_GESUNDHEIT.md)
+uint8_t kcal_factor_pct(const kcal_profile_t *p, uint16_t weight_g, uint16_t ideal_g);
+// Daily goal = 70 * ideal_kg^0.75 * factor; 0 if the weight is unknown
+uint32_t kcal_goal_auto(uint16_t weight_g, const kcal_profile_t *p);

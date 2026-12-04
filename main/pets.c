@@ -16,6 +16,8 @@
 #include "store2.h"
 
 static pet_t s_p[PETS_MAX];
+static pet_ext_t s_x[PETS_MAX];       // profile details (nvs2 "px<N>", since 1.8.0), read on first use
+static bool s_x_loaded[PETS_MAX];
 static feeder_food_t s_f[PETS_FEEDERS];   // 4 x 1280 B; the sorts have no copy in RAM (read on every call)
 static SemaphoreHandle_t s_lock, s_sum_lock;
 static uint32_t s_ver;
@@ -507,6 +509,10 @@ void pets_clear(int pet)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     defaults(&s_p[pet]);
     save_pet(pet);
+    char k[4] = {'p', 'x', (char)('0' + pet), 0};
+    store2_erase(k);
+    memset(&s_x[pet], 0, sizeof s_x[pet]);
+    s_x_loaded[pet] = true;
     xSemaphoreGive(s_lock);
 }
 
@@ -630,11 +636,69 @@ uint16_t pets_food_kcal10(int dev, int bowl, uint32_t t)
     return k;
 }
 
+void pets_ext_get(int pet, pet_ext_t *out)
+{
+    memset(out, 0, sizeof *out);
+    if (!valid(pet)) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (!s_x_loaded[pet]) {
+        char k[4] = {'p', 'x', (char)('0' + pet), 0};
+        size_t n = sizeof s_x[pet];
+        if (!store2_get(k, &s_x[pet], &n) || n != sizeof s_x[pet]) memset(&s_x[pet], 0, sizeof s_x[pet]);
+        s_x_loaded[pet] = true;
+    }
+    *out = s_x[pet];
+    xSemaphoreGive(s_lock);
+}
+
+bool pets_ext_set(int pet, const pet_ext_t *in)
+{
+    if (!valid(pet) || in->sex > 2 || in->neutered > 2 || in->activity > 2 || in->outdoor > 1 || in->bcs > 9) return false;
+    pet_ext_t x = *in;
+    x.ext = 1;
+    char k[4] = {'p', 'x', (char)('0' + pet), 0};
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    const bool ok = store2_set(k, &x, sizeof x);
+    if (ok) { s_x[pet] = x; s_x_loaded[pet] = true; s_ver++; }
+    xSemaphoreGive(s_lock);
+    return ok;
+}
+
+void pets_profile_of(int pet, kcal_profile_t *out)
+{
+    pet_t p;
+    pet_ext_t x;
+    pets_get(pet, &p);
+    pets_ext_get(pet, &x);
+    memset(out, 0, sizeof *out);
+    out->species = p.species;
+    out->neutered = x.ext ? x.neutered : 2;
+    out->activity = x.ext ? x.activity : 1;
+    out->outdoor = x.outdoor;
+    out->bcs = x.bcs;
+    out->rib_mm = x.rib_mm;
+    out->leg_mm = x.leg_mm;
+    out->age_m = -1;
+    if (x.birth_ym) {
+        const time_t now = time(NULL);
+        struct tm tm;
+        localtime_r(&now, &tm);
+        const int ym = (tm.tm_year + 1900) * 12 + tm.tm_mon;
+        if (ym >= x.birth_ym && ym - x.birth_ym < 600) out->age_m = (int16_t)(ym - x.birth_ym);
+    }
+}
+
 uint32_t pets_goal(int pet)
 {
     pet_t p;
     pets_get(pet, &p);
-    return p.goal_kcal ? p.goal_kcal : kcal_goal(p.weight_g, p.factor_pct);
+    if (p.goal_kcal) return p.goal_kcal;
+    pet_ext_t x;
+    pets_ext_get(pet, &x);
+    if (!x.ext) return kcal_goal(p.weight_g, p.factor_pct);   // animal without details: the old factor
+    kcal_profile_t k;
+    pets_profile_of(pet, &k);
+    return kcal_goal_auto(p.weight_g, &k);
 }
 
 static uint8_t pets_mask(void)

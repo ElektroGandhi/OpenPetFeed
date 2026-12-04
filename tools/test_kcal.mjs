@@ -4,11 +4,19 @@ const html = fs.readFileSync(new URL('../web/index.html', import.meta.url), 'utf
 const src = html.match(/KCAL-BEGIN[\s\S]*?\*\/([\s\S]*?)\/\* KCAL-END \*\//)[1];
 const eaten = e => Math.round((Math.max(0, e.l_from - e.l_to) + Math.max(0, e.r_from - e.r_to)) * 10) / 10;
 const eatenL = e => Math.max(0, e.l_from - e.l_to), eatenR = e => Math.max(0, e.r_from - e.r_to);
-const { kcalGoal, kcalAt, kcalOf, energyME } = new Function('eaten', 'eatenL', 'eatenR', src + '; return { kcalGoal, kcalAt, kcalOf, energyME };')(eaten, eatenL, eatenR);
+const { kcalGoal, kcalAt, kcalOf, energyME, kcalFat10, kcalIdeal, kcalFactor, kcalGoalAuto } = new Function('eaten', 'eatenL', 'eatenR', src + '; return { kcalGoal, kcalAt, kcalOf, energyME, kcalFat10, kcalIdeal, kcalFactor, kcalGoalAuto };')(eaten, eatenL, eatenR);
+let nprof = 0;
 const rows = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 let bad = 0, n = 0;
 for (const r of rows) {
   n++;
+  if ('auto' in r) {   // profile: ideal weight, factor, goal (board 1.8.0 = app 3.1)
+    nprof++;
+    const [species, neutered, activity, outdoor, bcs, age_m, rib_mm, leg_mm] = r.p, p = { species, neutered, activity, outdoor, bcs, age_m, rib_mm, leg_mm };
+    const id = kcalIdeal(r.pw, p), got = [kcalFat10(rib_mm, leg_mm), id, kcalFactor(p, r.pw, id), kcalGoalAuto(r.pw, p)];
+    if (got.join() !== [r.fat10, r.ideal, r.fac, r.auto].join()) { bad++; if (bad < 6) console.log(`FEHL Profil ${JSON.stringify(r)}: App ${got.join()}`); }
+    continue;
+  }
   if ('goal' in r) {
     const js = kcalGoal(r.w, r.f);
     if (js !== r.goal) { bad++; console.log(`FEHL Ziel ${r.w} g x ${r.f} %: Board ${r.goal}, App ${js}`); }
@@ -37,5 +45,5 @@ if (kcalOf(meal(9500), hist) !== null) { bad++; console.log('FEHL Futter 0 kcal 
 // FEDIAF: worked example from the web test, and refusal of impossible values
 const me = energyME(11, 5, 0.5, 2, 80), bad1 = energyME(60, 40, 5, 5, 10), bad2 = energyME(30, 10, NaN, 7, 9);
 if (me !== 86 || bad1 !== null || bad2 !== null) { bad++; console.log(`FEHL Energieformel: ${me}, ${bad1}, ${bad2}`); }
-console.log(bad ? `${bad} von ${n + 1} Abweichungen` : `OK   ${n} Fälle: Board und App rechnen gleich (kcal je Mahlzeit, Tagesziel), Futterverlauf je Napf und Energieformel ok`);
+console.log(bad ? `${bad} von ${n + 1} Abweichungen` : `OK   ${n} Fälle (davon ${nprof} Profile mit Idealgewicht und Faktor): Board und App rechnen gleich, Futterverlauf je Napf und Energieformel ok`);
 process.exit(bad ? 1 : 0);

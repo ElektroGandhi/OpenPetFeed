@@ -88,3 +88,18 @@ MQTT je Tier (Gerät „Milow“, Basis `opencatfeed/<id>/tierN`):
   `sensor` „Gewicht (Klo)“ (g, letzter Tageswert), „Klo-Besuche heute“.
 - Befehl `…/tierN/klo/set` ← JSON wie `POST /api/litter` (ohne `pet`); `weight_kg` wird auch angenommen. MQTT prüft enger
   (Gewicht bis 30 kg, Dauer bis 3600 s, Zeit höchstens 1 h voraus, `kind` nur als Text, retained wird ignoriert).
+
+## Nachtrag 3.1.0: Idealgewicht und Kalorienziel aus dem Profil
+
+Entscheidungen des Nutzers vom 04.12.2026: Idealgewicht über BCS und optional Feline BMI; Profil mit Geschlecht,
+Kastration, Alter, Aktivität und Freigang; Kalorienziel automatisch (Ziel von Hand hat Vorrang); alles als 3.1.0.
+
+Formeln (`main/kcal.c`, identisch in `web/index.html`, KCAL-Block; `tools/test_kcal.sh` vergleicht):
+- Feline BMI (Hawthorne und Butterwick 2000): Körperfett % = ((Brustumfang / 0,7062) − Unterschenkel) / 0,9156 −
+  Unterschenkel (cm); gültig 3–70 %. Idealgewicht = Gewicht × (100 − Fett) / 80 (Magermasse bei 20 % Fett).
+- Sonst BCS: Idealgewicht = Gewicht × 100 / (100 + (BCS − 5) × 10). Ohne beides: das Gewicht selbst.
+- Faktor: Katze kastriert 1,2 / nicht 1,4, Hund 1,6 / 1,8; Senior (Katze ab 11, Hund ab 8 Jahren) −0,1 / −0,2; träge −0,2,
+  aktiv +0,2 (Hund +0,4); Katze draußen +0,1; unter einem Jahr 2,5. Ab 5 % über dem Idealgewicht: Katze 0,8, Hund 1,0.
+  Grenzen 0,8…2,5.
+- Ziel = 70 × Idealgewicht(kg)^0,75 × Faktor.
+- Freigänger: kcal am Napf und Klo-Besuche sind eine Untergrenze; die App sagt das bei Ernährung und Katzenklo.

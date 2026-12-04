@@ -17,3 +17,46 @@ uint32_t kcal_goal(uint16_t weight_g, uint8_t factor_pct)
     double rer = 70.0 * pow(weight_g / 1000.0, 0.75);
     return (uint32_t)(rer * factor_pct / 100.0 + 0.5);
 }
+
+int kcal_fat10(uint16_t rib_mm, uint16_t leg_mm)
+{
+    if (!rib_mm || !leg_mm) return -1;
+    const double rc = rib_mm / 10.0, lim = leg_mm / 10.0;
+    const double bf = ((rc / 0.7062) - lim) / 0.9156 - lim;
+    if (bf < 3.0 || bf > 70.0) return -1;
+    return (int)(bf * 10.0 + 0.5);
+}
+
+uint16_t kcal_ideal_g(uint16_t weight_g, const kcal_profile_t *p)
+{
+    if (!weight_g) return 0;
+    const int f10 = p->species == 0 ? kcal_fat10(p->rib_mm, p->leg_mm) : -1;
+    double id = weight_g;
+    if (f10 >= 0) id = weight_g * (1000.0 - f10) / 800.0;                                  // lean mass at 20 % fat
+    else if (p->bcs >= 1 && p->bcs <= 9) id = weight_g * 100.0 / (100 + (p->bcs - 5) * 10);
+    id += 0.5;
+    return id > 65000 ? 65000 : (uint16_t)id;
+}
+
+uint8_t kcal_factor_pct(const kcal_profile_t *p, uint16_t weight_g, uint16_t ideal_g)
+{
+    const int dog = p->species == 1, young = p->age_m >= 0 && p->age_m < 12;
+    int f;
+    if (young) f = 250;                                                  // growing
+    else {
+        f = dog ? (p->neutered == 0 ? 180 : 160) : (p->neutered == 0 ? 140 : 120);
+        if (p->age_m >= (dog ? 96 : 132)) f -= dog ? 20 : 10;           // senior: dog from 8, cat from 11 years
+        if (p->activity == 0) f -= 20;
+        else if (p->activity == 2) f += dog ? 40 : 20;
+        if (!dog && p->outdoor) f += 10;
+        // 5 % or more above the ideal weight: lose slowly (resting energy at the ideal weight * 0.8 cat / 1.0 dog)
+        if (ideal_g && (uint32_t)ideal_g * 100u < (uint32_t)weight_g * 95u) f = dog ? 100 : 80;
+    }
+    return (uint8_t)(f < 80 ? 80 : f > 250 ? 250 : f);
+}
+
+uint32_t kcal_goal_auto(uint16_t weight_g, const kcal_profile_t *p)
+{
+    const uint16_t id = kcal_ideal_g(weight_g, p);
+    return kcal_goal(id, kcal_factor_pct(p, weight_g, id));
+}

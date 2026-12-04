@@ -45,6 +45,32 @@ const today = new Date(); const iso = `${today.getFullYear()}-${String(today.get
 check(s.pets[0].weight_g === 4500 && s.health['0'].litter[iso] && s.health['0'].litter[iso].weight_g === 4500 && s.health['0'].litter[iso].src === 2,
       'Gewicht 4,5 kg von Hand: Profil und Tageswert (Quelle „von Hand“) am Board');
 
+// Profil (3.1): Kater, kastriert, träge, Freigänger, geboren 2013-05, Körperzustand 7 -> Idealgewicht und Abnehmziel
+await pg.click('[data-prof="sex"][data-v="m"]'); await pg.waitForTimeout(600);
+await pg.click('[data-prof="neutered"][data-v="ja"]'); await pg.waitForTimeout(600);
+await pg.click('[data-prof="activity"][data-v="traege"]'); await pg.waitForTimeout(600);
+await pg.click('[data-prof="outdoor"]'); await pg.waitForTimeout(600);
+await pg.fill('#birth0', '2013-05'); await pg.press('#birth0', 'Tab'); await pg.waitForTimeout(700);
+await pg.click('[data-prof="bcs"][data-v="7"]'); await pg.waitForTimeout(900);
+s = await board();
+const pr = s.pets['0'];
+check(pr.details && pr.sex === 'm' && pr.neutered === true && pr.activity === 'traege' && pr.outdoor === true && pr.birth === '2013-05' && pr.bcs === 7,
+      `Profil am Board: Kater, kastriert, träge, draußen, 2013-05, BCS 7 (${JSON.stringify({ sex: pr.sex, n: pr.neutered, a: pr.activity, o: pr.outdoor, b: pr.birth, bcs: pr.bcs })})`);
+check(pr.ideal_g === 3750 && pr.factor_auto === 80 && pr.goal === 151, `BCS 7 bei 4,5 kg: Idealgewicht 3750 g, Abnehmfaktor 0,8, Ziel 151 kcal (${pr.ideal_g}, ${pr.factor_auto}, ${pr.goal})`);
+let it = (await pg.textContent('[data-ideal="0"]')).replace(/\s+/g, ' ');
+check(/3,75 kg/.test(it) && /20 % über dem Idealgewicht/.test(it) && /übergewichtig/.test(it), `Anzeige: Idealgewicht 3,75 kg, 20 % darüber, BCS-Beschreibung (${it.slice(0, 140)})`);
+t = await main();
+check(/Abnehmen/.test(t) && /151 kcal/.test(t) && /Untergrenze/.test(t) && /nicht alle/.test(t), 'Ernährung: Rechnung mit Abnehmfaktor, Freigänger-Hinweise bei kcal und Katzenklo');
+// genauer messen: Brustumfang 42 cm, Unterschenkel 14 cm -> 35,7 % Körperfett, Idealgewicht aus der Magermasse
+await pg.click('summary:has-text("messen")');
+await pg.fill('[data-profin="rib_mm"]', '42'); await pg.press('[data-profin="rib_mm"]', 'Tab'); await pg.waitForTimeout(700);
+await pg.fill('[data-profin="leg_mm"]', '14'); await pg.press('[data-profin="leg_mm"]', 'Tab'); await pg.waitForTimeout(900);
+s = await board();
+it = (await pg.textContent('[data-ideal="0"]')).replace(/\s+/g, ' ');
+check(s.pets['0'].fat_pct === 35.7 && s.pets['0'].ideal_g === 3617 && /35,7 %/.test(it) && /3,62 kg/.test(it), `Feline BMI: 35,7 % Fett, Idealgewicht 3617 g (${s.pets['0'].fat_pct}, ${s.pets['0'].ideal_g})`);
+await pg.click('[data-prof="bcs"][data-v="7"]'); await pg.waitForTimeout(800);
+check((await board()).pets['0'].bcs === null, 'BCS nochmal antippen: wieder offen');
+
 // Sorte mit Packungsangaben: kcal aus den Bestandteilen, Zusatzstoff Taurin, eingefüllt mit Bestandteilen und Bezug
 await pg.click('[data-food="0"] >> nth=0'); await pg.waitForTimeout(300);
 await pg.fill('#fn', 'Trocken Test');

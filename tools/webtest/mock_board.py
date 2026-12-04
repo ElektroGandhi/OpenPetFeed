@@ -99,11 +99,37 @@ def kcal10_at(dev, bowl, t):   # pets_kcal10_at: before the first entry the firs
         if i == 0 or f['since'] <= t: k = round(f['kcal'] * 10)
         else: break
     return k
+def kgoal(wg, f):
+    return int(70 * (wg / 1000) ** 0.75 * f / 100 + 0.5) if wg and f else 0
+def prof(x):   # main/kcal.c: ideal weight, factor, goal from the profile details (firmware 1.8.0)
+    d = x.get('det') or {}
+    age = -1
+    if d.get('birth'):
+        y, m = map(int, d['birth'].split('-')); t = datetime.date.today(); age = (t.year * 12 + t.month - 1) - (y * 12 + m - 1)
+    dog, w = x['species'] == 'dog', x['weight_g']
+    rib, leg = d.get('rib_mm', 0), d.get('leg_mm', 0)
+    f10 = -1
+    if not dog and rib and leg:
+        bf = ((rib / 10 / 0.7062) - leg / 10) / 0.9156 - leg / 10
+        f10 = -1 if bf < 3 or bf > 70 else int(bf * 10 + 0.5)
+    ideal = w
+    if f10 >= 0: ideal = w * (1000 - f10) / 800
+    elif d.get('bcs'): ideal = w * 100 / (100 + (d['bcs'] - 5) * 10)
+    ideal = min(65000, int(ideal + 0.5)) if w else 0
+    neu = {True: 1, False: 0}.get(d.get('neutered'), 2); act = {'traege': 0, 'normal': 1, 'aktiv': 2}[d.get('activity', 'normal')]
+    if 0 <= age < 12: f = 250
+    else:
+        f = (180 if neu == 0 else 160) if dog else (140 if neu == 0 else 120)
+        if age >= (96 if dog else 132): f -= 20 if dog else 10
+        f += -20 if act == 0 else (40 if dog else 20) if act == 2 else 0
+        if not dog and d.get('outdoor'): f += 10
+        if ideal and ideal * 100 < w * 95: f = 100 if dog else 80
+    f = max(80, min(250, f))
+    return {'ideal_g': ideal, 'fat_pct': f10 / 10 if f10 >= 0 else None, 'factor_auto': f, 'goal_auto': kgoal(ideal, f), 'age_m': age if age >= 0 else None}
 def goal(p):
     x = PETS[p]
     if x['goal_set']: return x['goal_set']
-    w = x['weight_g'] / 1000
-    return int(70 * w ** 0.75 * x['factor_pct'] / 100 + 0.5) if w and x['factor_pct'] else 0
+    return prof(x)['goal_auto'] if x.get('det') else kgoal(x['weight_g'], x['factor_pct'])
 def summary():   # pets_summary: 14 days, today's figures per animal and feeder
     t = int(time.time()); T0 = today0()
     pets = {p: {'g10': 0, 'meals': 0, 'last_t': 0, 'last_dev': -1, 'kcal10': 0, 'known': True} for p in PETS if exists(p)}
@@ -128,7 +154,12 @@ def cat(p):
     x = PETS.get(p) or {**NEW_PET(), 'factor_pct': 0}
     return {'pet': p, 'name': x['name'], 'photo': bool(x['jpg']), 'thumb': bool(x['thumb']), 'v': board['v'], 'jpg_max': 40960,
             'species': x['species'], 'weight_g': x['weight_g'], 'factor_pct': x['factor_pct'], 'goal_set': x['goal_set'],
-            'goal': goal(p) if p in PETS else 0, 'chips': [c['chip'] for c in CHIPS if c['pet'] == p]}
+            'goal': goal(p) if p in PETS else 0, 'chips': [c['chip'] for c in CHIPS if c['pet'] == p],
+            **details_out(x)}
+def details_out(x):
+    d = x.get('det') or {}
+    return {'details': bool(d), 'sex': d.get('sex'), 'neutered': d.get('neutered'), 'birth': d.get('birth'), 'activity': d.get('activity', 'normal'),
+            'outdoor': bool(d.get('outdoor')), 'bcs': d.get('bcs'), 'rib_mm': d.get('rib_mm', 0), 'leg_mm': d.get('leg_mm', 0), **prof(x)}
 def state(dev):
     pets, devs = summary()
     kon = SETTINGS['kcal_on']
@@ -233,6 +264,18 @@ class H(http.server.BaseHTTPRequestHandler):
                 if k in j:
                     if not (isinstance(j[k], (int, float)) and 0 <= j[k] <= hi): return bad()
                     x[k] = int(j[k]); board['log'].append(k)
+            DK = ('sex', 'neutered', 'birth', 'activity', 'outdoor', 'bcs', 'rib_mm', 'leg_mm')
+            if any(k in j for k in DK):   # profile details (1.8.0), checked like web.c
+                d = dict(x.get('det') or {'neutered': None, 'activity': 'normal'})
+                ok = (j.get('sex', 'm') in ('m', 'f', None) and j.get('neutered', True) in (True, False, None)
+                      and j.get('activity', 'normal') in ('traege', 'normal', 'aktiv') and isinstance(j.get('outdoor', False), bool)
+                      and (j.get('bcs') is None or (isinstance(j['bcs'], int) and 1 <= j['bcs'] <= 9))
+                      and all(isinstance(j.get(k, 0), int) and 0 <= j.get(k, 0) <= m for k, m in (('rib_mm', 1500), ('leg_mm', 600))))
+                b = j.get('birth')
+                if b not in (None, '') and not (isinstance(b, str) and len(b) == 7 and b[4] == '-' and 1 <= int(b[5:]) <= 12): ok = False
+                if not ok: return bad()
+                d.update({k: j[k] for k in DK if k in j}); d['birth'] = d.get('birth') or None
+                x['det'] = d; board['log'].append('details')
             if 'food' in j: return bad()   # 1.4.x had the food on the animal; since 1.5.0 /api/food
             board['v'] += 1; return self.send(200, cat(pet))
         if p == '/api/pet/delete':
