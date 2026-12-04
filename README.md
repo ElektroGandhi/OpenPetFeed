@@ -7,7 +7,7 @@ Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub
 
 <p align="center">
 <img alt="Version" src="https://img.shields.io/badge/Version-3.2.0-e8873a">
-<img alt="Status" src="https://img.shields.io/badge/Status-gedruckt%20%26%20l%C3%A4uft-2fa592">
+<img alt="Status" src="https://img.shields.io/badge/Status-Prototyp%2C%20l%C3%A4uft%20bei%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/Cloud-keine-2fa592">
@@ -22,9 +22,16 @@ Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub
 
 ![Milow mit Display-Sonnenbrille und die App auf dem Handy](docs/bilder/titelbild.png)
 
+> **Projektstand (Dezember 2026): Prototyp, der für uns reicht.**
+> - **Software:** Firmware und App laufen bei Milow jeden Tag und können alles, was wir brauchen. Neue Versionen gibt es
+>   ab und zu, aber ohne Fahrplan.
+> - **Gehäuse:** ein **erster Entwurf**, der so nicht wirklich funktioniert: Er hält nur mit Kleber. Für ein echtes
+>   Release müsste er überarbeitet werden. Das haben wir voraussichtlich nicht vor, denn unser Prototyp genügt uns.
+>   Wer das Gehäuse verbessern möchte, ist herzlich willkommen ([Gehäuse-README](hardware/gehaeuse/README.md)).
+
 ## So sieht er in echt aus
 
-Gedruckt, zusammengesteckt, aufgestellt: Milow auf dem Nachttisch. Das Display ist die Sonnenbrille, die Augen laufen
+Gedruckt, zusammengeklebt, aufgestellt: Milow auf dem Nachttisch. Das Display ist die Sonnenbrille, die Augen laufen
 auf dem Board.
 
 <p align="center">
@@ -77,7 +84,7 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 | 🔄 **Updates ohne Kabel** | Neue Firmware per WLAN aus der App oder von der SD-Karte. Startet sie nicht sauber, kehrt der Napf von selbst zur alten zurück. |
 | 💾 **SD-Karte** | Auf Wunsch landet der ganze Verlauf zusätzlich auf einer microSD-Karte – dann geht nie etwas verloren. Das Tagebuch mit seinen Fotos liegt nur dort. |
 | 🧹 **SD-Karte formatieren** | Direkt aus der App (Einstellungen → Speicher, zweimal tippen): FAT32 mit dem neutralen Namen „OPENCATFEED“. |
-| 🖨️ **Zum Nachdrucken** | Unten feine Details per AMS (Schnauze, Nase, Pfoten, Schwanz), darüber große einfarbige Steckteile. Kein Druck dauert länger als 11 h. Gedacht ist: alles rastet oder steckt. Beim ersten Druck musste trotzdem viel geklebt werden – das Gehäuse ist ein Provisorium (siehe [Ehrlicher Stand](#ehrlicher-stand)). |
+| 🖨️ **Zum Nachdrucken** | Unten feine Details per AMS (Schnauze, Nase, Pfoten, Schwanz), darüber große einfarbige Steckteile. Kein Druck dauert länger als 11 h. Gedacht ist: alles rastet oder steckt. Beim ersten Druck musste trotzdem viel geklebt werden – das Gehäuse ist ein erster Entwurf, der nur mit Kleber hält (siehe [Ehrlicher Stand](#ehrlicher-stand)). |
 
 ## So funktioniert's
 
@@ -135,7 +142,7 @@ Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
-- ✅ **Firmware 1.8.0 (3.1.0) läuft auf dem echten Board** seit 04.12.2026, per WLAN: Milows Profil, Erkrankungen
+- ✅ **Firmware 1.8.1 (3.2.0) läuft auf dem echten Board** seit 04.12.2026, per WLAN (1.8.1 bringt nur die Tier-Seite mit Gesundheitsprofil): Milows Profil, Erkrankungen
   und ein Medikament „bei Bedarf“ eingetragen, alle Werte in Home Assistant; mit SD-Karte rund 50 KB frei (1.7.0 mit
   Karte: Tiefstwert 6,7 KB, einmal hängen geblieben – seitdem kleinere Display-Puffer und Neustart bei Hängern). Mit 1.5.0 (2.1.0) wurden Milow, sein Chip, Gewicht, Futter, Einstellungen und alle
   235 Verlaufseinträge übernommen. Der erste Bau blieb beim Start hängen (LVGL-Speicher, siehe docs/LEARNINGS.md); seitdem startet das Board
@@ -146,10 +153,14 @@ Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 - ✅ **Firmware 1.3.1 läuft auf dem echten Board**, installiert per WLAN mit automatischem Rückfall. Der Napf meldet
   Milows Chipnummer bei jeder Mahlzeit. Dazu viele Tests ohne Board (Display-Simulator, Web-App, MQTT, Statistik,
   Fotospeicher, Gehäuse-Wandstärken, Rastverbindungen, Stützen im G-Code).
-- 🧪 SD-Karte (auch Tagebuch und Formatieren) und große Schale sind am echten Napf noch ungetestet.
-- 🖨️ **Das Gehäuse (1.4.3) ist gedruckt und zusammengebaut – als Provisorium:** Milow steht, die Augen laufen (Fotos
-  oben). Beim Zusammenbau mussten Stifte abgeschnitten und vieles geklebt werden, einige Teile kamen schon gebrochen
-  aus dem Drucker. Wer das Gehäuse verbessern möchte, ist herzlich willkommen ([Gehäuse-README](hardware/gehaeuse/README.md)). Seit 1.5.0 besteht der USB-Einsatz aus zwei Halbschalen (die alte Kassette brach); die sind noch nicht gedruckt.
+- ✅ **SD-Karte steckt im echten Board** (seit 04.12.2026, 59 GB, Tagebuch und Klo-Protokoll bereit). 🧪 Formatieren aus der App
+  und die große Schale sind am echten Napf noch ungetestet.
+- 🖨️ **Das Gehäuse ist ein erster Entwurf und funktioniert so nicht wirklich.** Gedruckt und zusammengebaut (1.4.3)
+  hält es nur mit Kleber: Stifte mussten abgeschnitten werden, Steck- und Rastverbindungen greifen nicht wie geplant,
+  einige Teile kamen schon gebrochen aus dem Drucker. Milow steht trotzdem, die Augen laufen (Fotos oben). Für ein
+  echtes Release müsste das Gehäuse überarbeitet werden; das ist nicht geplant. Verbesserungen sind herzlich willkommen
+  ([Gehäuse-README](hardware/gehaeuse/README.md)). Seit 1.5.0 besteht der USB-Einsatz aus zwei Halbschalen, seit 3.1.1
+  mit Anschlag hinter der Platine; gedruckt sind sie noch nicht.
 - ❓ Zielgewicht und Schließverzögerung werden gesendet; ob der Napf darauf reagiert, ist noch nicht geprüft.
 
 Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).

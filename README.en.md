@@ -7,7 +7,7 @@ The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with 
 
 <p align="center">
 <img alt="Version" src="https://img.shields.io/badge/version-3.2.0-e8873a">
-<img alt="Status" src="https://img.shields.io/badge/status-printed%20%26%20running-2fa592">
+<img alt="Status" src="https://img.shields.io/badge/status-prototype%2C%20runs%20for%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/cloud-none-2fa592">
@@ -22,9 +22,16 @@ The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with 
 
 ![Milow with display sunglasses and the app on a phone](docs/bilder/titelbild.png)
 
+> **Project status (December 2026): a prototype that is good enough for us.**
+> - **Software:** firmware and app run for Milow every day and do everything we need. New versions come now and then,
+>   but without a roadmap.
+> - **Case:** a **first draft** that does not really work as designed: it only holds together with glue. A real
+>   release would need a reworked case. We most likely won't do that, because our prototype is enough for us.
+>   Anyone who wants to improve the case is very welcome ([case README](hardware/gehaeuse/README.md), German).
+
 ## In real life
 
-Printed, snapped together, set up: Milow on the bedside table. The display is the sunglasses; the eyes run on the board.
+Printed, glued together, set up: Milow on the bedside table. The display is the sunglasses; the eyes run on the board.
 
 <p align="center">
 <img src="docs/bilder/foto_portrait.jpg" width="31%" alt="Milow from the front, eyes on the display">
@@ -132,7 +139,7 @@ behind the gear. All display pictures come from the simulator running the real U
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- ✅ **Firmware 1.8.0 (3.1.0) runs on the real board** since 2026-12-04, installed over Wi-Fi: Milow's profile,
+- ✅ **Firmware 1.8.1 (3.2.0) runs on the real board** since 2026-12-04, installed over Wi-Fi (1.8.1 only adds the health profile on the animal page): Milow's profile,
   conditions and an "as needed" medication entered, all values in Home Assistant; with the SD card about 50 KB of RAM
   free (1.7.0 with the card: lowest 6.7 KB, it hung once – since then smaller display buffers and a restart on hangs). With 1.5.0 (2.1.0) Milow, his chip, weight, food, settings and all 235 history
   entries were taken over. The first
@@ -144,10 +151,13 @@ behind the gear. All display pictures come from the simulator running the real U
 - ✅ **Firmware 1.3.1 runs on the real board**, installed over Wi-Fi with automatic rollback. The feeder reports
   Milow's microchip with every meal. Plus many tests without a board (display simulator, web app, MQTT, statistics,
   photo storage, case wall thickness, snap fits, supports in the G-code).
-- 🧪 SD card (including diary and formatting) and big bowl are untested on the real feeder.
-- 🖨️ **The case (1.4.3) is printed and assembled – as a provisional solution:** Milow stands, the eyes run (photos
-  above). During assembly pins had to be cut off and a lot had to be glued; some parts came out of the printer already
-  broken. Anyone who wants to improve the case is very welcome ([case README](hardware/gehaeuse/README.md), German). Since 1.5.0 the USB insert is made of two half-shells (the old cassette broke); they have not been printed yet.
+- ✅ **SD card is in the real board** (since 2026-12-04, 59 GB, diary and litter log ready). 🧪 Formatting from the app
+  and the big bowl are still untested on the real feeder.
+- 🖨️ **The case is a first draft and does not really work as designed.** Printed and assembled (1.4.3), it only
+  holds together with glue: pins had to be cut off, plug-in and snap fits do not grip as planned, some parts came out
+  of the printer already broken. Milow stands anyway and the eyes run (photos above). A real release would need a
+  reworked case; that is not planned. Improvements are very welcome ([case README](hardware/gehaeuse/README.md),
+  German). Since 1.5.0 the USB insert is two half-shells, since 3.1.1 with a stop behind the board; not printed yet.
 - ❓ Target weight and lid close delay are sent; whether the feeder reacts has not been tested.
 
 Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).

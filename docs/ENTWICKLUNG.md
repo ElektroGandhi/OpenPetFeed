@@ -45,10 +45,16 @@
 
 ## Nächste Schritte
 
-0. Firmware 1.8.0 (3.1.0) läuft auf dem Board (04.12.2026, per WLAN, nach 5 min stabil, rund 50 KB frei mit SD-Karte).
+> **Projektstand 04.12.2026:** Die Software hat einen Stand erreicht, der im Alltag voll reicht; neue Versionen kommen
+> ab und zu, ohne Fahrplan. Das Gehäuse ist ein erster Entwurf, der nur mit Kleber hält; eine Überarbeitung ist nicht
+> geplant. Die Liste unten sammelt offene Prüfungen und Ideen, sie ist **kein Fahrplan**.
+
+0. Firmware 1.8.1 (3.2.0) läuft auf dem Board (04.12.2026, per WLAN, nach 5 min stabil, 50 KB frei, Tiefstwert 20 KB;
+   nur die App ist neu: Gesundheitsprofil auf der Tier-Seite). Das Katzenklo (Neakasa M1) meldet seine Besuche über eine
+   Home-Assistant-Automation an `…/tier1/klo/set`.
+   Davor 1.8.0 (3.1.0, 04.12.2026, per WLAN, nach 5 min stabil, rund 50 KB frei mit SD-Karte).
    1.7.0 blieb mit eingelegter Karte einmal stehen (Tiefstwert 6,7 KB); seit 1.8.0 Display-Puffer 20 Zeilen und
-   Neustart bei Hängern (`/api/storage` → `reset`). Beobachten: `reset` und `heap_low`. Offen: BCS und Geburtsjahr für
-   Milow, Neakasa-Anbindung in HA.
+   Neustart bei Hängern (`/api/storage` → `reset`). Beobachten: `reset` und `heap_low`. Offen: BCS für Milow.
    Vorher: Firmware 1.7.0 (3.0.0) lief auf dem Board (03.12.2026, per WLAN, nach 5 min stabil): Milow (Chip, Gewicht,
    Ziel), 240 Einträge, „Meine Sorten“ (ids 1, 2) und Futterverlauf übernommen, `nvs2` angelegt (56 Einträge), App-Schalter
    „an“, Home Assistant zeigt „Gewicht (Klo)“ und „Klo-Besuche heute“. Frei rund 55 KB (1.6.0: 65 KB), Tiefstwert 26,6 KB.
