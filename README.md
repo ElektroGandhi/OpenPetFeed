@@ -135,9 +135,9 @@ Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
-- ✅ **Firmware 1.7.0 (3.0.0) läuft auf dem echten Board** seit 03.12.2026, per WLAN: der zweite Speicherbereich
-  wurde angelegt, Milow, „Meine Sorten“ und Futterverlauf übernommen, die neuen Werte erscheinen in Home Assistant;
-  rund 55 KB Arbeitsspeicher frei. Mit 1.5.0 (2.1.0) wurden Milow, sein Chip, Gewicht, Futter, Einstellungen und alle
+- ✅ **Firmware 1.8.0 (3.1.0) läuft auf dem echten Board** seit 04.12.2026, per WLAN: Milows Profil, Erkrankungen
+  und ein Medikament „bei Bedarf“ eingetragen, alle Werte in Home Assistant; mit SD-Karte rund 50 KB frei (1.7.0 mit
+  Karte: Tiefstwert 6,7 KB, einmal hängen geblieben – seitdem kleinere Display-Puffer und Neustart bei Hängern). Mit 1.5.0 (2.1.0) wurden Milow, sein Chip, Gewicht, Futter, Einstellungen und alle
   235 Verlaufseinträge übernommen. Der erste Bau blieb beim Start hängen (LVGL-Speicher, siehe docs/LEARNINGS.md); seitdem startet das Board
   in so einem Fall neu und fällt von selbst auf die alte Version zurück.
 - ✅ **Firmware 1.4.0 (2.0.0)** lief vorher auf dem Board; Verlauf, Kopplung und Name

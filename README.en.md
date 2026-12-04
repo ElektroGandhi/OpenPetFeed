@@ -132,9 +132,9 @@ behind the gear. All display pictures come from the simulator running the real U
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- ✅ **Firmware 1.7.0 (3.0.0) runs on the real board** since 2026-12-03, installed over Wi-Fi: the second storage
-  area was created, Milow, own sorts and food history were taken over, the new values show up in Home Assistant;
-  about 55 KB of RAM free. With 1.5.0 (2.1.0) Milow, his chip, weight, food, settings and all 235 history
+- ✅ **Firmware 1.8.0 (3.1.0) runs on the real board** since 2026-12-04, installed over Wi-Fi: Milow's profile,
+  conditions and an "as needed" medication entered, all values in Home Assistant; with the SD card about 50 KB of RAM
+  free (1.7.0 with the card: lowest 6.7 KB, it hung once – since then smaller display buffers and a restart on hangs). With 1.5.0 (2.1.0) Milow, his chip, weight, food, settings and all 235 history
   entries were taken over. The first
   build froze at start-up (LVGL memory, see docs/LEARNINGS.md); since then the board restarts in such a case and
   rolls back to the previous version by itself.

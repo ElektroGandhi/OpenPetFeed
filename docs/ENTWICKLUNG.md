@@ -45,7 +45,11 @@
 
 ## Nächste Schritte
 
-0. Firmware 1.7.0 (3.0.0) läuft auf dem Board (03.12.2026, per WLAN, nach 5 min stabil): Milow (Chip, Gewicht,
+0. Firmware 1.8.0 (3.1.0) läuft auf dem Board (04.12.2026, per WLAN, nach 5 min stabil, rund 50 KB frei mit SD-Karte).
+   1.7.0 blieb mit eingelegter Karte einmal stehen (Tiefstwert 6,7 KB); seit 1.8.0 Display-Puffer 20 Zeilen und
+   Neustart bei Hängern (`/api/storage` → `reset`). Beobachten: `reset` und `heap_low`. Offen: BCS und Geburtsjahr für
+   Milow, Neakasa-Anbindung in HA.
+   Vorher: Firmware 1.7.0 (3.0.0) lief auf dem Board (03.12.2026, per WLAN, nach 5 min stabil): Milow (Chip, Gewicht,
    Ziel), 240 Einträge, „Meine Sorten“ (ids 1, 2) und Futterverlauf übernommen, `nvs2` angelegt (56 Einträge), App-Schalter
    „an“, Home Assistant zeigt „Gewicht (Klo)“ und „Klo-Besuche heute“. Frei rund 55 KB (1.6.0: 65 KB), Tiefstwert 26,6 KB.
    Offen am Gerät: „Chip anlernen“ am echten Napf, App-Schalter aus/an, mit SD-Karte Tagebuch, Foto, Gabe, Formatieren.

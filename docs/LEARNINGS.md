@@ -5,8 +5,8 @@ Was geprüft ist und was nicht, steht in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 
 ## Stand
 
-- Gehäuse 1.4.3 (USB-Einsatz seit 1.5.0 zweiteilig, noch nicht gedruckt). Auf dem Board läuft Firmware 1.7.0
-  (App 3.0.0).
+- Gehäuse 1.4.3 (USB-Einsatz seit 1.5.0 zweiteilig, noch nicht gedruckt). Auf dem Board läuft Firmware 1.8.0
+  (App 3.1.0).
 - 1.4.3 wurde gedruckt, zusammengebaut und läuft (30.11.2026, Fotos im README). Vorher (1.4.1) brachen die Bügel ab;
   daraus wurden in 1.4.2 eigene Steckteile. Die Testliste unten ist damit nur teilweise ausgewertet.
 - **Das Gehäuse ist ein Provisorium** (Nutzer, 03.12.2026): Stifte mussten abgeschnitten und vieles geklebt werden,
@@ -164,3 +164,10 @@ Die Arbeits-Historie wird nicht veröffentlicht. Sie enthält eine private Maila
   Die Waveshare-Firmware gibt es beim Hersteller.
 - Boot-Mitschnitte aus `captures/` (enthielten WLAN-Daten). Gelöscht.
 - Bau-Zwischenstände (`build/`, `out/`, Caches). Sie lassen sich aus dem Repo neu erzeugen.
+
+## 3.1.0: Lehren
+
+- Eine eingelegte SD-Karte kostet dauerhaft Arbeitsspeicher (FAT-Puffer). Mit Karte fiel 1.7.0 auf 6,7 KB und blieb
+  stehen, ohne neu zu starten: Der Task-Watchdog meldete nur. Seit 1.8.0 startet er nach 20 s neu, die Funk-Schleife
+  ist angemeldet, und die Display-Puffer sind halb so groß (20 Zeilen, rund 20 KB mehr frei).
+- Beim Futter eintragen nach „seit wann“ fragen: Ein Eintrag „ab jetzt“ lässt die 7-Tage-Nährwerte leer.
