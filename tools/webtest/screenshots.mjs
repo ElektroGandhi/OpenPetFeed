@@ -24,9 +24,13 @@ for (const scheme of ['light', 'dark']) {
     await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
     await pg.screenshot({ path: `${outdir}/${scheme}-${tab}.png` });
     if (tab === 'tier') {   // the health part further down: nutrition (FEDIAF), litter box, medication, diary
-      await pg.evaluate(() => { const n = document.querySelector('[data-nutri]'); if (n) n.scrollIntoView({ block: 'start' }); window.scrollBy(0, -60); });
+      await pg.evaluate(() => { const n = document.querySelector('[data-nutri]'); if (n) { n.open = true; n.scrollIntoView({ block: 'start' }); } window.scrollBy(0, -60); });
       await pg.screenshot({ path: `${outdir}/${scheme}-gesundheit.png` });
       await pg.evaluate(() => window.scrollTo(0, 0));
+      await pg.click('[data-act="tier-edit"]'); await pg.waitForTimeout(300);   // since 3.3: all settings of the animal
+      await pg.evaluate(() => { document.getElementById('demo').hidden = true; });
+      await pg.screenshot({ path: `${outdir}/${scheme}-tier-bearbeiten.png` });
+      await pg.click('.edithead [data-act="tier-edit"]'); await pg.waitForTimeout(200);
     }
     if (tab === 'settings') { await pg.click('[data-act="back"]'); await pg.waitForTimeout(200); }
   }
@@ -59,6 +63,7 @@ for (const [mode, file] of [['hund', 'hund-home'], ['mix', 'mix-home']]) {
     await pg.screenshot({ path: `${outdir}/mix-alle.png` });
     await pg.click('nav button[data-tab="tier"]'); await pg.waitForTimeout(300);
     await pg.click('[data-tierpet="0"]'); await pg.waitForTimeout(300);
+    await pg.click('[data-act="tier-edit"]'); await pg.waitForTimeout(300);   // since 3.3 the food lists sit on the edit page
     await pg.evaluate(() => { document.getElementById('demo').hidden = true; document.getElementById('futter').scrollIntoView({ block: 'start' }); window.scrollBy(0, -10); });
     await pg.screenshot({ path: `${outdir}/mix-futterverlauf.png` });
     await pg.click('[data-food="0"] >> nth=0'); await pg.waitForTimeout(300);

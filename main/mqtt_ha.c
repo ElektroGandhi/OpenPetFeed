@@ -682,6 +682,7 @@ static void on_litter(int pet, const char *data, int dlen, bool retain)
     const uint32_t at = t >= 0 ? (uint32_t)t : now;
     const uint16_t grams = (uint16_t)lround(g >= 0 ? g : kg >= 0 ? kg * 1000.0 : 0), s = (uint16_t)lround(secs);
     const bool ok = health_litter_visit(pet, at, grams, s, kind);
+    if (ok && grams >= 500 && at + 86400 >= now) pets_weight_from_scale(pet, health_scale_weight(pet, at));   // since 1.9.0: recent, not by hand
     ESP_LOGI(TAG, "litter visit: animal %d, t %lu, %u g, %u s, kind %u: %s", pet + 1, (unsigned long)at, grams, s, kind,
              ok ? "saved" : "failed");
     if (ok && s_task) xTaskNotifyGive(s_task);   // new state right away

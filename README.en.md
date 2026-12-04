@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-3.2.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-3.3.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-prototype%2C%20runs%20for%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -126,7 +126,7 @@ weight and keeps the history (about 32,000 events). The app gets everything dire
 <img src="docs/app/light-futter.png" width="23%" alt="App: choosing the food"> <img src="docs/display/21_sperre_countdown.png" width="23%" alt="Display: hold 5 s to use it">
 </p>
 <p align="center">
-<img src="docs/app/light-tier.png" width="23%" alt="App: animal tab with profile, switches for calories and medication, and the body weight"> <img src="docs/app/light-gesundheit.png" width="23%" alt="App: nutrients of the last 7 days against the FEDIAF minimum values, extras">
+<img src="docs/app/light-tier.png" width="23%" alt="App: animal tab – age, signs for sex and neutering, weight, body, daily need, nutrition"> <img src="docs/app/light-tier-bearbeiten.png" width="23%" alt="App: edit the animal – profile, weight from the litter box, automatic daily goal, food, medication"> <img src="docs/app/light-gesundheit.png" width="23%" alt="App: nutrients of the last 7 days against the FEDIAF minimum values, extras">
 <img src="docs/app/light-settings.png" width="23%" alt="App: settings behind the gear with chips and display">
 </p>
 <p align="center"><sub>The app (German UI) with 30 days of sample data; at the bottom the animal tab with its health part and the settings
@@ -139,7 +139,7 @@ behind the gear. All display pictures come from the simulator running the real U
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- ✅ **Firmware 1.8.1 (3.2.0) runs on the real board** since 2026-12-04, installed over Wi-Fi (1.8.1 only adds the health profile on the animal page): Milow's profile,
+- ✅ **Firmware 1.9.0 (3.3.0) runs on the real board** since 2026-12-04, installed over Wi-Fi (animal page for viewing, settings under "Edit", weight from the litter box): Milow's profile,
   conditions and an "as needed" medication entered, all values in Home Assistant; with the SD card about 50 KB of RAM
   free (1.7.0 with the card: lowest 6.7 KB, it hung once – since then smaller display buffers and a restart on hangs). With 1.5.0 (2.1.0) Milow, his chip, weight, food, settings and all 235 history
   entries were taken over. The first
@@ -163,12 +163,12 @@ Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.8.1** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.9.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.8.1-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.9.0-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history

@@ -159,7 +159,7 @@ def cat(p):
 def details_out(x):
     d = x.get('det') or {}
     return {'details': bool(d), 'sex': d.get('sex'), 'neutered': d.get('neutered'), 'birth': d.get('birth'), 'activity': d.get('activity', 'normal'),
-            'outdoor': bool(d.get('outdoor')), 'bcs': d.get('bcs'), 'conditions': d.get('conditions', ''), 'rib_mm': d.get('rib_mm', 0), 'leg_mm': d.get('leg_mm', 0), **prof(x)}
+            'outdoor': bool(d.get('outdoor')), 'bcs': d.get('bcs'), 'conditions': d.get('conditions', ''), 'weight_auto': d.get('weight_auto', True), 'rib_mm': d.get('rib_mm', 0), 'leg_mm': d.get('leg_mm', 0), **prof(x)}
 def state(dev):
     pets, devs = summary()
     kon = SETTINGS['kcal_on']
@@ -264,7 +264,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 if k in j:
                     if not (isinstance(j[k], (int, float)) and 0 <= j[k] <= hi): return bad()
                     x[k] = int(j[k]); board['log'].append(k)
-            DK = ('sex', 'neutered', 'birth', 'activity', 'outdoor', 'bcs', 'rib_mm', 'leg_mm', 'conditions')
+            DK = ('sex', 'neutered', 'birth', 'activity', 'outdoor', 'bcs', 'rib_mm', 'leg_mm', 'conditions', 'weight_auto')
             if any(k in j for k in DK):   # profile details (1.8.0), checked like web.c
                 d = dict(x.get('det') or {'neutered': None, 'activity': 'normal'})
                 ok = (j.get('sex', 'm') in ('m', 'f', None) and j.get('neutered', True) in (True, False, None)
@@ -274,6 +274,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 b = j.get('birth')
                 if b not in (None, '') and not (isinstance(b, str) and len(b) == 7 and b[4] == '-' and 1 <= int(b[5:]) <= 12): ok = False
                 if not isinstance(j.get('conditions', ''), str) or len(j.get('conditions', '').encode()) > 95: ok = False
+                if not isinstance(j.get('weight_auto', True), bool): ok = False
                 if not ok: return bad()
                 d.update({k: j[k] for k in DK if k in j}); d['birth'] = d.get('birth') or None
                 x['det'] = d; board['log'].append('details')
@@ -351,6 +352,11 @@ class H(http.server.BaseHTTPRequestHandler):
                 d['visits'] += 1; d['urine'] += kind & 1; d['feces'] += kind >> 1; d['secs'] += int(j.get('secs') or 0)
                 if w and not d['src'] & 2 and (not d['weight_g'] or w < d['weight_g']): d['weight_g'] = w
                 if w: d['src'] |= 1
+                x = PETS[pet]   # 1.9.0: a recent scale weight becomes the profile weight unless "by hand" (pets_weight_from_scale)
+                w = d['weight_g'] if d['src'] == 1 else 0   # the scale value of the day, not when the day has a weight by hand
+                if w >= 500 and t + 86400 >= time.time() and (x.get('det') or {}).get('weight_auto', True) is not False \
+                        and (not x['weight_g'] or 0.8 * x['weight_g'] <= w <= 1.2 * x['weight_g']):
+                    x['weight_g'] = w; board['log'].append('weight_scale')
                 board['log'].append('litter')
             board['v'] += 1; return self.send(200, litter_out(pet))
         if p == '/api/diary' or p == '/api/diary/delete':

@@ -83,6 +83,8 @@ bool health_weight_manual(int pet, uint32_t t, uint16_t weight_g);   // weight_g
 int health_days(int pet, health_day_t *out, int max);    // newest first
 int health_days_from(int pet, int skip, health_day_t *out, int max);   // newest first, from the skip-th record on
 uint16_t health_last_weight(int pet, uint16_t *day);    // weight of the newest day that has one (0 = none)
+// since 1.9.0: the litter box weight of the local day of t for the profile, 0 if that day has none or a weight by hand
+uint16_t health_scale_weight(int pet, uint32_t t);
 uint32_t health_litter_version(void);
 
 void health_clear(int pet);   // animal deleted: extras, plans, dose time and litter days go

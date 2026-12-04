@@ -436,6 +436,7 @@ const char *health_litter_json(int pet, const cJSON *in)
     if (kind < 0) return "Art ungueltig (urine, feces, both)";
     if (!health_litter_visit(pet, t, (uint16_t)lround(wg), (uint16_t)lround(secs), (uint8_t)kind))
         return "Nicht gespeichert (Tag zu alt oder Speicher voll)";
+    if (wg >= 500 && t + 86400 >= (double)time(NULL)) pets_weight_from_scale(pet, health_scale_weight(pet, (uint32_t)t));   // recent, not by hand
     return NULL;
 }
 

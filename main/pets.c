@@ -2,6 +2,7 @@
 #include "pets.h"
 
 #include <stdlib.h>
+#include <stddef.h>
 #include <string.h>
 #include <time.h>
 #include "catinfo.h"
@@ -644,7 +645,9 @@ void pets_ext_get(int pet, pet_ext_t *out)
     if (!s_x_loaded[pet]) {
         char k[4] = {'p', 'x', (char)('0' + pet), 0};
         size_t n = sizeof s_x[pet];
-        if (!store2_get(k, &s_x[pet], &n) || n != sizeof s_x[pet]) memset(&s_x[pet], 0, sizeof s_x[pet]);
+        memset(&s_x[pet], 0, sizeof s_x[pet]);
+        // 1.8.x stored the profile without `flags` (shorter): read it, the new fields stay 0
+        if (!store2_get(k, &s_x[pet], &n) || (n != sizeof s_x[pet] && n != offsetof(pet_ext_t, flags))) memset(&s_x[pet], 0, sizeof s_x[pet]);
         s_x_loaded[pet] = true;
     }
     *out = s_x[pet];
@@ -660,6 +663,21 @@ bool pets_ext_set(int pet, const pet_ext_t *in)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     const bool ok = store2_set(k, &x, sizeof x);
     if (ok) { s_x[pet] = x; s_x_loaded[pet] = true; s_ver++; }
+    xSemaphoreGive(s_lock);
+    return ok;
+}
+
+bool pets_weight_from_scale(int pet, uint16_t weight_g)
+{
+    if (!valid(pet) || weight_g < 500) return false;
+    pet_ext_t x;
+    pets_ext_get(pet, &x);
+    if (x.flags & PET_X_WEIGHT_MANUAL) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    pet_t *p = &s_p[pet];
+    const uint32_t w = p->weight_g;
+    bool ok = !w || (weight_g * 10u >= w * 8u && weight_g * 10u <= w * 12u);   // a wrong reading must not jump the goal
+    if (ok && weight_g != w) { p->weight_g = weight_g; ok = save_pet(pet); if (ok) s_ver++; }
     xSemaphoreGive(s_lock);
     return ok;
 }

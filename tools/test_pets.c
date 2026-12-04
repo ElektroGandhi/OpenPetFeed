@@ -1,3 +1,4 @@
+#include <stddef.h>
 // Host test of main/pets.c: update from firmware 1.4.x (animal N = feeder N in "p<N>"), food history per feeder
 // (sorted, correction within 10 min, delete, full), meals counted for the animal of their chip at any feeder with
 // the food of that feeder at that time, and the rules for meals without a chip. Since 1.7.0: own sorts with id and
@@ -458,6 +459,25 @@ int main(void)
         pets_clear(2);
         pets_ext_get(2, &y);
         CHECK(!y.ext && (reboot(), pets_ext_get(2, &y), !y.ext), "Tier geloescht: Details weg (auch nach Neustart)");
+        // 1.9.0: a profile stored by 1.8.x (without `flags`) is still read; scale weight unless "by hand"
+        pet_ext_t old = {.ext = 1, .sex = 1, .neutered = 1, .bcs = 6, .flags = 0x55};
+        CHECK(store2_set("px2", &old, offsetof(pet_ext_t, flags)), "Profil wie unter 1.8.x abgelegt (ohne flags)");
+        reboot();
+        pets_ext_get(2, &y);
+        CHECK(y.ext && y.bcs == 6 && y.sex == 1 && y.flags == 0, "1.8.x-Profil gelesen, flags = 0 (Gewicht automatisch)");
+        pets_set_profile(2, PET_CAT, 8000, 100, 0);
+        CHECK(pets_weight_from_scale(2, 8200) && (pets_get(2, &p), p.weight_g == 8200), "Klo-Gewicht 8,2 kg uebernommen");
+        CHECK(!pets_weight_from_scale(2, 11000) && !pets_weight_from_scale(2, 6000) && (pets_get(2, &p), p.weight_g == 8200),
+              "Spruenge ueber 20 % (11 kg, 6 kg) verworfen");
+        CHECK(!pets_weight_from_scale(2, 300), "unter 0,5 kg verworfen");
+        y.flags = PET_X_WEIGHT_MANUAL;
+        CHECK(pets_ext_set(2, &y) && !pets_weight_from_scale(2, 8300) && (pets_get(2, &p), p.weight_g == 8200), "Gewicht von Hand: Klo aendert nichts");
+        reboot();
+        CHECK((pets_ext_get(2, &y), y.flags == PET_X_WEIGHT_MANUAL), "Einstellung von Hand bleibt nach Neustart");
+        pets_clear(2);
+        pets_set_profile(2, PET_CAT, 0, 100, 0);
+        CHECK(pets_weight_from_scale(2, 4100) && (pets_get(2, &p), p.weight_g == 4100), "ohne Gewicht: erstes Klo-Gewicht gilt");
+        pets_clear(2);
     }
     CHECK(host_sem == 0, "alle Sperren freigegeben");
     printf(fails ? "%d Fehler\n" : "alles ok\n", fails);

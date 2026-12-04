@@ -29,7 +29,7 @@
   --left: var(--warm); --left-soft: var(--warm-soft); --left-ink: var(--warm-ink);
   --right: var(--accent); --right-soft: var(--accent-soft); --right-ink: var(--ink);
   --r: 26px;
-  font-size: 18px;
+  font-size: 16px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -110,10 +110,10 @@ html, body { margin: 0; background: var(--bg); color: var(--text);
 body { padding: env(safe-area-inset-top, 0px) 0 0; min-height: 100vh; position: relative;
   background-image: var(--pawbg); background-size: 120px 120px; }
 main { padding: 8px 16px calc(96px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto; }
-h1 { font-size: 2rem; margin: 18px 4px 14px; letter-spacing: -.02em; }
-h2 { font-size: 1.15rem; margin: 26px 4px 10px; color: var(--muted); font-weight: 600; }
+h1 { font-size: 1.7rem; margin: 14px 4px 10px; letter-spacing: -.02em; }
+h2 { font-size: 1.05rem; margin: 18px 4px 8px; color: var(--muted); font-weight: 600; }
 .card { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow);
-  border: 1px solid var(--line); padding: 18px; margin-bottom: 14px; }
+  border: 1px solid var(--line); padding: 14px; margin-bottom: 12px; }
 .row { display: flex; align-items: center; gap: 12px; }
 .grow { flex: 1; min-width: 0; }
 .muted { color: var(--muted); }
@@ -124,7 +124,7 @@ h2 { font-size: 1.15rem; margin: 26px 4px 10px; color: var(--muted); font-weight
 .pill.off { background: var(--line); color: var(--muted); }
 .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 button { font: inherit; border: 0; cursor: pointer; }
-.btn { width: 100%; padding: 16px; border-radius: 16px; font-size: 1.1rem; font-weight: 700;
+.btn { width: 100%; padding: 13px; border-radius: 16px; font-size: 1.05rem; font-weight: 700;
   background: var(--btn); color: var(--on-btn); display: block; text-align: center; }
 .btn.warm, .btn.left { background: var(--btn-left); }
 .btn.ghost { background: var(--line); color: var(--text); }
@@ -143,7 +143,7 @@ button { font: inherit; border: 0; cursor: pointer; }
 .offline button { padding: 10px 16px; min-height: 44px; border-radius: 999px; background: var(--line); color: var(--text); font-weight: 700; }
 .hint { display: block; width: 100%; margin-top: 14px; padding: 12px 14px; border-radius: 16px; text-align: left;
   background: var(--accent-soft); color: var(--text); font-weight: 600; min-height: 44px; }
-.field { width: 100%; font: inherit; font-size: 1.2rem; padding: 14px; border-radius: 14px; border: 1px solid var(--line);
+.field { width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line);
   background: var(--bg); color: var(--text); min-height: 52px; }
 /* on/off switch (button role=switch) */
 .switch { position: relative; width: 64px; height: 44px; padding: 0; background: none; flex: none; }
@@ -161,7 +161,7 @@ a.kv b { color: var(--ink); }
 .avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--accent-soft); color: var(--ink);
   display: grid; place-items: center; font-size: 1.8rem; font-weight: 800; flex: none; overflow: hidden; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
-.pet-name { font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
+.pet-name { font-size: 1.35rem; font-weight: 700; overflow-wrap: anywhere; }
 .pet-head .who { background: none; color: inherit; text-align: left; padding: 0; min-height: 44px; }
 .kebab { width: 48px; height: 48px; border-radius: 50%; background: var(--line); color: var(--text); font-size: 1.4rem; }
 .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
@@ -212,7 +212,25 @@ a.kv b { color: var(--ink); }
 .tile b { overflow-wrap: anywhere; }
 
 /* product */
-.kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; min-height: 44px; border-bottom: 1px solid var(--line); }
+.sym { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--accent-soft); color: var(--ink);
+  font-size: .9rem; font-weight: 700; vertical-align: middle; margin-left: 2px; }
+.ptiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 12px; }
+.ptile { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; text-align: left; color: var(--text); min-height: 44px; }
+.ptile span { display: block; font-size: .78rem; color: var(--muted); font-weight: 600; }
+.ptile b { display: block; font-size: 1.15rem; }
+.ptile small { display: block; font-size: .75rem; color: var(--muted); }
+button.ptile { border-style: dashed; }
+.edithead, .tierbar { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding-right: 56px; }
+.edithead h1, .tierbar h1 { min-width: 0; overflow-wrap: break-word; gap: 6px; }
+.edithead .chip, .tierbar .chip { flex: none; }
+.tierhead .sym { margin: 0 2px 0 0; }
+.egrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
+.lab { display: block; font-size: .85rem; font-weight: 650; color: var(--muted); }
+.lab .field, .lab .btn { margin-top: 4px; }
+.btn.slim { padding: 10px; font-size: .95rem; min-height: 44px; margin-top: 8px; }
+.chip.num { min-width: 44px; padding: 10px 0; text-align: center; }
+details.more > summary { font-weight: 650; padding: 10px 0; min-height: 44px; cursor: pointer; color: var(--ink); }
 .kv > span { min-width: 0; }
 .kv:last-child { border-bottom: 0; }
 .stepper { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 10px; margin: 10px 0 14px; }
@@ -244,6 +262,10 @@ nav button[hidden] { display: none; }
   /* never taller than the screen: a long sheet scrolls inside, its top (title, name field) stays reachable */
   max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
 .grab { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 14px; }
+.medplan { border: 1px solid var(--line); border-radius: 16px; padding: 10px; margin: 0 0 12px; min-width: 0; }
+.medplan legend { font-weight: 650; }
+.medplan .field { min-width: 0; }
+.mixrow input[type=time], .mixrow input[type=date] { min-width: 0; }
 .sheet h3 { font-size: 1.3rem; margin: 0 0 14px; }
 .sheet .btn { margin-top: 10px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(100px + env(safe-area-inset-bottom, 0px));
@@ -1232,57 +1254,112 @@ function demoHealth(p, h) {
     { id: 1, t: now - 86400 * 6, pet: p.pet, kind: 'obs', cat: 'Erbrechen', text: 'Einmal Haarballen.', dose: '', photo: false }] };
 }
 
+// ---- Tier page (since 3.3): a compact view of the animal; everything that can be set sits on its edit page
+let tierEdit = false;   // edit page of the shown animal open
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+function petTabs(p, edit) {
+  if (pets.length < 2 && !edit) return '';
+  return `<div class="devsel" role="tablist" aria-label="Tier wählen">${pets.map(a =>
+    `<button role="tab" aria-selected="${a.pet === p.pet}" class="${a.pet === p.pet ? 'on' : ''}" data-tierpet="${a.pet}">${esc(a.name)}</button>`).join('')}
+    ${edit && pets.length < 4 ? '<button data-act="pet-new" aria-label="Weiteres Tier anlegen">+ Tier</button>' : ''}</div>`;
+}
 function viewTier() {
   const p = tierPet();
   if (!p) return `<h1>${logo()}Tier</h1>
     <section class="card"><div class="muted">Noch kein Tier angelegt. Mit Namen zählt der Napf seine Mahlzeiten – ohne Namen heißt ein Hund Aayla, eine Katze Milow.</div></section>
     <button class="btn" data-act="pet-new">Tier hinzufügen</button>`;
-  const sel = pets.length > 1 ? `<div class="devsel" role="tablist" aria-label="Tier wählen">${pets.map(a =>
-    `<button role="tab" aria-selected="${a.pet === p.pet}" class="${a.pet === p.pet ? 'on' : ''}" data-tierpet="${a.pet}">${esc(a.name)}</button>`).join('')}</div>` : '';
-  return `${sel}<h1>${logo()}${esc(p.name)}</h1>
-  ${petProfile(p)}
-  <h2>Gesundheit</h2>
-  ${viewHealthSwitches()}
-  ${viewWeight(p)}
+  if (tierEdit) return viewTierEdit(p);
+  return `${petTabs(p, false)}${tierHead(p)}
   ${kcalOn() ? viewNutrition(p) : ''}
-  ${viewLitter(p)}
   ${settings.med_on ? viewMeds(p) : ''}
+  ${viewLitter(p)}
   ${viewDiary(p)}`;
 }
-function petProfile(p) {
-  const sp = speciesOf(p), n = p.pet;
-  const at = devs.filter(d => (d.pets || []).includes(n)).map(d => 'Napf ' + (d.dev + 1));
-  return `<section class="card" data-petcard="${n}">
-    <div class="pet-head">${avatar(p, '', 'profile', n)}
-      <button class="grow who" data-act="profile" data-p="${n}"><div class="pet-name">${esc(p.name)}</div>
-        <div class="muted">${at.length ? 'frisst an: ' + at.join(', ') : 'noch an keinem Napf gesehen'}</div></button></div>
-    ${profEdit === n ? `<div class="seg" style="grid-template-columns:1fr 1fr;margin:14px 0 4px" role="group" aria-label="Tierart von ${esc(p.name)}">
-      <button class="${sp === 'cat' ? 'on' : ''}" data-species="cat" data-p="${n}">Katze</button><button class="${sp === 'dog' ? 'on' : ''}" data-species="dog" data-p="${n}">Hund</button></div>
-    ${profileDetails(p)}
-    <div class="chips" style="padding-top:10px">
-      <button class="chip on" data-act="prof-edit" data-p="${n}" aria-expanded="true">Fertig</button>
-      <button class="chip" data-act="pet-del" data-p="${n}">${esc(p.name)} löschen</button></div>`
-    : `${healthProfile(p)}
-    <div class="chips" style="padding-top:10px"><button class="chip" data-act="prof-edit" data-p="${n}" aria-expanded="false">${p.details ? 'Bearbeiten' : 'Profil ausfüllen'}</button>
-      ${pets.length < 4 ? '<button class="chip" data-act="pet-new">Weiteres Tier</button>' : ''}</div>`}
-  </section>`;
-}
-// the health profile at a glance (read view of the profile card): who, how old, how active, what illnesses, what follows
-let profEdit = -1, idealEdit = -1;   // animal whose profile / body condition is open for editing (-1 = none)
-function healthProfile(p) {
+// sex and neutering as signs, age with its stage, birthday month
+function petFacts(p) {
   const dog = speciesOf(p) === 'dog', ag = p.age_m;
-  const who = [p.sex === 'm' ? (dog ? 'Rüde' : 'Kater') : p.sex === 'f' ? (dog ? 'Hündin' : 'Katze') : (dog ? 'Hund' : 'Katze'),
-    p.neutered === true ? 'kastriert' : p.neutered === false ? 'nicht kastriert' : '',
-    ag != null ? `${Math.floor(ag / 12)} Jahre${ag >= (dog ? 96 : 132) ? ' (Senior)' : ag < 12 ? ' (wächst noch)' : ''}` : '',
-    p.details ? { traege: 'träge', normal: 'normal aktiv', aktiv: 'aktiv' }[p.activity] || '' : '', p.outdoor ? 'geht nach draußen' : ''].filter(Boolean);
-  const row = (k, v) => `<div class="kv"><span>${k}</span><b style="text-align:right">${v}</b></div>`;
-  const id = p.ideal_g || 0, w = p.weight_g, diff = w && id ? Math.round((w - id) * 100 / id) : 0;
-  return `<div style="margin-top:12px;font-weight:650">${who.join(' · ')}</div>
-    ${row('Erkrankungen', p.conditions ? esc(p.conditions) : '<span class="muted">keine eingetragen</span>')}
-    ${p.bcs || p.fat_pct != null ? row('Körperzustand', `${p.bcs ? p.bcs + ' von 9' : ''}${p.bcs && p.fat_pct != null ? ' · ' : ''}${p.fat_pct != null ? p.fat_pct.toLocaleString('de-DE') + ' % Fett' : ''}`) : ''}
-    ${w && id && (p.bcs || p.fat_pct != null) ? row('Idealgewicht', `<span style="white-space:nowrap">${kgStr(id)}${Math.abs(diff) >= 5 ? ` <span class="pill warm" title="aktuell ${kgStr(w)}">${diff > 0 ? '+' : '−'}${Math.abs(diff)} %</span>` : ''}</span>`) : ''}
-    ${kcalOn() && p.goal_auto ? row('Tagesbedarf', `${kc(p.goal_set || p.goal_auto)}${p.goal_set ? ' <small class="muted">(von Hand)</small>' : ''}`) : ''}
-    ${p.details ? '' : '<div class="muted" style="margin-top:6px">Mit Geschlecht, Alter, Aktivität und Erkrankungen passt der Tagesbedarf zum Tier.</div>'}`;
+  const sex = p.sex === 'm' ? ['♂', dog ? 'Rüde' : 'Kater'] : p.sex === 'f' ? ['♀', dog ? 'Hündin' : 'Katze'] : null;
+  const signs = `${sex ? `<span class="sym" role="img" aria-label="${sex[1]}" title="${sex[1]}">${sex[0]}</span>` : ''}${p.neutered === true
+    ? '<span class="sym" role="img" aria-label="kastriert" title="kastriert">✂</span>' : ''}`;
+  const stage = ag == null ? '' : ag < 12 ? 'Jungtier' : ag >= (dog ? 96 : 132) ? 'Senior' : 'erwachsen';
+  const bm = p.birth ? +p.birth.slice(5, 7) - 1 : -1, bday = bm >= 0 ? (bm === new Date().getMonth() ? 'hat diesen Monat Geburtstag' : 'Geburtstag im ' + MONTHS[bm]) : '';
+  return { signs, age: ag != null ? `${Math.floor(ag / 12)} Jahre` : '', stage, bday };
+}
+function tierHead(p) {
+  const n = p.pet, f = petFacts(p), w = p.weight_g, id = p.ideal_g || 0, judged = p.bcs || p.fat_pct != null;
+  const at = devs.filter(d => (d.pets || []).includes(n)).map(d => 'Napf ' + (d.dev + 1));
+  const lit = hOf(p).litter || [], today = lit.find(d => d.day === isoDay()), lastW = lit.find(d => d.weight_g > 0);
+  const diff = w && id ? Math.round((w - id) * 100 / id) : 0;
+  const tile = (label, val, sub, extra = '') => `<div class="ptile" ${extra}><span>${label}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const conds = (p.conditions || '').split(',').map(s => s.trim()).filter(Boolean);
+  return `<div data-petcard="${n}"><div class="tierbar"><h1>${logo()}${esc(p.name)}</h1><button class="chip" data-act="tier-edit" aria-label="${esc(p.name)} bearbeiten">Bearbeiten</button></div>
+  <section class="card tierhead">
+    <div class="pet-head">${avatar(p, '', 'profile', n)}
+      <div class="grow"><div>${f.signs ? f.signs + ' ' : ''}<b>${[f.age, f.stage].filter(Boolean).join(' · ') || 'Alter unbekannt'}</b></div>
+        <div class="muted">${[f.bday ? '🎂 ' + f.bday : '', at.length ? 'frisst an: ' + at.join(', ') : 'noch an keinem Napf gesehen'].filter(Boolean).join(' · ')}</div></div></div>
+    ${conds.length ? `<div class="chips" style="padding:10px 0 0">${conds.map(c => `<span class="pill warm">${esc(c)}</span>`).join('')}</div>` : ''}
+    <div class="ptiles">
+      ${tile('Gewicht', w ? kgStr(w) : '–', lastW && lastW.src & 1 && lastW.weight_g === w ? 'vom Katzenklo ' + dayStr(lastW.day) : w ? 'von Hand' : 'unter Bearbeiten')}
+      ${judged ? tile('Körper', `${p.bcs ? p.bcs + '/9' : p.fat_pct.toLocaleString('de-DE') + ' %'}`, `ideal ${kgStr(id)}${Math.abs(diff) >= 5 ? ` · ${diff > 0 ? '+' : '−'}${Math.abs(diff)} %` : ''}`, `data-ideal="${n}"`)
+        : `<button class="ptile" data-act="body" data-p="${n}"><span>Körper</span><b>Check</b><small>Rippen tasten</small></button>`}
+      ${kcalOn() && petGoal(p) ? tile('Tagesbedarf', kc(petGoal(p)), p.goal_set ? 'von Hand' : 'automatisch') : ''}
+      ${lit.length ? tile('Klo heute', (today ? today.visits : 0) + '×', p.outdoor ? 'nur drinnen' : '') : ''}
+    </div>
+  </section></div>`;
+}
+// edit page: all settings of one animal, one tab per animal
+function viewTierEdit(p) {
+  const n = p.pet, sp = speciesOf(p), dog = sp === 'dog', auto = !p.goal_set, wauto = p.weight_auto !== false;
+  const seg = (key, opts, cur, label, attr = 'data-prof') => `<div class="seg" style="grid-template-columns:repeat(${opts.length},1fr)" role="group" aria-label="${label}">
+    ${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" ${attr}="${key}" data-v="${v}" data-p="${n}">${l}</button>`).join('')}</div>`;
+  const neut = p.neutered === true ? 'ja' : p.neutered === false ? 'nein' : '';
+  const sw = (label, on, attrs, note = '') => `<div class="kv"><span>${label}${note ? `<small class="muted" style="display:block">${note}</small>` : ''}</span><button class="switch" role="switch" aria-checked="${!!on}" ${attrs} aria-label="${label}"></button></div>`;
+  const fs = FACTORS[sp], calc = kcalGoal(p.weight_g, p.factor_pct), plans = ((hOf(p).meds || {}).meds || []);
+  const f = petFacts(p);
+  return `<div class="edithead"><h1>${logo()}${esc(p.name)}</h1><button class="chip on" data-act="tier-edit">Fertig</button></div>
+  ${petTabs(p, true)}
+  <section class="card">
+    <div class="pet-head">${avatar(p, '', 'profile', n)}<div class="grow"><b>${esc(p.name)}</b> ${f.signs}<div class="muted">Foto oder Name: aufs Bild tippen</div></div></div>
+    <div class="egrid" style="margin-top:12px">
+      <div class="seg" style="grid-template-columns:1fr 1fr" role="group" aria-label="Tierart von ${esc(p.name)}">
+        <button class="${sp === 'cat' ? 'on' : ''}" aria-pressed="${sp === 'cat'}" data-species="cat" data-p="${n}">Katze</button><button class="${sp === 'dog' ? 'on' : ''}" aria-pressed="${sp === 'dog'}" data-species="dog" data-p="${n}">Hund</button></div>
+      ${seg('sex', dog ? [['m', '♂ Rüde'], ['f', '♀ Hündin']] : [['m', '♂ Kater'], ['f', '♀ Katze']], p.sex || '', 'Geschlecht')}
+      ${seg('neutered', [['ja', 'kastriert'], ['nein', 'nicht kastr.']], neut, 'Kastriert')}
+      ${seg('activity', [['traege', 'träge'], ['normal', 'normal'], ['aktiv', 'aktiv']], p.details ? p.activity : '', 'Aktivität')}
+    </div>
+    ${sw('Geht auch nach draußen', p.outdoor, `data-prof="outdoor" data-p="${n}"`)}
+    <div class="egrid">
+      <label class="lab">Geboren (Monat)<input id="birth${n}" class="field" type="month" data-profin="birth" data-p="${n}" value="${p.birth || ''}" max="${isoDay().slice(0, 7)}"></label>
+      <label class="lab">Erkrankungen<input id="cond${n}" class="field" maxlength="90" data-profin="conditions" data-p="${n}" value="${esc(p.conditions || '')}" placeholder="z. B. Arthrose" autocomplete="off"></label>
+    </div>
+  </section>
+  <h2>Gewicht und Körper</h2>
+  <section class="card">
+    ${sw('Gewicht automatisch vom Katzenklo', wauto, `data-prof="weight_auto" data-p="${n}"`, wauto ? 'Jeder Klo-Besuch mit Gewicht übernimmt den Wert (Sprünge über 20 % nicht).' : 'Nur von Hand.')}
+    <div class="egrid">
+      <label class="lab">Gewicht von Hand (kg)<input id="wgt" class="field" type="text" inputmode="decimal" data-pet="weight" data-p="${n}" value="${p.weight_g ? (p.weight_g / 1000).toLocaleString('de-DE') : ''}" placeholder="z. B. ${dog ? '12' : '4,5'}"></label>
+      <div class="lab">Körperzustand<button class="btn ghost slim" data-act="body" data-p="${n}">${p.bcs || p.fat_pct != null ? `${p.bcs ? p.bcs + '/9' : ''}${p.bcs && p.fat_pct != null ? ' · ' : ''}${p.fat_pct != null ? p.fat_pct.toLocaleString('de-DE') + ' % Fett' : ''} – ändern` : 'Körper-Check'}</button></div>
+    </div>
+    ${sparkline((hOf(p).litter || []).filter(d => d.weight_g > 0).slice(0, 60).reverse().map(d => d.weight_g))}
+  </section>
+  <h2>Kalorien und Futter</h2>
+  <section class="card">
+    ${sw('Kalorien und Ernährung', kcalOn(), 'data-toggle="kcal_on"', 'gilt für alle Tiere')}
+    ${kcalOn() ? `${sw('Tagesziel automatisch', auto, `data-act="goal-auto" data-p="${n}"`, auto ? 'aus Gewicht, Profil und Körperzustand; bei Übergewicht ein langsames Abnehmziel' : 'von Hand')}
+    ${auto ? (p.details ? goalExplain(p) : `<label class="lab">Aktivität<select id="fac${n}" class="field" data-pet="factor" data-p="${n}">${fs.map(([v, l]) => `<option value="${v}" ${p.factor_pct === v ? 'selected' : ''}>${l} (× ${(v / 100).toLocaleString('de-DE')})</option>`).join('')}
+      ${fs.some(([v]) => v === p.factor_pct) ? '' : `<option value="${p.factor_pct}" selected>eigener Faktor (× ${(p.factor_pct / 100).toLocaleString('de-DE')})</option>`}</select></label>
+      <div class="muted">Berechnet: ${kc(calc)} am Tag. Genauer mit Geschlecht, Kastration und Alter oben.</div>`)
+    : `<label class="lab">Tagesziel (kcal)<input id="goal${n}" class="field" type="number" inputmode="numeric" min="0" max="9000" step="1" data-pet="goal" data-p="${n}" value="${p.goal_set || ''}"></label>`}
+    <button class="btn ghost slim" data-act="extras">Zusätze extra (${hOf(p).extras.length})</button>` : ''}
+  </section>
+  ${kcalOn() ? devs.map(d => viewFood(d.dev)).join('') : ''}
+  <h2>Medikamente</h2>
+  <section class="card">
+    ${sw('Medikamente', settings.med_on, 'data-toggle="med_on"', 'gilt für alle Tiere')}
+    ${settings.med_on ? `<button class="btn ghost slim" data-act="meds">Pläne bearbeiten (${plans.length})</button>` : ''}
+  </section>
+  <div class="chips" style="padding:6px 2px 14px"><button class="chip on" data-act="tier-edit">Fertig</button>
+    <button class="chip" data-act="pet-del" data-p="${n}">${esc(p.name)} löschen</button></div>`;
 }
 // profile details (since 3.1, board 1.8.0): they make the daily goal fit the animal
 const BCS = [, 'abgemagert: Rippen, Wirbel und Becken sichtbar, kein Fett', 'sehr dünn: Rippen sichtbar, kaum Muskeln',
@@ -1290,22 +1367,6 @@ const BCS = [, 'abgemagert: Rippen, Wirbel und Becken sichtbar, kein Fett', 'seh
   'ideal: Rippen mit dünner Fettschicht tastbar, Taille hinter den Rippen, kaum Bauchfett',
   'etwas zu schwer: Rippen unter etwas mehr Fett, Taille undeutlich', 'übergewichtig: Rippen schwer zu tasten, kaum Taille, runder Bauch',
   'fettleibig: Rippen nicht tastbar, keine Taille, deutlicher Bauch', 'stark fettleibig: dicke Fettpolster, Bauch hängt'];
-function profileDetails(p) {
-  const n = p.pet, dog = speciesOf(p) === 'dog', seg = (key, opts, cur, label) => `<div class="seg" style="grid-template-columns:repeat(${opts.length},1fr);margin-top:8px" role="group" aria-label="${label}">
-    ${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-prof="${key}" data-v="${v}" data-p="${n}">${l}</button>`).join('')}</div>`;
-  const neut = p.neutered === true ? 'ja' : p.neutered === false ? 'nein' : '';
-  return `<div style="margin-top:12px">
-    ${seg('sex', dog ? [['m', 'Rüde'], ['f', 'Hündin']] : [['m', 'Kater'], ['f', 'Katze']], p.sex || '', 'Geschlecht')}
-    ${seg('neutered', [['ja', 'kastriert'], ['nein', 'nicht kastriert']], neut, 'Kastriert')}
-    ${seg('activity', [['traege', 'träge'], ['normal', 'normal'], ['aktiv', 'aktiv']], p.details ? p.activity : '', 'Aktivität')}
-    <div class="kv" style="margin-top:6px"><span>Geht auch nach draußen</span><button class="switch" role="switch" aria-checked="${!!p.outdoor}" data-prof="outdoor" data-p="${n}" aria-label="Geht auch nach draußen"></button></div>
-    <label for="cond${n}" style="font-weight:650;display:block;margin-top:6px">Erkrankungen</label>
-    <input id="cond${n}" class="field" maxlength="90" data-profin="conditions" data-p="${n}" value="${esc(p.conditions || '')}" placeholder="z. B. Arthrose, Nierenschwäche" autocomplete="off">
-    <label for="birth${n}" style="font-weight:650;display:block;margin-top:6px">Geboren (Monat, ungefähr reicht)</label>
-    <input id="birth${n}" class="field" type="month" data-profin="birth" data-p="${n}" value="${p.birth || ''}" max="${isoDay().slice(0, 7)}">
-    ${p.age_m != null ? `<div class="muted" style="margin-top:4px">${Math.floor(p.age_m / 12)} Jahre${p.age_m % 12 ? ', ' + p.age_m % 12 + ' Monate' : ''}${p.age_m >= (dog ? 96 : 132) ? ' – Senior' : p.age_m < 12 ? ' – wächst noch' : ''}</div>` : ''}
-  </div>`;
-}
 // demo / after a change: the values the board derives from the profile (same formulas, KCAL block)
 function profDerive(a) {
   const age = a.birth ? (() => { const [y, m] = a.birth.split('-').map(Number), d = new Date(); return (d.getFullYear() * 12 + d.getMonth()) - (y * 12 + m - 1); })() : -1;
@@ -1316,54 +1377,37 @@ function profDerive(a) {
     factor_auto: kcalFactor(k, a.weight_g, id), goal_auto: kcalGoalAuto(a.weight_g, k) });
   a.goal = a.goal_set || a.goal_auto;
 }
+let bodyPet = -1;   // animal whose body check sheet is open (-1 = none)
 async function saveProfile(pet, patch) {
   try {
     if (demo) { const a = petById(pet); Object.assign(a, patch); profDerive(a); demoRefresh(); }
     else { mergePet(await api('/api/cat?pet=' + pet, Object.assign({ pet }, patch))); load(); }
     toast('✓ Gespeichert'); render();
+    if (bodyPet === pet && document.querySelector('[data-bodysheet]')) bodySheet(pet);
   } catch (e) { toast(/^\d+$/.test(e.message) ? 'Senden fehlgeschlagen' : 'Abgelehnt: ' + e.message); }
-}
-function viewHealthSwitches() {
-  return `<section class="card">
-    <div class="kv" style="padding-top:0"><span>Kalorien und Ernährung</span><button class="switch" role="switch" aria-checked="${kcalOn()}" data-toggle="kcal_on" aria-label="Kalorien und Ernährung"></button></div>
-    <div class="kv" style="border:0;padding-bottom:0"><span>Medikamente</span><button class="switch" role="switch" aria-checked="${!!settings.med_on}" data-toggle="med_on" aria-label="Medikamente"></button></div>
-    <div class="muted" style="margin-top:8px">${kcalOn() ? 'Futter, Kalorien und Nährwerte sind an.' : 'Kalorien aus: keine Futterauswahl, keine Kalorien.'} ${settings.med_on ? 'Medikamente: Pläne und Gaben.' : ''}</div>
-  </section>`;
 }
 // small line chart of the body weight (litter box or entered), oldest left
 function sparkline(vals) {
   if (vals.length < 2) return '';
-  const lo = Math.min(...vals), hi = Math.max(...vals), w = 300, h = 60, span = Math.max(hi - lo, 100);
+  const lo = Math.min(...vals), hi = Math.max(...vals), w = 300, h = 50, span = Math.max(hi - lo, 100);
   const pts = vals.map((v, i) => `${(i * w / (vals.length - 1)).toFixed(1)},${(h - 6 - (v - lo) * (h - 12) / span).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:60px;margin-top:8px" role="img" aria-label="Gewichtsverlauf"><polyline points="${pts}" fill="none" stroke="var(--btn)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:50px;margin-top:8px" role="img" aria-label="Gewichtsverlauf"><polyline points="${pts}" fill="none" stroke="var(--btn)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 const kgStr = gr => (gr / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' kg';
 const dayStr = d => { const [y, m, dd] = d.split('-'); return `${+dd}.${+m}.`; };
-function viewWeight(p) {
-  const days = hOf(p).litter.filter(d => d.weight_g > 0), sp = speciesOf(p);
-  const last = days[0], old = days.find(d => d.day <= isoDay(new Date(Date.now() - 28 * 86400000)));
-  const trend = last && old ? last.weight_g - old.weight_g : null;
-  return `<h2>Gewicht</h2>
-  <section class="card">
-    <label for="wgt" style="font-weight:650">Gewicht heute (kg)</label>
-    <input id="wgt" class="field" type="text" inputmode="decimal" data-pet="weight" data-p="${p.pet}" value="${p.weight_g ? (p.weight_g / 1000).toLocaleString('de-DE') : ''}" placeholder="z. B. ${sp === 'dog' ? '12' : '4,5'}">
-    ${last ? `<div class="kv"><span>Zuletzt ${last.src & 2 ? 'gewogen' : 'auf dem Klo'}</span><b>${kgStr(last.weight_g)} · ${dayStr(last.day)}</b></div>` : ''}
-    ${trend !== null ? `<div class="kv"><span>Seit 4 Wochen</span><b>${trend > 0 ? '+' : trend < 0 ? '−' : '±'}${Math.abs(trend).toLocaleString('de-DE')} g</b></div>` : ''}
-    ${sparkline(days.slice(0, 60).reverse().map(d => d.weight_g))}
-    <div class="muted" style="margin-top:8px">Gewicht von Hand oder vom Katzenklo (über Home Assistant).</div>
-  </section>
-  ${viewIdeal(p)}`;
-}
-// ideal weight: body condition score (feel ribs and waist) and, for cats, the feline BMI with a tape measure
-function viewIdeal(p) {
+// body check (sheet): body condition score (feel ribs and waist) and, for cats, the feline BMI with a tape measure
+function bodySheet(pet) {
+  const p = petById(pet);
+  if (!p) return;
+  bodyPet = pet;
   const n = p.pet, dog = speciesOf(p) === 'dog', w = p.weight_g, id = p.ideal_g || 0;
   const diff = w && id ? Math.round((w - id) * 100 / id) : 0;
   const state = !w ? '' : !p.bcs && p.fat_pct == null ? 'Noch nicht eingeschätzt' : diff >= 5 ? `${diff} % über dem Idealgewicht`
     : diff <= -5 ? `${-diff} % unter dem Idealgewicht` : 'im Idealbereich';
-  return `<h2>Körperzustand und Idealgewicht</h2>
-  <section class="card" data-ideal="${n}">
-    ${idealEdit === n ? `<div class="muted" style="margin-bottom:6px">Mit der flachen Hand über die Seite streichen: Wie gut sind die Rippen zu fühlen, ist hinter den Rippen eine Taille? 5 ist ideal.</div>
-    <div class="chips" role="group" aria-label="Körperzustand 1 bis 9">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(b => `<button class="chip ${p.bcs === b ? 'on' : ''}" aria-pressed="${p.bcs === b}" data-prof="bcs" data-v="${b}" data-p="${n}">${b}</button>`).join('')}</div>
+  sheet(`<h3>Körper-Check · ${esc(p.name)}</h3>
+  <div data-bodysheet="${n}" data-ideal="${n}">
+    <div class="muted" style="margin-bottom:6px">Mit der flachen Hand über die Seite streichen: Wie gut sind die Rippen zu fühlen, ist hinter den Rippen eine Taille? 5 ist ideal.</div>
+    <div class="chips" role="group" aria-label="Körperzustand 1 bis 9">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(b => `<button class="chip num ${p.bcs === b ? 'on' : ''}" aria-pressed="${p.bcs === b}" data-prof="bcs" data-v="${b}" data-p="${n}">${b}</button>`).join('')}</div>
     ${p.bcs ? `<div style="margin:6px 0"><b>${p.bcs}:</b> ${BCS[p.bcs]}</div>` : ''}
     ${dog ? '' : `<details ${p.rib_mm ? 'open' : ''}><summary style="font-weight:650;padding:10px 0;min-height:44px">Genauer: messen (Feline BMI)</summary>
       <div class="muted" style="margin-bottom:8px">Katze steht. <b>Brustumfang</b>: Maßband um den Brustkorb, wo er am breitesten ist (etwa eine Handbreit hinter den Vorderbeinen).
@@ -1371,14 +1415,12 @@ function viewIdeal(p) {
       <div class="grid3in"><label>Brustumfang (cm)<input class="field" inputmode="decimal" data-profin="rib_mm" data-p="${n}" value="${p.rib_mm ? (p.rib_mm / 10).toLocaleString('de-DE') : ''}"></label>
         <label>Unterschenkel (cm)<input class="field" inputmode="decimal" data-profin="leg_mm" data-p="${n}" value="${p.leg_mm ? (p.leg_mm / 10).toLocaleString('de-DE') : ''}"></label></div>
     </details>`}
-    <div class="chips" style="padding:6px 0 4px"><button class="chip on" data-act="ideal-edit" data-p="${n}" aria-expanded="true">Fertig</button></div>`
-    : p.bcs ? `<div style="margin-bottom:6px"><b>Körperzustand ${p.bcs} von 9:</b> ${BCS[p.bcs]}</div>` : ''}
     ${w ? `<div class="kv"><span>Idealgewicht</span><b>${kgStr(id)}</b></div>
     ${p.fat_pct != null ? `<div class="kv"><span>Körperfett (gemessen)</span><b>${p.fat_pct.toLocaleString('de-DE')} %</b></div>` : ''}
     <div class="verdict"><span class="pill ${state === 'im Idealbereich' ? 'ok' : /über|unter/.test(state) ? 'warm' : 'off'}">${state}</span></div>` : '<div class="muted">Erst das Gewicht eintragen.</div>'}
     <div class="muted" style="margin-top:6px">${p.fat_pct != null ? 'Idealgewicht aus der Messung (Magermasse bei 20 % Körperfett).' : p.bcs ? 'Idealgewicht aus dem Körperzustand: je Punkt über 5 etwa 10 % zu viel.' : ''} Einschätzung, keine Diagnose.</div>
-    ${idealEdit === n ? '' : `<div class="chips" style="padding-top:10px"><button class="chip" data-act="ideal-edit" data-p="${n}" aria-expanded="false">${p.bcs || p.fat_pct != null ? 'Neu einschätzen' : 'Einschätzen'}</button></div>`}
-  </section>`;
+  </div>
+  <button class="btn" data-act="close">Fertig</button>`);
 }
 // food entry of a bowl at time t (as kcalAt), null = none
 function foodEntryAt(food, bowl, t) {
@@ -1431,8 +1473,8 @@ function goalExplain(p) {
   const why = young ? ['wächst noch'] : lose ? ['Abnehmen: langsam, etwa 1 % Gewicht pro Woche'] : [
     p.neutered === false ? 'nicht kastriert' : 'kastriert', p.age_m != null && p.age_m >= (dog ? 96 : 132) ? 'Senior' : '',
     p.activity === 'traege' ? 'träge' : p.activity === 'aktiv' ? 'aktiv' : '', !dog && p.outdoor ? 'Freigänger' : ''].filter(Boolean);
-  return `<div class="kv" style="margin-top:10px"><span>Ruhebedarf beim Idealgewicht ${kgStr(p.ideal_g || 0)}</span><b>${kc(rer)}</b></div>
-    <div class="kv"><span>× Faktor ${(f / 100).toLocaleString('de-DE')} <small class="muted">(${why.join(', ')})</small></span><b>${kc(p.goal_auto || 0)}</b></div>`;
+  return `<div class="kv" style="margin-top:10px"><span>Ruhebedarf bei ${kgStr(p.ideal_g || 0)} (ideal)</span><b style="white-space:nowrap">${kc(rer)}</b></div>
+    <div class="kv"><span>× Faktor ${(f / 100).toLocaleString('de-DE')} <small class="muted">(${why.join(', ')})</small></span><b style="white-space:nowrap">${kc(p.goal_auto || 0)}</b></div>`;
 }
 // outdoor animals eat and go to the toilet elsewhere too: the feeder sees only part of it
 function outdoorNote(p, vc) {
@@ -1444,7 +1486,7 @@ function ampel(v, min) {
   return v >= min ? ['ok', 'reicht'] : v >= 0.9 * min ? ['warm', 'knapp'] : ['bad', 'zu wenig'];
 }
 function viewNutrition(p) {
-  const sp = speciesOf(p), fs = FACTORS[sp], calc = kcalGoal(p.weight_g, p.factor_pct), goal = petGoal(p), kt = p.kcal_today || 0;
+  const sp = speciesOf(p), goal = petGoal(p), kt = p.kcal_today || 0;
   const { days, st } = sharedStats(), [vc, vt] = verdict(p, st[p.pet], days);
   const nu = nutrition(p), ref = FEDIAF[sp], per = v => nu.kcalP ? v * 1000 / nu.kcalP : 0, ex = hOf(p).extras;
   const share = nu.g ? Math.round(nu.known * 100 / nu.g) : 0;
@@ -1458,18 +1500,7 @@ function viewNutrition(p) {
     ${goal ? kcalBar(kt, goal, 'Tagesziel ' + p.name) : ''}
     <div class="verdict"><span class="pill ${vc}">${esc(vt)}</span></div>
     ${outdoorNote(p, vc)}
-    ${p.details ? goalExplain(p) : `<label for="fac${p.pet}" style="display:block;margin-top:12px;font-weight:650">Aktivität</label>
-    <select id="fac${p.pet}" class="field" data-pet="factor" data-p="${p.pet}">${fs.map(([v, l]) => `<option value="${v}" ${p.factor_pct === v ? 'selected' : ''}>${l} (× ${(v / 100).toLocaleString('de-DE')})</option>`).join('')}
-      ${fs.some(([v]) => v === p.factor_pct) ? '' : `<option value="${p.factor_pct}" selected>eigener Faktor (× ${(p.factor_pct / 100).toLocaleString('de-DE')})</option>`}</select>
-    <div class="muted" style="margin-top:6px">Genauer wird es mit Geschlecht, Kastration, Alter, Aktivität und Körperzustand oben im Profil.</div>`}
-    <label for="goal${p.pet}" style="display:block;margin-top:12px;font-weight:650">Tagesziel von Hand (kcal)</label>
-    <input id="goal${p.pet}" class="field" type="number" inputmode="numeric" min="0" max="9000" step="1" data-pet="goal" data-p="${p.pet}" value="${p.goal_set || ''}" placeholder="${(p.details ? p.goal_auto : calc) || 'berechnet'}">
-    <div class="muted" style="margin-top:8px">${p.goal_set ? `Ziel von Hand: ${kc(p.goal_set)}. Feld leeren für den berechneten Wert.`
-      : p.details ? 'Feld leer: das berechnete Ziel gilt. Richtwert – die Tierärztin weiß es genauer.'
-      : calc ? `Berechnet: ${kc(calc)} am Tag (Ruhebedarf 70 × kg<sup>0,75</sup> × Faktor). Richtwert – die Tierärztin weiß es genauer.` : 'Mit dem Gewicht rechnet der Napf das Tagesziel aus.'}</div>
-  </section>
-  <h2>Nährwerte (7 Tage)</h2>
-  <section class="card" data-nutri="${p.pet}">
+    <details class="more" data-nutri="${p.pet}"><summary>Nährwerte (7 Tage)</summary>
     ${nu.known ? `<div class="muted" style="margin-bottom:4px">Je 1000 kcal, verglichen mit den Mindestwerten der FEDIAF für ${sp === 'dog' ? 'erwachsene Hunde' : 'erwachsene Katzen'} (Protein ${ref.p.toLocaleString('de-DE')} g, Fett ${ref.f.toLocaleString('de-DE')} g).</div>
     ${row('Protein', nu.prot, ref.p)}${row('Fett', nu.fat, ref.f)}
     <div class="kv"><span>Faser</span><b>${per(nu.fib) ? per(nu.fib).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' g' : '–'}</b></div>
@@ -1478,15 +1509,8 @@ function viewNutrition(p) {
     ${ex.map(x => `<div class="kv"><span>${esc(x.name)} <small class="muted">extra</small></span><b>${(+x.amount).toLocaleString('de-DE')} ${esc(x.unit)}/Tag</b></div>`).join('')}
     ${share < 100 ? `<div class="muted">Packungsangaben für ${share} % des gefressenen Futters bekannt.</div>` : ''}`
     : '<div class="muted">Noch keine Nährwerte: bei „Meine Sorten“ die Bestandteile von der Packung eintragen (Protein, Fett, Faser, Asche, Feuchte).</div>'}
-    <div class="muted" style="margin-top:8px">Hinweis, keine Diagnose. Bei Fragen zur Ernährung: Tierarztpraxis.</div>
-  </section>
-  <h2>Zusätze extra</h2>
-  <section class="card">
-    ${ex.map(x => `<div class="kv"><span>${esc(x.name)}${x.note ? `<small class="muted" style="display:block">${esc(x.note)}</small>` : ''}</span><b>${(+x.amount).toLocaleString('de-DE')} ${esc(x.unit)}/Tag</b></div>`).join('')
-      || '<div class="muted">Nichts eingetragen. Zum Beispiel Gelenkpulver oder Vitaminpaste, die es täglich gibt.</div>'}
-    <button class="btn ghost" data-act="extras">Zusätze bearbeiten</button>
-  </section>
-  ${devs.map(d => viewFood(d.dev)).join('')}`;
+    <div class="muted" style="margin-top:8px">Hinweis, keine Diagnose. Bei Fragen zur Ernährung: Tierarztpraxis.</div></details>
+  </section>`;
 }
 function viewLitter(p) {
   const days = hOf(p).litter, td = isoDay(), today = days.find(d => d.day === td);
@@ -1500,7 +1524,7 @@ function viewLitter(p) {
     <div class="stats3" style="grid-template-columns:1fr 1fr">
       <div class="stat"><b>${today ? today.visits : 0}</b><span>Besuche heute</span></div>
       <div class="stat"><b>${(days.slice(0, 7).reduce((a, d) => a + d.visits, 0) / Math.min(7, days.length)).toLocaleString('de-DE', { maximumFractionDigits: 1 })}</b><span>Ø am Tag</span></div></div>
-    <div style="margin-top:10px">${rows}</div>
+    <details class="more"><summary>Letzte ${Math.min(14, days.length)} Tage</summary>${rows}</details>
   </section>`;
 }
 const hhmm = t => fmtTime(t);
@@ -1512,9 +1536,8 @@ function viewMeds(p) {
   <section class="card" data-meds="${p.pet}">
     ${m.last ? `<div class="kv"><span>Letzte Gabe</span><b>${fmtSince(m.last)}</b></div>` : ''}
     ${m.due ? '<div class="verdict"><span class="pill bad">Eine Gabe ist fällig</span></div>' : m.next ? `<div class="verdict"><span class="pill ok">Nächste Gabe ${m.next - now < 86400 ? 'um ' + hhmm(m.next) + ' Uhr' : fmtSince(m.next)}</span></div>` : ''}
-    ${plans || '<div class="muted">Noch kein Plan. Ein Plan sagt, wann was fällig ist – Home Assistant kann daran erinnern.</div>'}
+    ${plans || '<div class="muted">Noch kein Plan. Pläne legst du unter „Bearbeiten“ an – Home Assistant kann daran erinnern.</div>'}
     ${ready ? '' : '<div class="muted" style="margin-top:8px">Ohne SD-Karte zählt „Gegeben“ für den Plan, steht aber in keinem Tagebuch.</div>'}
-    <button class="btn ghost" data-act="meds">Pläne bearbeiten</button>
   </section>`;
 }
 function viewDiary(p) {
@@ -1548,20 +1571,23 @@ function extrasSheet() {
     <button class="btn ghost" data-act="close">Abbrechen</button>`);
 }
 function medsSheet() {
-  const p = tierPet(), ms = ((hOf(p).meds || {}).meds || []).slice(), today = isoDay();
+  const p = tierPet(), ms = ((hOf(p).meds || {}).meds || []).slice(), today = isoDay(), used = ms.length;
   while (ms.length < 6) ms.push({ name: '', dose: '', times: ['08:00'], every_days: 1, active: true, start: null, end: null });
+  // portrait first: one column per plan, times two by two; empty plans stay hidden until "Weiterer Plan"
   sheet(`<h3>Medikamente · ${esc(p.name)}</h3>
-    <div class="muted" style="margin-bottom:10px">Bis zu 6 Pläne mit je bis zu 4 Uhrzeiten. Leerer Name = kein Plan.</div>
-    ${ms.map((m, i) => `<fieldset style="border:1px solid var(--line);border-radius:16px;padding:10px;margin:0 0 12px">
-      <legend style="font-weight:650">Plan ${i + 1}</legend>
-      <div class="mixrow" style="grid-template-columns:1fr 8em"><input class="field" data-md="name" data-i="${i}" maxlength="22" value="${esc(m.name)}" placeholder="Mittel" aria-label="Plan ${i + 1}: Mittel">
-        <input class="field" data-md="dose" data-i="${i}" maxlength="15" value="${esc(m.dose)}" placeholder="Dosis" aria-label="Plan ${i + 1}: Dosis"></div>
-      <div class="mixrow" style="grid-template-columns:repeat(4,1fr)">${[0, 1, 2, 3].map(k => `<input class="field" type="time" data-md="time${k}" data-i="${i}" value="${m.times[k] || ''}" aria-label="Plan ${i + 1}: Uhrzeit ${k + 1}">`).join('')}</div>
-      <div class="mixrow" style="grid-template-columns:1fr 1fr"><select class="field" data-md="every" data-i="${i}" aria-label="Plan ${i + 1}: wie oft">${[[1, 'täglich'], [2, 'alle 2 Tage'], [3, 'alle 3 Tage'], [7, 'wöchentlich']].map(([v, l]) => `<option value="${v}" ${m.every_days === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <input class="field" type="date" data-md="end" data-i="${i}" value="${m.end || ''}" min="${today}" aria-label="Plan ${i + 1}: bis (leer = ohne Ende)"></div>
-      <div class="kv" style="border:0"><span>nur bei Bedarf <small class="muted">(nie fällig, Uhrzeit nur als Hinweis)</small></span><button class="switch" role="switch" aria-checked="${!!m.on_demand}" data-mdod="${i}" aria-label="Plan ${i + 1} nur bei Bedarf"></button></div>
+    <div class="muted" style="margin-bottom:10px">Bis zu 6 Pläne mit je bis zu 4 Uhrzeiten. Name leeren = Plan löschen.</div>
+    ${ms.map((m, i) => `<fieldset class="medplan" data-plan="${i}" ${i > Math.max(0, used - 1) && !(used === 0 && i === 0) ? 'hidden' : ''}>
+      <legend>Plan ${i + 1}</legend>
+      <input class="field" data-md="name" data-i="${i}" maxlength="22" value="${esc(m.name)}" placeholder="Mittel, z. B. Melosus" aria-label="Plan ${i + 1}: Mittel">
+      <div class="mixrow" style="grid-template-columns:1fr 1fr"><input class="field" data-md="dose" data-i="${i}" maxlength="15" value="${esc(m.dose)}" placeholder="Dosis" aria-label="Plan ${i + 1}: Dosis">
+        <select class="field" data-md="every" data-i="${i}" aria-label="Plan ${i + 1}: wie oft">${[[1, 'täglich'], [2, 'alle 2 Tage'], [3, 'alle 3 Tage'], [7, 'wöchentlich']].map(([v, l]) => `<option value="${v}" ${m.every_days === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="lab">Uhrzeiten</div>
+      <div class="mixrow" style="grid-template-columns:1fr 1fr">${[0, 1, 2, 3].map(k => `<input class="field" type="time" data-md="time${k}" data-i="${i}" value="${m.times[k] || ''}" aria-label="Plan ${i + 1}: Uhrzeit ${k + 1}">`).join('')}</div>
+      <label class="lab">bis (leer = ohne Ende)<input class="field" type="date" data-md="end" data-i="${i}" value="${m.end || ''}" min="${today}" aria-label="Plan ${i + 1}: bis (leer = ohne Ende)"></label>
+      <div class="kv" style="border:0"><span>nur bei Bedarf <small class="muted" style="display:block">nie fällig, Uhrzeit nur als Hinweis</small></span><button class="switch" role="switch" aria-checked="${!!m.on_demand}" data-mdod="${i}" aria-label="Plan ${i + 1} nur bei Bedarf"></button></div>
       <div class="kv" style="border:0"><span>aktiv</span><button class="switch" role="switch" aria-checked="${!!m.active}" data-mdact="${i}" aria-label="Plan ${i + 1} aktiv"></button></div>
     </fieldset>`).join('')}
+    <button class="btn ghost slim" data-act="med-more" ${used >= 6 ? 'hidden' : ''}>Weiterer Plan</button>
     <button class="btn" data-act="meds-save">Speichern</button>
     <button class="btn ghost" data-act="close">Abbrechen</button>`);
   medDraft = ms;
@@ -2036,7 +2062,7 @@ function sheet(html) {
   const o = document.getElementById('overlay');
   o.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog"><div class="grab"></div>${html}</div>`;
 }
-const closeSheet = () => { document.getElementById('overlay').innerHTML = ''; };
+const closeSheet = () => { document.getElementById('overlay').innerHTML = ''; bodyPet = -1; };
 
 // Tara takes a few seconds: the command is delivered at the feeder's next beacon (~5 s)
 let tareTimer = null, tareStart = 0;
@@ -2207,7 +2233,7 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('button, [data-act]');
   if (!el) return;
   const d = el.dataset;
-  if (d.tab) { tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); if (tab === 'feeder' || tab === 'tier') load(); return; }
+  if (d.tab) { tierEdit = false; tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); if (tab === 'feeder' || tab === 'tier') load(); return; }
   if (d.home) { homeMode = d.home; render(); return; }
   if (d.dev !== undefined && el.closest('.devsel')) {   // other feeder
     curDev = +d.dev; store.set('dev', curDev); editVal = null;
@@ -2222,7 +2248,7 @@ document.addEventListener('click', ev => {
     const a = petById(+d.p);
     if (!a) return;
     const v = d.v, k = d.prof;
-    const val = k === 'outdoor' ? !a.outdoor : k === 'neutered' ? v === 'ja' : k === 'bcs' ? (a.bcs === +v ? null : +v)
+    const val = k === 'outdoor' ? !a.outdoor : k === 'weight_auto' ? a.weight_auto === false : k === 'neutered' ? v === 'ja' : k === 'bcs' ? (a.bcs === +v ? null : +v)
       : k === 'sex' ? (a.sex === v ? null : v) : v;
     saveProfile(+d.p, { [k]: val }); return;
   }
@@ -2329,6 +2355,8 @@ document.addEventListener('click', ev => {
       healthPost('/api/extras?pet=' + p.pet, { extras: rows }, '✓ Zusätze gespeichert').then(r => { if (r) { if (demo) hOf(p).extras = rows; closeSheet(); loadHealth(true).then(render); } });
       break;
     }
+    case 'med-more': { const f = document.querySelector('fieldset.medplan[hidden]'); if (f) { f.hidden = false; f.querySelector('input').focus(); }
+      if (!document.querySelector('fieldset.medplan[hidden]')) el.hidden = true; break; }
     case 'meds-save': {
       const p = tierPet(), rows = [];
       for (let i = 0; i < 6; i++) {
@@ -2382,7 +2410,7 @@ document.addEventListener('click', ev => {
     case 'food-setup': {
       const fp = petsAt()[0];   // the animal of this feeder: its page has the food lists
       if (fp) { curPet = fp.pet; store.set('pet', curPet); }
-      tab = 'tier'; store.set('tab', tab); render(); load();
+      tab = 'tier'; tierEdit = true; store.set('tab', tab); render(); load();   // food lists sit on the edit page
       const f = document.getElementById('futter' + (curDev ? curDev : ''));
       if (f) f.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
       break;
@@ -2422,8 +2450,9 @@ document.addEventListener('click', ev => {
       profileSheet(p); break;
     }
     case 'pet-new': profileSheet(-1); break;
-    case 'prof-edit': profEdit = profEdit === +d.p ? -1 : +d.p; render(); break;
-    case 'ideal-edit': idealEdit = idealEdit === +d.p ? -1 : +d.p; render(); break;
+    case 'tier-edit': tierEdit = !tierEdit; window.scrollTo(0, 0); render(); break;
+    case 'body': bodySheet(+d.p); break;
+    case 'goal-auto': { const a = petById(+d.p); if (a) savePet(+d.p, { goal_set: a.goal_set ? 0 : (petGoal(a) || 200) }); break; }
     case 'pet-del': {
       const p = petById(+d.p);
       if (!p || !confirmTap('petdel' + p.pet, el, `Nochmal tippen: ${p.name} wird gelöscht (der Verlauf bleibt)`)) break;

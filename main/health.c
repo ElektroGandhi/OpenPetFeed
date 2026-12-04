@@ -471,6 +471,14 @@ uint16_t health_last_weight(int pet, uint16_t *day)
     return w;
 }
 
+uint16_t health_scale_weight(int pet, uint32_t t)
+{
+    health_day_t d;
+    const int day = health_day_of(t);
+    if (day < 0 || health_days(pet, &d, 1) != 1 || d.day != day || (d.src & 2) || !(d.src & 1)) return 0;
+    return d.weight_g;
+}
+
 uint32_t health_litter_version(void) { return s_ver_litter; }
 
 void health_clear(int pet)

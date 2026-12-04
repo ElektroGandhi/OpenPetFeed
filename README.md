@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-3.2.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-3.3.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-Prototyp%2C%20l%C3%A4uft%20bei%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -128,7 +128,7 @@ und Zielgewicht und merkt sich den Verlauf (rund 32 000 Ereignisse). Die App hol
 <img src="docs/app/light-futter.png" width="23%" alt="App: Futter wählen"> <img src="docs/display/21_sperre_countdown.png" width="23%" alt="Display: 5 s halten zum Bedienen">
 </p>
 <p align="center">
-<img src="docs/app/light-tier.png" width="23%" alt="App: Reiter Tier mit Profil, Schaltern für Kalorien und Medikamente und dem Gewicht"> <img src="docs/app/light-gesundheit.png" width="23%" alt="App: Nährwerte der letzten 7 Tage gegen die FEDIAF-Mindestwerte, Zusätze extra">
+<img src="docs/app/light-tier.png" width="23%" alt="App: Reiter Tier – Alter, Zeichen für Geschlecht und Kastration, Gewicht, Körper, Tagesbedarf, Ernährung"> <img src="docs/app/light-tier-bearbeiten.png" width="23%" alt="App: Tier bearbeiten – Steckbrief, Gewicht automatisch vom Katzenklo, Tagesziel automatisch, Futter, Medikamente"> <img src="docs/app/light-gesundheit.png" width="23%" alt="App: Nährwerte der letzten 7 Tage gegen die FEDIAF-Mindestwerte, Zusätze extra">
 <img src="docs/app/light-settings.png" width="23%" alt="App: Einstellungen hinter dem Zahnrad mit Chips und Display">
 </p>
 <p align="center"><sub>Die App mit 30 Tagen Beispieldaten, oben als Katze, in der Mitte als Hund, gemischt und bei der Futterwahl, rechts der
@@ -142,7 +142,7 @@ Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
-- ✅ **Firmware 1.8.1 (3.2.0) läuft auf dem echten Board** seit 04.12.2026, per WLAN (1.8.1 bringt nur die Tier-Seite mit Gesundheitsprofil): Milows Profil, Erkrankungen
+- ✅ **Firmware 1.9.0 (3.3.0) läuft auf dem echten Board** seit 04.12.2026, per WLAN (Tier-Seite zum Anschauen, Einstellungen unter „Bearbeiten“, Gewicht automatisch vom Katzenklo): Milows Profil, Erkrankungen
   und ein Medikament „bei Bedarf“ eingetragen, alle Werte in Home Assistant; mit SD-Karte rund 50 KB frei (1.7.0 mit
   Karte: Tiefstwert 6,7 KB, einmal hängen geblieben – seitdem kleinere Display-Puffer und Neustart bei Hängern). Mit 1.5.0 (2.1.0) wurden Milow, sein Chip, Gewicht, Futter, Einstellungen und alle
   235 Verlaufseinträge übernommen. Der erste Bau blieb beim Start hängen (LVGL-Speicher, siehe docs/LEARNINGS.md); seitdem startet das Board
@@ -167,12 +167,12 @@ Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENT
 
 ## Firmware flashen
 
-`firmware/` enthält die fertige Firmware **1.8.1** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
+`firmware/` enthält die fertige Firmware **1.9.0** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
 
 **Erstinstallation** (eine Datei, setzt alle Einstellungen zurück):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.8.1-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.9.0-komplett.bin
 ```
 
 **Von 1.0.0 / 1.1.0 auf 1.2.x, einmalig per USB** (neue Speicheraufteilung mit zwei Programmbereichen; Kopplung, WLAN,

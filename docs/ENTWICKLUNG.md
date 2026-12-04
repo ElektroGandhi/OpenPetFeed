@@ -49,8 +49,9 @@
 > ab und zu, ohne Fahrplan. Das Gehäuse ist ein erster Entwurf: gesteckt, aber die Halterungen passen nicht gut und
 > brechen schnell (mit Kleber hält es); eine Nachentwicklung ist nicht geplant. Die Liste unten sammelt offene Prüfungen und Ideen, sie ist **kein Fahrplan**.
 
-0. Firmware 1.8.1 (3.2.0) läuft auf dem Board (04.12.2026, per WLAN, nach 5 min stabil, 50 KB frei, Tiefstwert 20 KB;
-   nur die App ist neu: Gesundheitsprofil auf der Tier-Seite). Das Katzenklo (Neakasa M1) meldet seine Besuche über eine
+0. Firmware 1.9.0 (3.3.0): Tier-Seite zum Anschauen, Einstellungen unter „Bearbeiten“, Gewicht automatisch vom
+   Katzenklo (je Tier abschaltbar). Davor 1.8.1 (3.2.0) auf dem Board (04.12.2026, per WLAN, nach 5 min stabil, 50 KB
+   frei, Tiefstwert 20 KB). Das Katzenklo (Neakasa M1) meldet seine Besuche über eine
    Home-Assistant-Automation an `…/tier1/klo/set`.
    Davor 1.8.0 (3.1.0, 04.12.2026, per WLAN, nach 5 min stabil, rund 50 KB frei mit SD-Karte).
    1.7.0 blieb mit eingelegter Karte einmal stehen (Tiefstwert 6,7 KB); seit 1.8.0 Display-Puffer 20 Zeilen und

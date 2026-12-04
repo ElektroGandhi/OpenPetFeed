@@ -29,6 +29,8 @@ const pg = await ctx.newPage();
 pg.on('pageerror', e => errors.push(String(e)));
 const main = () => pg.textContent('main');
 const tier = async () => { await pg.click('nav button[data-tab="tier"]'); await pg.waitForTimeout(900); };
+const edit = async () => { if (!(await pg.$('.edithead'))) { await pg.click('[data-act="tier-edit"]'); await pg.waitForTimeout(400); } };   // 3.3: settings page
+const view = async () => { if (await pg.$('.edithead')) { await pg.click('.edithead [data-act="tier-edit"]'); await pg.waitForTimeout(400); } };
 
 // Ausgangslage: eine Katze, Kalorien an, Gewicht von Hand
 await post('/api/cat', { pet: -1, name: 'Mimi', species: 'cat' });
@@ -36,8 +38,9 @@ await post('/api/settings', { kcal_on: true });
 await pg.goto(base + '/'); await pg.waitForTimeout(900);
 await tier();
 let t = await main();
-check(/Gesundheit/.test(t) && /Gewicht/.test(t) && /Ernährung/.test(t) && /Katzenklo/.test(t) && /Tagebuch/.test(t) && !/Pläne bearbeiten/.test(t),
-      'Reiter Tier: Gesundheit mit Gewicht, Ernährung, Katzenklo, Tagebuch; Medikamente aus');
+check(/Gewicht/.test(t) && /Ernährung/.test(t) && /Katzenklo/.test(t) && /Tagebuch/.test(t) && !/Medikamente/.test(t) && !(await pg.$('main input, main select')),
+      'Reiter Tier: Anzeige mit Gewicht, Ernährung, Katzenklo, Tagebuch; Medikamente aus; keine Eingabefelder');
+await edit();
 check(/tier1\/klo\/set/.test(t), 'Katzenklo ohne Werte: Hinweis auf die MQTT-Schnittstelle …/tier1/klo/set');
 await pg.fill('#wgt', '4,5'); await pg.press('#wgt', 'Tab'); await pg.waitForTimeout(900);
 let s = await board();
@@ -46,15 +49,12 @@ check(s.pets[0].weight_g === 4500 && s.health['0'].litter[iso] && s.health['0'].
       'Gewicht 4,5 kg von Hand: Profil und Tageswert (Quelle „von Hand“) am Board');
 
 // Profil (3.1): Kater, kastriert, träge, Freigänger, geboren 2013-05, Körperzustand 7 -> Idealgewicht und Abnehmziel
-check(!(await pg.isVisible('[data-prof="sex"]')) && !(await pg.isVisible('[data-prof="bcs"]')) && /Profil ausfüllen/.test(await main()),
-      'Tier-Seite: Profil und Körperzustand zu, nur Lesesicht mit „Profil ausfüllen“');
-await pg.click('[data-act="prof-edit"][data-p="0"]'); await pg.waitForTimeout(300);
 await pg.click('[data-prof="sex"][data-v="m"]'); await pg.waitForTimeout(600);
 await pg.click('[data-prof="neutered"][data-v="ja"]'); await pg.waitForTimeout(600);
 await pg.click('[data-prof="activity"][data-v="traege"]'); await pg.waitForTimeout(600);
 await pg.click('[data-prof="outdoor"]'); await pg.waitForTimeout(600);
 await pg.fill('#birth0', '2013-05'); await pg.press('#birth0', 'Tab'); await pg.waitForTimeout(700);
-await pg.click('[data-act="ideal-edit"][data-p="0"]'); await pg.waitForTimeout(300);
+await pg.click('[data-act="body"][data-p="0"]'); await pg.waitForTimeout(300);
 await pg.click('[data-prof="bcs"][data-v="7"]'); await pg.waitForTimeout(900);
 s = await board();
 const pr = s.pets['0'];
@@ -64,7 +64,7 @@ check(pr.ideal_g === 3750 && pr.factor_auto === 80 && pr.goal === 151, `BCS 7 be
 let it = (await pg.textContent('[data-ideal="0"]')).replace(/\s+/g, ' ');
 check(/3,75 kg/.test(it) && /20 % über dem Idealgewicht/.test(it) && /übergewichtig/.test(it), `Anzeige: Idealgewicht 3,75 kg, 20 % darüber, BCS-Beschreibung (${it.slice(0, 140)})`);
 t = await main();
-check(/Abnehmen/.test(t) && /151 kcal/.test(t) && /Untergrenze/.test(t) && /nicht alle/.test(t), 'Ernährung: Rechnung mit Abnehmfaktor, Freigänger-Hinweise bei kcal und Katzenklo');
+check(/Abnehmen/.test(t) && /151 kcal/.test(t), 'Bearbeiten: Rechnung mit Abnehmfaktor');
 // genauer messen: Brustumfang 42 cm, Unterschenkel 14 cm -> 35,7 % Körperfett, Idealgewicht aus der Magermasse
 await pg.click('summary:has-text("messen")');
 await pg.fill('[data-profin="rib_mm"]', '42'); await pg.press('[data-profin="rib_mm"]', 'Tab'); await pg.waitForTimeout(700);
@@ -75,12 +75,15 @@ check(s.pets['0'].fat_pct === 35.7 && s.pets['0'].ideal_g === 3617 && /35,7 %/.t
 await pg.click('[data-prof="bcs"][data-v="7"]'); await pg.waitForTimeout(800);
 check((await board()).pets['0'].bcs === null, 'BCS nochmal antippen: wieder offen');
 await pg.fill('#cond0', 'Arthrose, Nierenschwäche'); await pg.press('#cond0', 'Tab'); await pg.waitForTimeout(800);
+await pg.click('.sheet [data-act="close"]'); await pg.waitForTimeout(200);
 check((await board()).pets['0'].conditions === 'Arthrose, Nierenschwäche', 'Erkrankungen gespeichert');
-await pg.click('[data-act="prof-edit"][data-p="0"]'); await pg.waitForTimeout(300);
-await pg.click('[data-act="ideal-edit"][data-p="0"]'); await pg.waitForTimeout(300);
+await view();
 const hp = (await pg.textContent('[data-petcard="0"]')).replace(/\s+/g, ' ');
-check(/Kater · kastriert · \d+ Jahre \(Senior\) · träge · geht nach draußen/.test(hp) && /Arthrose, Nierenschwäche/.test(hp) && /35,7 % Fett/.test(hp) && /Bearbeiten/.test(hp)
-      && !(await pg.isVisible('#cond0')) && !(await pg.isVisible('[data-prof="bcs"]')), `Fertig: Gesundheitsprofil als Lesesicht, Felder zu (${hp.slice(0, 200)})`);
+check(/♂\s*✂\s*13 Jahre · Senior/.test(hp) && /Mimi/.test(hp) && /13 Jahre · Senior/.test(hp) && /Geburtstag im Mai/.test(hp) && /Arthrose/.test(hp) && /Nierenschwäche/.test(hp) && /35,7 %/.test(hp) && /ideal 3,62 kg/.test(hp)
+      && !(await pg.$('main input')), `Anzeige: Zeichen ♂ ✂, Alter, Senior, Geburtstag, Erkrankungen, Körper 35,7 % – keine Felder (${hp.slice(0, 200)})`);
+t = await main();
+check(/Untergrenze/.test(t) && /nicht alle/.test(t), 'Anzeige: Freigänger-Hinweise bei kcal und Katzenklo');
+await edit();
 
 // Sorte mit Packungsangaben: kcal aus den Bestandteilen, Zusatzstoff Taurin, eingefüllt mit Bestandteilen und Bezug
 await pg.click('[data-food="0"] >> nth=0'); await pg.waitForTimeout(300);
@@ -99,10 +102,12 @@ check(fe && fe.p === 34 && fe.f === 15 && fe.parts.length === 1 && fe.parts[0].i
       'Futter links trägt Bestandteile und Bezug zur Sorte');
 // Nährwerte (7 Tage): 5 Mahlzeiten je 4 g links mit dieser Sorte, rechts 5 × 1 g ohne Futter
 await tier();
+check(!(await pg.$('.edithead')), 'Reiterwechsel schließt „Bearbeiten“');
 const nu = (await pg.textContent('[data-nutri="0"]')).replace(/\s+/g, ' ');
 check(/Protein\s*93,4 g\s*reicht/.test(nu) && /Fett\s*41,2 g\s*reicht/.test(nu), `Nährwerte je 1000 kcal gegen FEDIAF (Protein 6,8 g / 72,8 kcal → 93,4 g; Fett → 41,2 g): ${nu.slice(0, 160)}`);
 check(/Taurin\s*(30|15) mg\/Tag/.test(nu) && /für 80 %/.test(nu), `Zusatzstoff je Tag (20 g × 1500 mg/kg = 30 mg, über die Tage mit Mahlzeiten) und Anteil mit Packungsangaben 80 % (${nu.slice(160, 330)})`);
 // Sorte ändern: Fett 16 %, Name und id bleiben
+await edit();
 await pg.click('[data-food="0"] >> nth=0'); await pg.waitForTimeout(300);
 await pg.click('[data-sortedit="0"]'); await pg.waitForTimeout(200);
 check(await pg.inputValue('#fn') === 'Trocken Test' && await pg.inputValue('#pf') === '15', 'Ändern: Formular mit den gespeicherten Angaben gefüllt');
@@ -117,8 +122,10 @@ await pg.fill('[data-ex="name"][data-i="0"]', 'Gelenkpulver'); await pg.fill('[d
 await pg.fill('[data-ex="note"][data-i="0"]', 'Grünlippmuschel');
 await pg.click('[data-act="extras-save"]'); await pg.waitForTimeout(900);
 s = await board();
-check(s.health['0'].extras.length === 1 && s.health['0'].extras[0].amount === 1.5 && s.health['0'].extras[0].unit === 'g' && /Gelenkpulver.*1,5 g\/Tag/s.test(await main()),
-      'Zusatz Gelenkpulver 1,5 g/Tag gespeichert und angezeigt');
+await view();
+check(s.health['0'].extras.length === 1 && s.health['0'].extras[0].amount === 1.5 && s.health['0'].extras[0].unit === 'g' && /Gelenkpulver.*1,5 g\/Tag/s.test(await pg.textContent('[data-nutri="0"]')),
+      'Zusatz Gelenkpulver 1,5 g/Tag gespeichert und in den Nährwerten angezeigt');
+await edit();
 
 // Medikamente: Schalter, Plan mit zwei Uhrzeiten, Gabe ins Tagebuch
 await pg.click('[data-toggle="med_on"]'); await pg.waitForTimeout(1000);
@@ -127,6 +134,7 @@ await pg.click('[data-act="meds"]'); await pg.waitForTimeout(300);
 await pg.fill('[data-md="name"][data-i="0"]', 'Metacam'); await pg.fill('[data-md="dose"][data-i="0"]', '0,5 ml');
 await pg.fill('[data-md="time0"][data-i="0"]', '08:00'); await pg.fill('[data-md="time1"][data-i="0"]', '20:00');
 await pg.click('[data-act="meds-save"]'); await pg.waitForTimeout(1000);
+await view();
 s = await board();
 const m0 = s.health['0'].meds[0];
 check(m0 && m0.name === 'Metacam' && m0.times.join() === '08:00,20:00' && /^\d{4}-\d\d-\d\d$/.test(m0.start) && m0.end === null, `Plan am Board (${JSON.stringify(m0)})`);
@@ -137,11 +145,15 @@ check(s.diary.some(e => e.kind === 'med' && e.cat === 'Metacam' && e.dose === '0
 check(!/Eine Gabe ist fällig/.test(await pg.textContent('[data-meds="0"]')), 'nach der Gabe nichts mehr fällig');
 
 // Plan „nur bei Bedarf“ (z. B. Schmerzmittel, keine Dauertherapie): nie fällig, ohne Uhrzeit möglich
+await edit();
 await pg.click('[data-act="meds"]'); await pg.waitForTimeout(300);
+check(await pg.isVisible('[data-md="name"][data-i="0"]') && !(await pg.isVisible('[data-md="name"][data-i="1"]')), 'Pläne: nur der vorhandene Plan sichtbar, leere erst nach „Weiterer Plan“');
+await pg.click('[data-act="med-more"]'); await pg.waitForTimeout(200);
 await pg.fill('[data-md="name"][data-i="1"]', 'Melosus'); await pg.fill('[data-md="dose"][data-i="1"]', '0,9 ml');
 await pg.fill('[data-md="time0"][data-i="1"]', '');
 await pg.click('[data-mdod="1"]');
 await pg.click('[data-act="meds-save"]'); await pg.waitForTimeout(1000);
+await view();
 s = await board();
 check(s.health['0'].meds[1] && s.health['0'].meds[1].on_demand === true && s.health['0'].meds[1].times.length === 0 && /bei Bedarf/.test(await pg.textContent('[data-meds="0"]')),
       'Plan bei Bedarf ohne Uhrzeit gespeichert und als „bei Bedarf“ angezeigt');
@@ -154,6 +166,7 @@ await post('/api/litter', { pet: 0, weight_g: 4410, secs: 60, kind: 'feces' });
 await pg.evaluate(() => load()); await pg.waitForTimeout(1200);
 const lt = (await pg.textContent('[data-litter="0"]')).replace(/\s+/g, ' ');
 check(/2\s*Besuche heute/.test(lt) && /2× \(1 Urin, 1 Kot\)/.test(lt), `Katzenklo: 2 Besuche heute, 1 Urin, 1 Kot (${lt.slice(0, 120)})`);
+check((await board()).pets['0'].weight_g === 4500, 'Klo-Gewicht 4,41 kg ändert das Profil nicht: heute gilt das Gewicht von Hand (4,5 kg)');
 
 // Tagebuch: Auffälligkeit mit Foto, löschen mit zwei Tipps
 await pg.click('[data-act="diary-new"]'); await pg.waitForTimeout(300);
@@ -195,11 +208,13 @@ for (const scheme of ['light', 'dark']) for (const width of [320, 390]) {
   p2.on('pageerror', e => errors.push(String(e)));
   await p2.goto(base + '/'); await p2.waitForTimeout(800);
   await p2.click('nav button[data-tab="tier"]'); await p2.waitForTimeout(1000);
-  for (const what of ['Seite', 'extras', 'meds', 'diary-new']) {
-    if (what !== 'Seite') { await p2.click(`[data-act="${what}"]`); await p2.waitForTimeout(300); }
+  for (const what of ['Seite', 'diary-new', 'Bearbeiten', 'extras', 'meds', 'body']) {
+    const sheetOpen = !['Seite', 'Bearbeiten'].includes(what);
+    if (what === 'Bearbeiten') { await p2.click('[data-act="tier-edit"]'); await p2.waitForTimeout(400); }
+    else if (sheetOpen) { await p2.click(`[data-act="${what}"]`); await p2.waitForTimeout(300); }
     const a = await p2.evaluate(AUDIT);
     check(!a.low.length && !a.small.length && a.overflow <= 0, `${scheme} ${width}px Tier ${what}: Kontrast, Tippflächen, kein seitliches Scrollen ${a.low.slice(0, 3).join('; ')} ${a.small.slice(0, 3).join('; ')}`);
-    if (what !== 'Seite') { await p2.click('.sheet [data-act="close"]'); await p2.waitForTimeout(200); }
+    if (sheetOpen) { await p2.click('.sheet [data-act="close"]'); await p2.waitForTimeout(200); }
   }
   await c2.close();
 }
@@ -224,6 +239,7 @@ await pg.click('[data-act="back"]'); await pg.waitForTimeout(300);
 
 // Medikamente aus: Abschnitt weg
 await tier();
+await edit();
 await pg.click('[data-toggle="med_on"]'); await pg.waitForTimeout(1000);
 check(!/Pläne bearbeiten/.test(await main()), 'Medikamente aus: Abschnitt weg');
 

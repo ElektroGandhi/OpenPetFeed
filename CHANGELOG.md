@@ -3,6 +3,23 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.3.0 – 2026-12-04
+Firmware 1.9.0 (per WLAN installierbar). **Tier-Seite zum Anschauen, alles Einstellbare unter „Bearbeiten“.**
+- **Anzeige:** oben Name und „Bearbeiten“; darunter Foto, Geschlecht und Kastration als Zeichen (♂/♀, ✂), Alter mit
+  Stufe (Jungtier, erwachsen, Senior), Geburtstagsmonat, Erkrankungen und drei Kacheln: Gewicht (vom Katzenklo oder von
+  Hand), Körper (BCS bzw. Körperfett, Idealgewicht, Abweichung) und Tagesbedarf. Ohne Einschätzung führt die Kachel
+  zum **Körper-Check**. Nährwerte und Klo-Verlauf sind aufklappbar. Keine Eingabefelder mehr auf der Anzeige.
+- **Bearbeiten** (eigene Seite, ein Reiter je Tier, „+ Tier“): Steckbrief, Gewicht, Körper-Check, Kalorien und
+  Medikamente an/aus, Tagesziel, Zusätze, Futter je Napf, Medikamentenpläne, Tier löschen.
+- **Gewicht automatisch vom Katzenklo** (je Tier, ab Werk an): Ein Klo-Besuch der letzten 24 h übernimmt das Gewicht
+  des Tages ins Profil, wenn es höchstens 20 % vom bisherigen abweicht. Ein Gewicht von Hand hat an seinem Tag Vorrang.
+  Aus: Das Gewicht kommt nur von Hand.
+- **Tagesziel automatisch** (ab Werk an) oder von Hand: Ausschalten übernimmt das aktuelle Ziel als Startwert.
+- **Medikamentenpläne hochkant:** ein Plan untereinander, Uhrzeiten zwei nebeneinander; leere Pläne erst nach
+  „Weiterer Plan“.
+- **Kleinere Schrift** (16 statt 18 px Grundgröße) und dichtere Karten; Tippflächen bleiben mindestens 44 px.
+- Board: Profilangaben aus 1.8.x werden weiter gelesen (neues Feld `flags` am Ende).
+
 ## 3.2.0 – 2026-12-04
 Firmware 1.8.1 (per WLAN installierbar; nur die eingebaute App ist neu). **Tier-Seite: Gesundheitsprofil statt Formular.**
 - Die Profilkarte zeigt das Tier als **Gesundheitsprofil auf einen Blick**: „Kater · kastriert · 13 Jahre (Senior) ·

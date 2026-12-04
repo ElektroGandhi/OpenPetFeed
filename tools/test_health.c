@@ -67,6 +67,8 @@ bool catinfo_pet_exists(int p) { return p >= 0 && p < 4 && (g_mask >> p & 1); }
 static pet_t g_pet[4] = {{.species = PET_CAT, .factor_pct = 100, .weight_g = 4000}};
 static int g_profile_sets;
 void pets_get(int pet, pet_t *out) { *out = g_pet[pet]; }
+static int g_scale_n, g_scale_pet = -1, g_scale_g;   // litter box weight handed to the profile (since 1.9.0)
+bool pets_weight_from_scale(int pet, uint16_t g) { g_scale_n++; g_scale_pet = pet; g_scale_g = g; return true; }
 bool pets_set_profile(int pet, uint8_t sp, uint16_t w, uint8_t f, uint16_t goal)
 {
     if (pet < 0 || pet > 3) return false;
@@ -573,6 +575,12 @@ int main(int argc, char **argv)
     d0 = a ? elem(a, "days", 0) : NULL;
     CHECK(d0 && count(a, "days") == 1 && !strcmp(str(d0, "day"), "2026-11-20") && num(d0, "weight_g") == 4900 && num(d0, "urine") == 1 &&
           num(d0, "feces") == 1 && num(d0, "secs") == 30 && num(d0, "src") == 1, "web: POST /api/litter mit weight_kg und kind both");
+    CHECK(g_scale_n == 0, "alter Klo-Besuch (2026-11-20): Gewicht geht nicht ins Profil");
+    a = call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":2,\"t\":%lu,\"weight_g\":4600}", (unsigned long)time(NULL) - 60));
+    CHECK(a && g_scale_n == 1 && g_scale_pet == 2 && g_scale_g == 4600, "frischer Klo-Besuch: 4600 g an das Profil von Tier 3 (1.9.0)");
+    CHECK(health_weight_manual(2, (uint32_t)time(NULL) - 30, 4500), "Gewicht von Hand am selben Tag");
+    a = call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":2,\"t\":%lu,\"weight_g\":4400}", (unsigned long)time(NULL) - 20));
+    CHECK(a && g_scale_n == 2 && g_scale_g == 0, "Tag mit Gewicht von Hand: kein Klo-Gewicht fuers Profil (0)");
     const uint32_t t20 = at("2026-11-20", 9, 0);
     CHECK(!call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":0,\"t\":%lu,\"kind\":\"pee\"}", (unsigned long)t20)) && refused("Art") &&
           !call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":0,\"t\":%lu000}", (unsigned long)t20)) && refused("Zeit") &&

@@ -56,6 +56,8 @@ void pets_profile_of(int pet, kcal_profile_t *o)   // no details: ideal weight =
 { pet_t p; pets_get(pet, &p); memset(o, 0, sizeof *o); o->species = p.species; o->neutered = 2; o->activity = 1; o->age_m = -1; }
 uint16_t pets_food_kcal10(int dev, int bowl, uint32_t t) { (void)t; return dev == 1 ? 0 : bowl ? 770 : 3750; }   // feeder 2: food unknown
 uint32_t pets_goal(int pet) { return pet == 0 ? 250 : 0; }
+bool pets_weight_from_scale(int pet, uint16_t g) { (void)pet; (void)g; return true; }
+uint16_t health_scale_weight(int pet, uint32_t t) { (void)pet; (void)t; return 0; }
 static bool g_kcal_on = true;
 void settings_get(settings_t *out) { memset(out, 0, sizeof *out); out->kcal_on = g_kcal_on; }
 static const uint8_t g_strange[7] = {9, 9, 9, 9, 9, 9, 9};   // chip of a strange cat (the own one is known)

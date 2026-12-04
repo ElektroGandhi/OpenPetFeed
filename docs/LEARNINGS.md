@@ -171,3 +171,15 @@ Die Arbeits-Historie wird nicht veröffentlicht. Sie enthält eine private Maila
   stehen, ohne neu zu starten: Der Task-Watchdog meldete nur. Seit 1.8.0 startet er nach 20 s neu, die Funk-Schleife
   ist angemeldet, und die Display-Puffer sind halb so groß (20 Zeilen, rund 20 KB mehr frei).
 - Beim Futter eintragen nach „seit wann“ fragen: Ein Eintrag „ab jetzt“ lässt die 7-Tage-Nährwerte leer.
+
+## 3.3.0: Lehren
+- **Anzeige und Einstellungen trennen.** Die Tier-Seite war ein langes Formular; niemand scrollt dort nach unten. Jetzt
+  zeigt sie nur Werte (Kacheln), alles Einstellbare liegt auf „Bearbeiten“ (ein Reiter je Tier). Tests erkennen die
+  Bearbeiten-Seite an `.edithead`.
+- **Ein gespeicherter Struct darf nur hinten wachsen.** `pet_ext_t` bekam `flags` am Ende; `pets_ext_get` nimmt auch
+  die alte Länge (`offsetof(pet_ext_t, flags)`) an, die neuen Felder sind dann 0. 0 muss deshalb der alte Zustand sein
+  (hier: Gewicht automatisch an).
+- **Automatik nie gegen die Hand.** Das Klo-Gewicht geht nur ins Profil, wenn der Tag kein Gewicht von Hand hat, und nur
+  bei höchstens 20 % Abweichung (eine Fehlmessung darf das Kalorienziel nicht springen lassen).
+- **Hochkant prüfen:** vier `type=time`-Felder nebeneinander passen nicht auf 390 px. Die Kontrast- und
+  Tippflächenprüfung läuft jetzt auch über Bearbeiten-Seite, Körper-Check, Pläne und Zusätze (320 und 390 px).

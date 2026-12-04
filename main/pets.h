@@ -131,7 +131,12 @@ typedef struct {
     uint16_t birth_ym;             // year * 12 + month - 1, 0 = unknown
     uint16_t rib_mm, leg_mm;       // feline BMI, 0 = not measured
     char cond[96];                 // known conditions, free text UTF-8 (e.g. "Arthrose, Nierenschwaeche"), "" = none
+    uint8_t flags;                 // since 1.9.0: PET_X_WEIGHT_MANUAL; profiles stored by 1.8.x end before this field (0)
 } pet_ext_t;
+#define PET_X_WEIGHT_MANUAL 0x01   // weight only by hand; default (0): the litter box scale updates the weight
+// Litter box weight (since 1.9.0): unless the animal is set to "by hand", a plausible scale weight (0.5..65 kg, within
+// +-20 % of the stored weight, any if none is stored) becomes the profile weight. true = taken over.
+bool pets_weight_from_scale(int pet, uint16_t weight_g);
 void pets_ext_get(int pet, pet_ext_t *out);
 bool pets_ext_set(int pet, const pet_ext_t *in);
 void pets_profile_of(int pet, kcal_profile_t *out);   // for kcal_* (age from the clock)
