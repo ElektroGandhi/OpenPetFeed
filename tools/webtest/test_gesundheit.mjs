@@ -46,11 +46,15 @@ check(s.pets[0].weight_g === 4500 && s.health['0'].litter[iso] && s.health['0'].
       'Gewicht 4,5 kg von Hand: Profil und Tageswert (Quelle „von Hand“) am Board');
 
 // Profil (3.1): Kater, kastriert, träge, Freigänger, geboren 2013-05, Körperzustand 7 -> Idealgewicht und Abnehmziel
+check(!(await pg.isVisible('[data-prof="sex"]')) && !(await pg.isVisible('[data-prof="bcs"]')) && /Profil ausfüllen/.test(await main()),
+      'Tier-Seite: Profil und Körperzustand zu, nur Lesesicht mit „Profil ausfüllen“');
+await pg.click('[data-act="prof-edit"][data-p="0"]'); await pg.waitForTimeout(300);
 await pg.click('[data-prof="sex"][data-v="m"]'); await pg.waitForTimeout(600);
 await pg.click('[data-prof="neutered"][data-v="ja"]'); await pg.waitForTimeout(600);
 await pg.click('[data-prof="activity"][data-v="traege"]'); await pg.waitForTimeout(600);
 await pg.click('[data-prof="outdoor"]'); await pg.waitForTimeout(600);
 await pg.fill('#birth0', '2013-05'); await pg.press('#birth0', 'Tab'); await pg.waitForTimeout(700);
+await pg.click('[data-act="ideal-edit"][data-p="0"]'); await pg.waitForTimeout(300);
 await pg.click('[data-prof="bcs"][data-v="7"]'); await pg.waitForTimeout(900);
 s = await board();
 const pr = s.pets['0'];
@@ -72,6 +76,11 @@ await pg.click('[data-prof="bcs"][data-v="7"]'); await pg.waitForTimeout(800);
 check((await board()).pets['0'].bcs === null, 'BCS nochmal antippen: wieder offen');
 await pg.fill('#cond0', 'Arthrose, Nierenschwäche'); await pg.press('#cond0', 'Tab'); await pg.waitForTimeout(800);
 check((await board()).pets['0'].conditions === 'Arthrose, Nierenschwäche', 'Erkrankungen gespeichert');
+await pg.click('[data-act="prof-edit"][data-p="0"]'); await pg.waitForTimeout(300);
+await pg.click('[data-act="ideal-edit"][data-p="0"]'); await pg.waitForTimeout(300);
+const hp = (await pg.textContent('[data-petcard="0"]')).replace(/\s+/g, ' ');
+check(/Kater · kastriert · \d+ Jahre \(Senior\) · träge · geht nach draußen/.test(hp) && /Arthrose, Nierenschwäche/.test(hp) && /35,7 % Fett/.test(hp) && /Bearbeiten/.test(hp)
+      && !(await pg.isVisible('#cond0')) && !(await pg.isVisible('[data-prof="bcs"]')), `Fertig: Gesundheitsprofil als Lesesicht, Felder zu (${hp.slice(0, 200)})`);
 
 // Sorte mit Packungsangaben: kcal aus den Bestandteilen, Zusatzstoff Taurin, eingefüllt mit Bestandteilen und Bezug
 await pg.click('[data-food="0"] >> nth=0'); await pg.waitForTimeout(300);

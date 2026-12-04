@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-3.1.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-3.2.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-printed%20%26%20running-2fa592">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -154,12 +154,12 @@ Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.8.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.8.1** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.8.0-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.8.1-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history

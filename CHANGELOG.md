@@ -3,6 +3,15 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.2.0 – 2026-12-04
+Firmware 1.8.1 (per WLAN installierbar; nur die eingebaute App ist neu). **Tier-Seite: Gesundheitsprofil statt Formular.**
+- Die Profilkarte zeigt das Tier als **Gesundheitsprofil auf einen Blick**: „Kater · kastriert · 13 Jahre (Senior) ·
+  träge · geht nach draußen“, Erkrankungen, Körperzustand, Idealgewicht mit Abweichung und Tagesbedarf.
+- Tierart, Geschlecht, Kastration, Aktivität, Freigang, Erkrankungen, Geburtsmonat und „löschen“ liegen hinter
+  **Bearbeiten** („Profil ausfüllen“, solange nichts eingetragen ist); „Fertig“ klappt sie wieder zu.
+- Die Karte Körperzustand zeigt das Ergebnis; BCS-Auswahl und Messen (Feline BMI) öffnet **Einschätzen** bzw.
+  **Neu einschätzen**.
+
 ## 3.1.1 – 2026-12-04
 Nur Gehäuse (Firmware bleibt 1.8.0).
 - **USB-Halbschalen: Anschlag hinter der Platine.** Die Kabelkammer war breiter als die Platine und schnitt das hintere

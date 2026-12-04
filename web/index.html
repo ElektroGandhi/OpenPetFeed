@@ -1256,13 +1256,33 @@ function petProfile(p) {
     <div class="pet-head">${avatar(p, '', 'profile', n)}
       <button class="grow who" data-act="profile" data-p="${n}"><div class="pet-name">${esc(p.name)}</div>
         <div class="muted">${at.length ? 'frisst an: ' + at.join(', ') : 'noch an keinem Napf gesehen'}</div></button></div>
-    <div class="seg" style="grid-template-columns:1fr 1fr;margin:14px 0 4px" role="group" aria-label="Tierart von ${esc(p.name)}">
+    ${profEdit === n ? `<div class="seg" style="grid-template-columns:1fr 1fr;margin:14px 0 4px" role="group" aria-label="Tierart von ${esc(p.name)}">
       <button class="${sp === 'cat' ? 'on' : ''}" data-species="cat" data-p="${n}">Katze</button><button class="${sp === 'dog' ? 'on' : ''}" data-species="dog" data-p="${n}">Hund</button></div>
     ${profileDetails(p)}
     <div class="chips" style="padding-top:10px">
-      ${pets.length < 4 ? '<button class="chip" data-act="pet-new">Weiteres Tier</button>' : ''}
-      <button class="chip" data-act="pet-del" data-p="${n}">${esc(p.name)} löschen</button></div>
+      <button class="chip on" data-act="prof-edit" data-p="${n}" aria-expanded="true">Fertig</button>
+      <button class="chip" data-act="pet-del" data-p="${n}">${esc(p.name)} löschen</button></div>`
+    : `${healthProfile(p)}
+    <div class="chips" style="padding-top:10px"><button class="chip" data-act="prof-edit" data-p="${n}" aria-expanded="false">${p.details ? 'Bearbeiten' : 'Profil ausfüllen'}</button>
+      ${pets.length < 4 ? '<button class="chip" data-act="pet-new">Weiteres Tier</button>' : ''}</div>`}
   </section>`;
+}
+// the health profile at a glance (read view of the profile card): who, how old, how active, what illnesses, what follows
+let profEdit = -1, idealEdit = -1;   // animal whose profile / body condition is open for editing (-1 = none)
+function healthProfile(p) {
+  const dog = speciesOf(p) === 'dog', ag = p.age_m;
+  const who = [p.sex === 'm' ? (dog ? 'Rüde' : 'Kater') : p.sex === 'f' ? (dog ? 'Hündin' : 'Katze') : (dog ? 'Hund' : 'Katze'),
+    p.neutered === true ? 'kastriert' : p.neutered === false ? 'nicht kastriert' : '',
+    ag != null ? `${Math.floor(ag / 12)} Jahre${ag >= (dog ? 96 : 132) ? ' (Senior)' : ag < 12 ? ' (wächst noch)' : ''}` : '',
+    p.details ? { traege: 'träge', normal: 'normal aktiv', aktiv: 'aktiv' }[p.activity] || '' : '', p.outdoor ? 'geht nach draußen' : ''].filter(Boolean);
+  const row = (k, v) => `<div class="kv"><span>${k}</span><b style="text-align:right">${v}</b></div>`;
+  const id = p.ideal_g || 0, w = p.weight_g, diff = w && id ? Math.round((w - id) * 100 / id) : 0;
+  return `<div style="margin-top:12px;font-weight:650">${who.join(' · ')}</div>
+    ${row('Erkrankungen', p.conditions ? esc(p.conditions) : '<span class="muted">keine eingetragen</span>')}
+    ${p.bcs || p.fat_pct != null ? row('Körperzustand', `${p.bcs ? p.bcs + ' von 9' : ''}${p.bcs && p.fat_pct != null ? ' · ' : ''}${p.fat_pct != null ? p.fat_pct.toLocaleString('de-DE') + ' % Fett' : ''}`) : ''}
+    ${w && id && (p.bcs || p.fat_pct != null) ? row('Idealgewicht', `<span style="white-space:nowrap">${kgStr(id)}${Math.abs(diff) >= 5 ? ` <span class="pill warm" title="aktuell ${kgStr(w)}">${diff > 0 ? '+' : '−'}${Math.abs(diff)} %</span>` : ''}</span>`) : ''}
+    ${kcalOn() && p.goal_auto ? row('Tagesbedarf', `${kc(p.goal_set || p.goal_auto)}${p.goal_set ? ' <small class="muted">(von Hand)</small>' : ''}`) : ''}
+    ${p.details ? '' : '<div class="muted" style="margin-top:6px">Mit Geschlecht, Alter, Aktivität und Erkrankungen passt der Tagesbedarf zum Tier.</div>'}`;
 }
 // profile details (since 3.1, board 1.8.0): they make the daily goal fit the animal
 const BCS = [, 'abgemagert: Rippen, Wirbel und Becken sichtbar, kein Fett', 'sehr dünn: Rippen sichtbar, kaum Muskeln',
@@ -1342,7 +1362,7 @@ function viewIdeal(p) {
     : diff <= -5 ? `${-diff} % unter dem Idealgewicht` : 'im Idealbereich';
   return `<h2>Körperzustand und Idealgewicht</h2>
   <section class="card" data-ideal="${n}">
-    <div class="muted" style="margin-bottom:6px">Mit der flachen Hand über die Seite streichen: Wie gut sind die Rippen zu fühlen, ist hinter den Rippen eine Taille? 5 ist ideal.</div>
+    ${idealEdit === n ? `<div class="muted" style="margin-bottom:6px">Mit der flachen Hand über die Seite streichen: Wie gut sind die Rippen zu fühlen, ist hinter den Rippen eine Taille? 5 ist ideal.</div>
     <div class="chips" role="group" aria-label="Körperzustand 1 bis 9">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(b => `<button class="chip ${p.bcs === b ? 'on' : ''}" aria-pressed="${p.bcs === b}" data-prof="bcs" data-v="${b}" data-p="${n}">${b}</button>`).join('')}</div>
     ${p.bcs ? `<div style="margin:6px 0"><b>${p.bcs}:</b> ${BCS[p.bcs]}</div>` : ''}
     ${dog ? '' : `<details ${p.rib_mm ? 'open' : ''}><summary style="font-weight:650;padding:10px 0;min-height:44px">Genauer: messen (Feline BMI)</summary>
@@ -1351,10 +1371,13 @@ function viewIdeal(p) {
       <div class="grid3in"><label>Brustumfang (cm)<input class="field" inputmode="decimal" data-profin="rib_mm" data-p="${n}" value="${p.rib_mm ? (p.rib_mm / 10).toLocaleString('de-DE') : ''}"></label>
         <label>Unterschenkel (cm)<input class="field" inputmode="decimal" data-profin="leg_mm" data-p="${n}" value="${p.leg_mm ? (p.leg_mm / 10).toLocaleString('de-DE') : ''}"></label></div>
     </details>`}
+    <div class="chips" style="padding:6px 0 4px"><button class="chip on" data-act="ideal-edit" data-p="${n}" aria-expanded="true">Fertig</button></div>`
+    : p.bcs ? `<div style="margin-bottom:6px"><b>Körperzustand ${p.bcs} von 9:</b> ${BCS[p.bcs]}</div>` : ''}
     ${w ? `<div class="kv"><span>Idealgewicht</span><b>${kgStr(id)}</b></div>
     ${p.fat_pct != null ? `<div class="kv"><span>Körperfett (gemessen)</span><b>${p.fat_pct.toLocaleString('de-DE')} %</b></div>` : ''}
     <div class="verdict"><span class="pill ${state === 'im Idealbereich' ? 'ok' : /über|unter/.test(state) ? 'warm' : 'off'}">${state}</span></div>` : '<div class="muted">Erst das Gewicht eintragen.</div>'}
     <div class="muted" style="margin-top:6px">${p.fat_pct != null ? 'Idealgewicht aus der Messung (Magermasse bei 20 % Körperfett).' : p.bcs ? 'Idealgewicht aus dem Körperzustand: je Punkt über 5 etwa 10 % zu viel.' : ''} Einschätzung, keine Diagnose.</div>
+    ${idealEdit === n ? '' : `<div class="chips" style="padding-top:10px"><button class="chip" data-act="ideal-edit" data-p="${n}" aria-expanded="false">${p.bcs || p.fat_pct != null ? 'Neu einschätzen' : 'Einschätzen'}</button></div>`}
   </section>`;
 }
 // food entry of a bowl at time t (as kcalAt), null = none
@@ -2399,6 +2422,8 @@ document.addEventListener('click', ev => {
       profileSheet(p); break;
     }
     case 'pet-new': profileSheet(-1); break;
+    case 'prof-edit': profEdit = profEdit === +d.p ? -1 : +d.p; render(); break;
+    case 'ideal-edit': idealEdit = idealEdit === +d.p ? -1 : +d.p; render(); break;
     case 'pet-del': {
       const p = petById(+d.p);
       if (!p || !confirmTap('petdel' + p.pet, el, `Nochmal tippen: ${p.name} wird gelöscht (der Verlauf bleibt)`)) break;

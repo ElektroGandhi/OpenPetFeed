@@ -161,6 +161,7 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
   check(/Ø Kalorien pro Tag/.test(await main()), 'Einblicke: Kalorien-Kachel');
   // Hund: Aussehen und Richtwerte wechseln
   await tab('tier');
+  await pg.click('[data-act="prof-edit"][data-p="0"]'); await pg.waitForTimeout(300);
   await pg.click('[data-species="dog"][data-p="0"]'); await pg.waitForTimeout(900);
   s = await board();
   check(s.pets[0].species === 'dog' && await pg.getAttribute('html', 'data-look') === 'dog' && (await pg.title()) === 'OpenDogFeed', 'Hund gewählt: Board, Hunde-Look, Titel');
@@ -175,6 +176,7 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
   await tab('home');
   check(!(await pg.isVisible('[data-home="alle"]')), 'ein Tier: kein Umschalter „Alle Tiere“');
   await tab('tier');
+  await pg.click('[data-act="prof-edit"][data-p="0"]'); await pg.waitForTimeout(300);   // Fertig: Lesesicht mit „Weiteres Tier“
   await pg.click('[data-act="pet-new"] >> nth=0'); await pg.waitForTimeout(200);
   await pg.click('[data-newsp="cat"]');
   check(await pg.getAttribute('#nm', 'placeholder') === 'Milow', 'neues Tier: Feld zeigt den Standardnamen Milow (Katze)');
@@ -188,6 +190,7 @@ const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.get
   check(await pg.isVisible('[data-home="alle"]'), 'zwei Tiere: „Heute“ hat den Umschalter „Alle Tiere“');
   await tab('tier');
   await pg.click('[data-tierpet="1"]'); await pg.waitForTimeout(500);
+  await pg.click('[data-act="prof-edit"][data-p="1"]'); await pg.waitForTimeout(300);
   await pg.click('[data-act="pet-del"][data-p="1"]'); await pg.waitForTimeout(400);
   check((await board()).pets[1], 'Tier löschen: erster Tipp löscht noch nichts');
   await pg.click('[data-act="pet-del"][data-p="1"]'); await pg.waitForTimeout(900);
@@ -310,6 +313,7 @@ for (const mode of ['', 'hund', 'mix']) for (const scheme of ['light', 'dark']) 
     check(/Aayla/.test(await pg.textContent('.pet-name')) && await pg.getAttribute('.devsel button[data-dev="1"]', 'aria-selected') === 'true', 'Napf 2 gewählt: Aayla wird gezeigt');
     await pg.click('nav button[data-tab="tier"]'); await pg.waitForTimeout(300);
     await pg.click('[data-tierpet="1"]'); await pg.waitForTimeout(300);
+    await pg.click('[data-act="prof-edit"][data-p="1"]'); await pg.waitForTimeout(300);
     check(await pg.getAttribute('[data-species="dog"][data-p="1"]', 'class') === 'on', 'Aayla ist ein Hund');
     await pg.click('nav button[data-tab="home"]'); await pg.waitForTimeout(200);
     await pg.click('[data-home="alle"]'); await pg.waitForTimeout(300);
