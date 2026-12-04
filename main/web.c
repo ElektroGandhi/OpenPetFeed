@@ -537,6 +537,13 @@ static esp_err_t h_storage(httpd_req_t *req)
     cJSON_AddNumberToObject(j, "heap_free", (double)esp_get_free_heap_size());       // diagnosis: RAM is tight
     cJSON_AddNumberToObject(j, "heap_min", (double)esp_get_minimum_free_heap_size());
     cJSON_AddNumberToObject(j, "heap_block", (double)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+    {   // why the board started last (since 1.8.0): a hang or crash shows up here after the restart
+        static const char *const R[] = {"unbekannt", "Strom an", "extern", "Software", "Absturz", "Interrupt-Watchdog",
+                                        "Task-Watchdog (Haenger)", "Watchdog", "Tiefschlaf", "Unterspannung", "SDIO"};
+        const esp_reset_reason_t r = esp_reset_reason();
+        cJSON_AddStringToObject(j, "reset", (unsigned)r < sizeof R / sizeof R[0] ? R[r] : "anderer");
+        cJSON_AddNumberToObject(j, "uptime_s", (double)(esp_timer_get_time() / 1000000));
+    }
     {   // NVS fill level (24 KB main area, 64 KB nvs2 since 1.7.0): entries of 32 bytes
         nvs_stats_t ns = {0};
         if (nvs_get_stats(NULL, &ns) == ESP_OK) {

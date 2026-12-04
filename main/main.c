@@ -13,6 +13,7 @@
 #include "esp_lvgl_port.h"
 #include "esp_mac.h"
 #include "esp_timer.h"
+#include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
@@ -170,7 +171,11 @@ void app_main(void)
     uint32_t last_dropped = 0;
     int64_t last_tick = 0;
     radio_frame_t f;
+    // since 1.8.0: the radio loop is watched. If it stops for 20 s (a lock that is never released, a loop that never
+    // ends), the task watchdog restarts the board instead of leaving it hanging; /api/storage "reset" tells why.
+    esp_task_wdt_add(NULL);
     while (true) {
+        esp_task_wdt_reset();
         if (radio_next(&f, 20)) {
             mac_hdr_t h = mac_parse(f.data, f.len);
             log_rx(&f);
