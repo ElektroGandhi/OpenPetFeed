@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-3.4.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-3.4.2-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-prototype%2C%20runs%20for%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -139,7 +139,7 @@ behind the gear. All display pictures come from the simulator running the real U
 
 - ✅ **Tested on a real feeder** (Feeder Connect, hardware 12 / firmware 406, with the prototype): pairing, lid,
   weights, battery, tare, history.
-- ✅ **Firmware 1.10.1 (3.4.1) runs on the real board** since 2026-12-05, installed over Wi-Fi (fill targets from the daily goal, web guard; before, 1.9.0: animal page with "Edit", weight from the litter box): Milow's profile,
+- ✅ **Firmware 1.10.2 (3.4.2) runs on the real board** since 2026-12-05, installed over Wi-Fi (fill targets from the daily goal, web guard; before, 1.9.0: animal page with "Edit", weight from the litter box): Milow's profile,
   conditions and an "as needed" medication entered, all values in Home Assistant; with the SD card about 50 KB of RAM
   free (1.7.0 with the card: lowest 6.7 KB, it hung once – since then smaller display buffers and a restart on hangs). With 1.5.0 (2.1.0) Milow, his chip, weight, food, settings and all 235 history
   entries were taken over. The first
@@ -163,12 +163,12 @@ Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.10.1** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.10.2** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.10.1-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.10.2-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history

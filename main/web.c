@@ -63,6 +63,7 @@ static const char *TAG = "web";
     extern const uint8_t name##_start[] asm("_binary_" #name "_start"); \
     extern const uint8_t name##_end[] asm("_binary_" #name "_end");
 EMBED(index_html)
+EMBED(index_html_gz)   // since 1.10.2, built by main/CMakeLists.txt
 EMBED(manifest_webmanifest)
 EMBED(icon_180_png)
 EMBED(icon_512_png)
@@ -231,6 +232,12 @@ static bool via_setup_net(httpd_req_t *req)
 static esp_err_t h_index(httpd_req_t *req)
 {
     if (via_setup_net(req)) return h_setup_page(req);
+    char ae[64] = "";
+    if (httpd_req_get_hdr_value_str(req, "Accept-Encoding", ae, sizeof ae) != ESP_ERR_NOT_FOUND && strstr(ae, "gzip")) {
+        httpd_resp_set_hdr(req, "Content-Encoding", "gzip");   // since 1.10.2: a quarter of the bytes over Wi-Fi
+        httpd_resp_set_hdr(req, "Vary", "Accept-Encoding");
+        return send_blob(req, "text/html; charset=utf-8", index_html_gz_start, index_html_gz_end, false);
+    }
     return send_blob(req, "text/html; charset=utf-8", index_html_start, index_html_end, false);
 }
 static esp_err_t h_manifest(httpd_req_t *req)

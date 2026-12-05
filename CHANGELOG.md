@@ -3,6 +3,15 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.4.2 – 2026-12-05
+Firmware 1.10.2 (per WLAN installierbar). **Kein weißer Bildschirm mehr beim Öffnen der App.**
+- Ursache (05.12.): Die App zeichnete erst nach der ersten Antwort des Boards, Anfragen hatten kein Zeitlimit, und alle
+  10 s begann ein neuer Ladevorgang, auch wenn der alte noch hing. Das Board beantwortet eine Anfrage nach der anderen
+  (höchstens 5 Verbindungen): Ein hängendes Handy staute so den Webserver.
+- Jetzt: sofort „Verbinde mit dem Napf …“, jede Anfrage höchstens 8 s (Schreiben 20 s), danach die Seite „Napf nicht
+  erreichbar“; immer nur ein Ladevorgang, ein weiterer folgt direkt danach.
+- Board: die App geht gzip-komprimiert übers WLAN (58 statt 185 KB).
+
 ## 3.4.1 – 2026-12-05
 Firmware 1.10.1 (per WLAN installierbar).
 - **Display drehen aus der App:** Einstellungen → Display am Napf → „Display um 180° drehen“ (wie der Knopf „↻ 180“ auf

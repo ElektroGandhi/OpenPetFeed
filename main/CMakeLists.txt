@@ -8,6 +8,17 @@ idf_component_register(SRCS "main.c" "board.c" "radio.c" "surepet_proto.c" "hub.
                        EMBED_FILES "../web/index.html" "../web/manifest.webmanifest"
                                    "../web/icon-180.png" "../web/icon-512.png")
 
+# since 1.10.2: the web app also gzip-compressed (185 KB -> about 45 KB over Wi-Fi); "/" sends it to browsers that
+# accept gzip (all do), the plain copy stays for anything else.
+set(INDEX_GZ "${CMAKE_CURRENT_BINARY_DIR}/index.html.gz")
+add_custom_command(OUTPUT "${INDEX_GZ}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/../web/index.html" "${CMAKE_CURRENT_BINARY_DIR}/index.html"
+    COMMAND gzip -9 -n -f "${CMAKE_CURRENT_BINARY_DIR}/index.html"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../web/index.html"
+    VERBATIM)
+add_custom_target(index_gz DEPENDS "${INDEX_GZ}")
+target_add_binary_data(${COMPONENT_LIB} "${INDEX_GZ}" BINARY DEPENDS index_gz)
+
 # The eye renderer runs per pixel on a CPU without FPU: always optimise it for speed,
 # also in debug builds (-Og would make it ~3x slower and the animation choppy).
 set_source_files_properties(eye_draw.c PROPERTIES COMPILE_OPTIONS "-O2")

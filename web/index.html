@@ -464,18 +464,32 @@ function demoRefresh() {
   pets.forEach(p => { p.g_today = Math.round(p.g_today * 10) / 10; p.kcal_goal = p.goal; });
 }
 
+// since 3.4.2: every request has a time limit (8 s, writes 20 s). Without one a request that never got an answer kept
+// the start screen white, and the next loads piled up behind it on a board that answers one request at a time.
 async function api(path, body) {
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), body ? 20000 : 8000);
   const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
-  const r = await fetch(path, Object.assign({ cache: 'no-store' }, opt));
-  if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(t && t.length < 120 ? t : String(r.status)); }
-  return r.json();
+  try {
+    const r = await fetch(path, Object.assign({ cache: 'no-store', signal: ac.signal }, opt));
+    if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(t && t.length < 120 ? t : String(r.status)); }
+    return await r.json();   // the body counts too: the limit ends after it
+  } catch (e) {
+    throw ac.signal.aborted ? new Error('408') : e;   // "408": callers show "Senden fehlgeschlagen" / the offline page
+  } finally { clearTimeout(timer); }
 }
 
 let settings = { brightness: 80, night_on: false, night_from: '22:00', night_to: '06:30',
   wet_l: false, wet_r: false, sd_archive: false, ota_allowed: true, kcal_on: false };
 let storage = null;   // SD card / firmware info, loaded on the Napf page
 let profV, foodV;   // state.v of the profiles and food lists loaded last
-async function load() {
+// one load at a time (since 3.4.2): a load asked for while one runs follows right after it, nothing piles up
+let loadBusy = null, loadAgain = false;
+function load() {
+  if (loadBusy) { loadAgain = true; return loadBusy; }
+  loadBusy = loadOnce().finally(() => { loadBusy = null; if (loadAgain) { loadAgain = false; load(); } });
+  return loadBusy;
+}
+async function loadOnce() {
   try {
     [state, allEvents] = await Promise.all([api(withDev('/api/state')), api('/api/events')]);
     devs = state.devs || [];
@@ -2078,7 +2092,7 @@ function viewNoBoard() {
 function render() {
   const view = document.getElementById('view');
   if (!state) {
-    if (offline) view.innerHTML = viewNoBoard();
+    view.innerHTML = offline ? viewNoBoard() : `<h1>${logo()}OpenCatFeed</h1><section class="card"><div class="muted">Verbinde mit dem Napf …</div></section>`;
     return;
   }
   // since 3.0: five buttons below (Heute, Verlauf, Einblicke, Tier, Napf), the settings behind the gear at the top.
@@ -2599,6 +2613,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pawBg);
 
 applyTheme();
 pawBg();
+render();   // since 3.4.2: something on screen right away, never a white page while the board answers
 load();
 setInterval(load, 10000);
 </script>

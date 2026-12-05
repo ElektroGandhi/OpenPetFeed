@@ -191,3 +191,6 @@ Die Arbeits-Historie wird nicht veröffentlicht. Sie enthält eine private Maila
   Neustart, nicht das Stromziehen).
 - **Sockets zählen:** lwIP hatte 10, der Webserver allein durfte 7 + 3 intern. Jetzt 5.
 - **Was das Board rechnet, rechnet die App gleich** (`kcal_fill_split` = `kcalFillSplit`, 216 Fälle im Kalorientest).
+- **Weißer Bildschirm (3.4.2):** Eine App, die erst nach der ersten Antwort zeichnet und ohne Zeitlimit alle 10 s neu
+  lädt, staut einen Server, der eine Anfrage nach der anderen beantwortet. Sofort etwas zeigen, jede Anfrage begrenzen,
+  Ladevorgänge nicht überlappen lassen.
