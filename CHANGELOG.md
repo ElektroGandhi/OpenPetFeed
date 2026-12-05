@@ -3,6 +3,13 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.4.3 – 2026-12-05
+Firmware 1.10.3 (per WLAN installierbar). **Klo-Gewicht, das nach dem Besuch kommt.**
+- Die Neakasa-Cloud meldet den Besuch sofort, die Wiegung oft erst später. Neu: `{"visit": false, "weight_kg": …}` an
+  `…/tier<N>/klo/set` (oder `POST /api/litter`) trägt nur das Gewicht ein – kein zweiter Besuch, keine Zeit dazu.
+  Gleiche Regel wie sonst: das leichteste Gewicht des Tages, ein Gewicht von Hand hat Vorrang, ins Profil nur bei
+  höchstens 20 % Abweichung.
+
 ## 3.4.2 – 2026-12-05
 Firmware 1.10.2 (per WLAN installierbar). **Kein weißer Bildschirm mehr beim Öffnen der App.**
 - Ursache (05.12.): Die App zeichnete erst nach der ersten Antwort des Boards, Anfragen hatten kein Zeitlimit, und alle

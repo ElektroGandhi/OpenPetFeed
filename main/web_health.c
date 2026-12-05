@@ -434,6 +434,14 @@ const char *health_litter_json(int pet, const cJSON *in)
         kind = !s[0] ? 0 : !strcmp(s, "urine") ? 1 : !strcmp(s, "feces") ? 2 : !strcmp(s, "both") ? 3 : -1;
     } else if (k) kind = cJSON_IsNumber(k) && k->valuedouble == (double)k->valueint && k->valueint >= 0 && k->valueint <= 3 ? k->valueint : -1;
     if (kind < 0) return "Art ungueltig (urine, feces, both)";
+    const cJSON *vi = item(in, "visit");   // since 1.10.3: {"visit": false} = a late weight of a visit already counted
+    if (vi && !cJSON_IsBool(vi)) return "visit ist true oder false";
+    if (cJSON_IsFalse(vi)) {
+        if (wg < 1) return "Gewicht fehlt";
+        if (!health_litter_weight(pet, t, (uint16_t)lround(wg))) return "Nicht gespeichert (Tag zu alt oder Speicher voll)";
+        if (wg >= 500 && t + 86400 >= (double)time(NULL)) pets_weight_from_scale(pet, health_scale_weight(pet, (uint32_t)t));
+        return NULL;
+    }
     if (!health_litter_visit(pet, t, (uint16_t)lround(wg), (uint16_t)lround(secs), (uint8_t)kind))
         return "Nicht gespeichert (Tag zu alt oder Speicher voll)";
     if (wg >= 500 && t + 86400 >= (double)time(NULL)) pets_weight_from_scale(pet, health_scale_weight(pet, (uint32_t)t));   // recent, not by hand

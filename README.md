@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-3.4.2-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-3.4.3-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-Prototyp%2C%20l%C3%A4uft%20bei%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -142,7 +142,7 @@ Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 
 - ✅ **Am echten Napf erprobt** (Feeder Connect, Hardware 12 / Firmware 406, mit dem Prototyp): Koppeln, Klappe,
   Gewichte, Batterie, Tara, Verlauf.
-- ✅ **Firmware 1.10.2 (3.4.2) läuft auf dem echten Board** seit 05.12.2026, per WLAN (Füllziel aus dem Tagesziel, Web-Wächter; davor 1.9.0: Tier-Seite mit „Bearbeiten“, Gewicht vom Katzenklo): Milows Profil, Erkrankungen
+- ✅ **Firmware 1.10.3 (3.4.3) läuft auf dem echten Board** seit 05.12.2026, per WLAN (Füllziel aus dem Tagesziel, Web-Wächter; davor 1.9.0: Tier-Seite mit „Bearbeiten“, Gewicht vom Katzenklo): Milows Profil, Erkrankungen
   und ein Medikament „bei Bedarf“ eingetragen, alle Werte in Home Assistant; mit SD-Karte rund 50 KB frei (1.7.0 mit
   Karte: Tiefstwert 6,7 KB, einmal hängen geblieben – seitdem kleinere Display-Puffer und Neustart bei Hängern). Mit 1.5.0 (2.1.0) wurden Milow, sein Chip, Gewicht, Futter, Einstellungen und alle
   235 Verlaufseinträge übernommen. Der erste Bau blieb beim Start hängen (LVGL-Speicher, siehe docs/LEARNINGS.md); seitdem startet das Board
@@ -167,12 +167,12 @@ Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENT
 
 ## Firmware flashen
 
-`firmware/` enthält die fertige Firmware **1.10.2** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
+`firmware/` enthält die fertige Firmware **1.10.3** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
 
 **Erstinstallation** (eine Datei, setzt alle Einstellungen zurück):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.10.2-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.10.3-komplett.bin
 ```
 
 **Von 1.0.0 / 1.1.0 auf 1.2.x, einmalig per USB** (neue Speicheraufteilung mit zwei Programmbereichen; Kopplung, WLAN,

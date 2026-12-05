@@ -581,6 +581,19 @@ int main(int argc, char **argv)
     CHECK(health_weight_manual(2, (uint32_t)time(NULL) - 30, 4500), "Gewicht von Hand am selben Tag");
     a = call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":2,\"t\":%lu,\"weight_g\":4400}", (unsigned long)time(NULL) - 20));
     CHECK(a && g_scale_n == 2 && g_scale_g == 0, "Tag mit Gewicht von Hand: kein Klo-Gewicht fuers Profil (0)");
+    {   // 1.10.3: a late weight ({"visit": false}) counts no visit
+        const uint32_t tl = at("2026-11-21", 7, 0);
+        a = call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":0,\"t\":%lu,\"weight_g\":5100}", (unsigned long)tl));
+        const cJSON *d1 = a ? elem(a, "days", 0) : NULL;
+        const int v1 = d1 ? (int)num(d1, "visits") : -1;
+        a = call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":0,\"t\":%lu,\"weight_g\":4950,\"visit\":false}", (unsigned long)tl + 300));
+        d1 = a ? elem(a, "days", 0) : NULL;
+        CHECK(d1 && v1 == 1 && num(d1, "visits") == 1 && num(d1, "weight_g") == 4950 && !strcmp(str(d1, "day"), "2026-11-21"),
+              "nur Gewicht: kein zweiter Besuch, leichteres Gewicht des Tages gilt");
+        CHECK(!call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":0,\"t\":%lu,\"visit\":false}", (unsigned long)tl)) && refused("Gewicht") &&
+              !call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":0,\"t\":%lu,\"weight_g\":4000,\"visit\":1}", (unsigned long)tl)) && refused("visit"),
+              "nur Gewicht ohne Gewicht oder visit als Zahl: abgelehnt");
+    }
     const uint32_t t20 = at("2026-11-20", 9, 0);
     CHECK(!call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":0,\"t\":%lu,\"kind\":\"pee\"}", (unsigned long)t20)) && refused("Art") &&
           !call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":0,\"t\":%lu000}", (unsigned long)t20)) && refused("Zeit") &&

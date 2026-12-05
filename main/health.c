@@ -425,6 +425,24 @@ bool health_litter_visit(int pet, uint32_t t, uint16_t weight_g, uint16_t secs, 
     return ok;
 }
 
+bool health_litter_weight(int pet, uint32_t t, uint16_t weight_g)
+{
+    if (!pet_ok(pet) || !s_lock || !weight_g) return false;
+    const int day = value_day(t);
+    if (day < 0) return false;
+    lock();
+    days_load(pet);
+    health_day_t *d = day_rec(day);
+    bool ok = d != NULL;
+    if (ok) {
+        if (!(d->src & 2) && (!(d->src & 1) || weight_g < d->weight_g)) d->weight_g = weight_g;   // by hand wins
+        d->src |= 1;
+        ok = days_save(pet);
+    }
+    unlock();
+    return ok;
+}
+
 bool health_weight_manual(int pet, uint32_t t, uint16_t weight_g)
 {
     if (!pet_ok(pet) || !s_lock || !weight_g || weight_g > 65000) return false;

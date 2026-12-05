@@ -655,6 +655,7 @@ static void on_litter(int pet, const char *data, int dlen, bool retain)
     cJSON *j = NULL;
     double t = -1, g = -1, kg = -1, secs = 0;
     uint8_t kind = 0;
+    bool weight_only = false;
     const uint32_t now = clock_now();
     if (!catinfo_pet_exists(pet)) why = "no such animal";
     else if (retain) why = "retained: it would count again after every reconnect";
@@ -666,7 +667,9 @@ static void on_litter(int pet, const char *data, int dlen, bool retain)
     else if (!opt_num(j, "weight_g", 0, LITTER_G_MAX, &g) || !opt_num(j, "weight_kg", 0, LITTER_G_MAX / 1000.0, &kg))
         why = "weight";
     else if (!opt_num(j, "secs", 0, LITTER_SECS_MAX, &secs)) why = "secs";
+    else if (cJSON_GetObjectItemCaseSensitive(j, "visit") && !cJSON_IsBool(cJSON_GetObjectItemCaseSensitive(j, "visit"))) why = "visit";
     else {
+        weight_only = cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(j, "visit"));   // since 1.10.3: a late weight, no visit
         const cJSON *k = cJSON_GetObjectItemCaseSensitive(j, "kind");
         static const char *const kinds[] = {"urine", "feces", "both"};
         if (k && !cJSON_IsNull(k)) {
@@ -681,7 +684,8 @@ static void on_litter(int pet, const char *data, int dlen, bool retain)
     }
     const uint32_t at = t >= 0 ? (uint32_t)t : now;
     const uint16_t grams = (uint16_t)lround(g >= 0 ? g : kg >= 0 ? kg * 1000.0 : 0), s = (uint16_t)lround(secs);
-    const bool ok = health_litter_visit(pet, at, grams, s, kind);
+    if (weight_only && !grams) { ESP_LOGW(TAG, "litter weight ignored (no weight): %.*s", dlen > 80 ? 80 : dlen, data); return; }
+    const bool ok = weight_only ? health_litter_weight(pet, at, grams) : health_litter_visit(pet, at, grams, s, kind);
     if (ok && grams >= 500 && at + 86400 >= now) pets_weight_from_scale(pet, health_scale_weight(pet, at));   // since 1.9.0: recent, not by hand
     ESP_LOGI(TAG, "litter visit: animal %d, t %lu, %u g, %u s, kind %u: %s", pet + 1, (unsigned long)at, grams, s, kind,
              ok ? "saved" : "failed");

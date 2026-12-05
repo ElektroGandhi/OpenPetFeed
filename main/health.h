@@ -79,6 +79,9 @@ typedef struct {
 // {"t","pet","weight_g","secs","kind"} to "<card>/klo.jsonl" when a card is inserted (kind: "urine", "feces",
 // "both" or null; weight_g 0 = unknown).
 bool health_litter_visit(int pet, uint32_t t, uint16_t weight_g, uint16_t secs, uint8_t kind);
+// since 1.10.3: a weight that arrives after its visit (the litter box cloud weighs later) - same weight rule as a
+// visit, but no visit is counted and no time is added. false: weight 0 or the day is out of range.
+bool health_litter_weight(int pet, uint32_t t, uint16_t weight_g);
 bool health_weight_manual(int pet, uint32_t t, uint16_t weight_g);   // weight_g 1..65000
 int health_days(int pet, health_day_t *out, int max);    // newest first
 int health_days_from(int pet, int skip, health_day_t *out, int max);   // newest first, from the skip-th record on

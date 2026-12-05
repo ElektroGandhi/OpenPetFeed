@@ -157,7 +157,8 @@ Nächste Gabe (Zeitstempel).
 - höchstens 512 Byte, genau ein JSON-Objekt, höchstens 8 Ebenen tief;
 - `t` Unixzeit ab 2020 bis höchstens 1 h in der Zukunft; ohne `t` gilt jetzt (nur mit gestellter Uhr);
 - `weight_g` 0…30 000 oder `weight_kg` 0…30 (beide da: `weight_g` gilt), `secs` 0…3600;
-- `kind` nur als Text `"urine"`, `"feces"`, `"both"` oder `null` (keine Zahlen).
+- `kind` nur als Text `"urine"`, `"feces"`, `"both"` oder `null` (keine Zahlen);
+- seit 1.10.3 `visit: false`: nur ein (nachgeliefertes) Gewicht, es zählt keinen Besuch und keine Zeit; ohne Gewicht verworfen.
 
 Ungültige Nachrichten landen nur im Log des Boards. Beispiel:
 `mosquitto_pub -t 'opencatfeed/<id>/tier1/klo/set' -m '{"weight_kg": 4.6, "secs": 75, "kind": "urine"}'`

@@ -185,6 +185,10 @@ OK = {'ok_full': f'pet=0 t=1796000000 g=4200 secs=95 kind=1', 'ok_kg': f'pet=1 t
       'ok_g_wins': f'pet=0 t={NOW} g=4200 secs=0 kind=0', 'ok_soon': 'pet=0 t=1796344000 g=0 secs=0 kind=0',
       'ok_braces_in_text': f'pet=0 t={NOW} g=50 secs=0 kind=0', 'ok_nested_once': f'pet=0 t={NOW} g=60 secs=0 kind=0',
       'ok_noclock_t': 'pet=0 t=1796000000 g=11 secs=0 kind=0'}
+wgt = lambda n: [l.split('\t')[1] for l in klo.get(n, []) if l.startswith('WEIGHT\t')]
+check(wgt('ok_weight_only') == ['pet=0 t=1796000000 g=7800'] and not lit('ok_weight_only') and not wgt('bad_weight_only_empty')
+      and not lit('bad_weight_only_empty') and not lit('bad_visit_text') and not wgt('bad_visit_text'),
+      '1.10.3: {"visit": false} = nur Gewicht (kein Besuch), ohne Gewicht oder mit visit als Text verworfen')
 got = {n: lit(n) for n in OK}
 check(got == {n: [v] for n, v in OK.items()}, 'Klo-Besuch angenommen: Zeit (fehlt = jetzt), weight_kg -> g (gerundet), Sekunden gerundet, '
       f'urine/feces/both = 1/2/3, null = fehlt, Grenzen 30000 g / 3600 s, weight_g vor weight_kg, Klammern im Text: '
@@ -193,7 +197,7 @@ check(all(len(logs(n, 'I')) == 1 for n in OK), f'je angenommenem Besuch genau ei
 GROUPS = {'ungültiges JSON': ['bad_json', 'bad_trailing', 'bad_two', 'bad_array', 'bad_number', 'bad_empty'],
           'Werte außerhalb (negativ, > 30000 g, > 30 kg, Text, unendlich, > 3600 s, Art unbekannt, Zeit falsch/zukünftig)':
               ['bad_neg', 'bad_heavy', 'bad_heavy_kg', 'bad_g_text', 'bad_inf', 'bad_secs', 'bad_secs_neg', 'bad_kind', 'bad_kind_num',
-               'bad_t_text', 'bad_t_neg', 'bad_t_old', 'bad_t_future'],
+               'bad_t_text', 'bad_t_neg', 'bad_t_old', 'bad_t_future', 'bad_visit_text'],
           'fremdes oder unbekanntes Tier/Topic (Tier 3 gibt es nicht, tier0/5/11, Napf, falsche Endung, fremdes Gerät)':
               ['bad_pet3', 'bad_pet5', 'bad_pet0', 'bad_pet11', 'bad_feeder', 'bad_suffix', 'bad_suffix2', 'bad_base'],
           'lange/verschachtelte/geteilte/retained Nachrichten, ohne Uhr ohne t':
@@ -202,7 +206,7 @@ for g, names in GROUPS.items():
     missing = [n for n in names if n not in klo]
     taken = [n for n in names if lit(n)]
     check(not missing and not taken, f'Klo-Besuch abgelehnt: {g} {missing or ""}{taken or ""}')
-check(len(klo) == len(OK) + sum(len(v) for v in GROUPS.values()), f'alle {len(klo)} Klo-Fälle ausgewertet')
+check(len(klo) == len(OK) + sum(len(v) for v in GROUPS.values()) + 2, f'alle {len(klo)} Klo-Fälle ausgewertet (2 davon „nur Gewicht“)')
 why = {n: (logs(n, 'W') or [''])[0] for n in ('bad_deep', 'bad_retained', 'bad_pet3', 'bad_huge', 'bad_noclock')}
 check('(nesting)' in why['bad_deep'] and '(retained' in why['bad_retained'] and '(no such animal)' in why['bad_pet3']
       and '(length)' in why['bad_huge'] and '(no t and the clock' in why['bad_noclock'] and all(len(l) < 300 for l in why.values()),

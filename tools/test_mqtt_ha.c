@@ -119,6 +119,7 @@ int health_days(int pet, health_day_t *out, int max) {
     return n; }
 bool health_litter_visit(int pet, uint32_t t, uint16_t w, uint16_t s, uint8_t k) {
     printf("LITTER\tpet=%d t=%u g=%u secs=%u kind=%u\n", pet, (unsigned)t, w, s, k); return true; }
+bool health_litter_weight(int pet, uint32_t t, uint16_t w) { printf("WEIGHT\tpet=%d t=%u g=%u\n", pet, (unsigned)t, w); return true; }
 
 // total: length of the whole message when only a first part arrives (0 = complete)
 static void event_x(int id, const char *topic, const char *data, int total, bool retain)
@@ -147,6 +148,9 @@ static void klo_cases(void)
     #define C_(name, topic, payload, total, retain, noclock, ...) {name, topic, payload, total, retain, noclock}
     const struct klo c[] = {
         C("ok_full", K, "{\"t\":1796000000,\"weight_g\":4200,\"secs\":95,\"kind\":\"urine\"}"),
+        C("ok_weight_only", K, "{\"t\":1796000000,\"weight_kg\":7.8,\"visit\":false}"),
+        C("bad_weight_only_empty", K, "{\"visit\":false}"),
+        C("bad_visit_text", K, "{\"weight_g\":4200,\"visit\":\"nein\"}"),
         C("ok_kg", "opencatfeed/131415/tier2/klo/set", "{\"weight_kg\":4.2504,\"kind\":\"feces\"}"),
         C("ok_round", K, "{\"kind\":\"both\",\"secs\":30.4,\"weight_g\":4200.6}"),
         C("ok_empty", K, "{}"),
