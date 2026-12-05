@@ -11,7 +11,7 @@ now = int(time.time())
 STATE0 = {'paired': True, 'online': True, 'decoded': True, 'need_restart': False, 'battery_v': 5.6, 'fw': 406, 'bowls': 2,
           'left_g': 32.0, 'right_g': 18.5, 'target_l': 40, 'target_r': 40, 'lid_open': False,
           'close_delay': 'normal', 'tare_acks': 0, 'version': '1.0.0'}
-SETTINGS = {'brightness': 80, 'night_on': False, 'night_from': '22:00', 'night_to': '06:30', 'wet_l': False, 'wet_r': False,
+SETTINGS = {'display_flip': False, 'brightness': 80, 'night_on': False, 'night_from': '22:00', 'night_to': '06:30', 'wet_l': False, 'wet_r': False,
             'sd_archive': False, 'ota_allowed': True, 'kcal_on': False, 'med_on': False, 'app_on': True}
 STORAGE = {'sd': True, 'sd_total_mb': 7600, 'sd_free_mb': 7480, 'sd_error': '', 'archive_on': False, 'archive_active': False,
            'archived': 0, 'pending': 0, 'flash_records': 120, 'flash_capacity': 32640, 'version': '1.2.0', 'build': 'b1'}

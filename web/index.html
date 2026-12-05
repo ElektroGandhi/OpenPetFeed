@@ -1133,6 +1133,7 @@ function viewSettings() {
   <section class="card">
     <div class="kv" style="border:0;padding-bottom:0"><span>Helligkeit</span><b id="brv">${settings.brightness} %</b></div>
     <input class="set-in" type="range" min="5" max="100" step="5" value="${settings.brightness}" data-set="brightness" aria-label="Helligkeit">
+    <div class="kv" style="border:0"><span>Display um 180° drehen<small class="muted" style="display:block">wenn es auf dem Kopf steht</small></span><button class="switch" role="switch" aria-checked="${!!settings.display_flip}" data-toggle="display_flip" aria-label="Display um 180° drehen"></button></div>
   </section>
   <h2>Nachtruhe</h2>
   <section class="card">

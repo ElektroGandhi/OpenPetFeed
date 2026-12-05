@@ -527,15 +527,35 @@ static void apply_rotation(void)
     place_eyes();   // the case offset changes sides with the rotation
 }
 
-static void on_rotate(lv_event_t *e)
+static void save_rotation(void)
 {
-    s_rot ^= 1;
     nvs_handle_t h;
     if (nvs_open("ui", NVS_READWRITE, &h) == ESP_OK) {
         nvs_set_u8(h, "rot", s_rot);
         nvs_commit(h);
         nvs_close(h);
     }
+}
+
+static void on_rotate(lv_event_t *e)
+{
+    s_rot ^= 1;
+    save_rotation();
+    apply_rotation();
+}
+
+// since 1.10.1: the app can turn the display too (web task asks, the UI applies it under the LVGL lock)
+static volatile int8_t s_rot_req = -1;
+bool ui_hub_flipped(void) { return s_rot_req >= 0 ? s_rot_req : s_rot; }
+void ui_hub_set_flipped(bool on) { s_rot_req = on ? 1 : 0; }
+static void refresh_rotation(void)
+{
+    const int8_t r = s_rot_req;
+    if (r < 0) return;
+    s_rot_req = -1;
+    if (s_rot == (uint8_t)r) return;
+    s_rot = (uint8_t)r;
+    save_rotation();
     apply_rotation();
 }
 
@@ -1421,6 +1441,7 @@ static void refresh_tara(void)
 static void refresh_cb(lv_timer_t *t)
 {
     refresh_backlight();
+    refresh_rotation();
     refresh_tara();
     hub_dev_info_t d;
     if (!hub_get_dev(s_sel, &d)) {   // selected feeder gone (forgotten) or none chosen yet: the first paired one

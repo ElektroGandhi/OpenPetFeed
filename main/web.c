@@ -25,6 +25,7 @@
 #include "health.h"
 #include "web_util.h"
 #include "guard.h"
+#include "ui_hub.h"
 #include "fill.h"
 #include "store2.h"
 #include "nvs.h"
@@ -548,6 +549,7 @@ static esp_err_t send_settings(httpd_req_t *req)
     cJSON_AddBoolToObject(j, "kcal_on", s.kcal_on);
     cJSON_AddBoolToObject(j, "med_on", settings_med_on());   // since 1.7.0 (nvs2)
     cJSON_AddBoolToObject(j, "app_on", net_app_on());
+    cJSON_AddBoolToObject(j, "display_flip", ui_hub_flipped());   // since 1.10.1
     return send_json(req, j);
 }
 
@@ -569,6 +571,8 @@ static esp_err_t h_settings_set(httpd_req_t *req)
         get_bool(in, "sd_archive", &s.sd_archive);
         get_bool(in, "ota_allowed", &s.ota_allowed);
         get_bool(in, "kcal_on", &s.kcal_on);
+        cJSON *df = cJSON_GetObjectItem(in, "display_flip");
+        if (cJSON_IsBool(df)) ui_hub_set_flipped(cJSON_IsTrue(df));
         cJSON *mo = cJSON_GetObjectItem(in, "med_on");
         if (cJSON_IsBool(mo)) settings_set_med_on(cJSON_IsTrue(mo));
         settings_set(&s);

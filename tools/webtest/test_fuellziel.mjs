@@ -50,6 +50,11 @@ await post('/api/settings', { wet_r: false });
 await pg.evaluate(() => load()); await pg.waitForTimeout(700);
 await pg.click('[data-fillon="0"]'); await pg.waitForTimeout(900);
 check(!(await get('/api/fill?dev=0')).on && await pg.isVisible('.stepper'), 'aus: Zielgewicht wieder von Hand');
+// 1.10.1: Display drehen aus der App (Einstellungen)
+await pg.click('#gear'); await pg.waitForTimeout(700);
+await pg.click('[data-toggle="display_flip"]'); await pg.waitForTimeout(700);
+check((await get('/api/settings')).display_flip === true && await pg.getAttribute('[data-toggle="display_flip"]', 'aria-checked') === 'true', 'Einstellungen: Display um 180° drehen geht ans Board');
+await pg.click('[data-act="back"]'); await pg.waitForTimeout(300);
 // Demo: dieselbe Rechnung ohne Board
 const d = await b.newContext({ viewport: { width: 390, height: 844 } });
 const dp = await d.newPage();

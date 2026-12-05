@@ -3,6 +3,13 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.4.1 – 2026-12-05
+Firmware 1.10.1 (per WLAN installierbar).
+- **Display drehen aus der App:** Einstellungen → Display am Napf → „Display um 180° drehen“ (wie der Knopf „↻ 180“ auf
+  der Hub-Seite des Displays, gespeichert am Board; `/api/settings` → `display_flip`).
+- Web-Wächter am Fehlerfall geprüft (05.12.2026): 120 s blockiert → Neustart nach 102 s, `reset` „Web hing 102s bei
+  /api/selftest/hang“.
+
 ## 3.4.0 – 2026-12-05
 Firmware 1.10.0 (per WLAN installierbar). **Füllziel aus dem Tagesziel, Web-Wächter.**
 - **Füllziel aus dem Tagesziel** (je Napf, Napf-Seite und „Bearbeiten“ beim Futter): Die Nassfutter-Schale bekommt
