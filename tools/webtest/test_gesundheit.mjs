@@ -79,8 +79,8 @@ await pg.click('.sheet [data-act="close"]'); await pg.waitForTimeout(200);
 check((await board()).pets['0'].conditions === 'Arthrose, Nierenschwäche', 'Erkrankungen gespeichert');
 await view();
 const hp = (await pg.textContent('[data-petcard="0"]')).replace(/\s+/g, ' ');
-check(/♂\s*✂\s*13 Jahre · Senior/.test(hp) && /Mimi/.test(hp) && /13 Jahre · Senior/.test(hp) && /Geburtstag im Mai/.test(hp) && /Arthrose/.test(hp) && /Nierenschwäche/.test(hp) && /35,7 %/.test(hp) && /ideal 3,62 kg/.test(hp)
-      && !(await pg.$('main input')), `Anzeige: Zeichen ♂ ✂, Alter, Senior, Geburtstag, Erkrankungen, Körper 35,7 % – keine Felder (${hp.slice(0, 200)})`);
+check(/Kater, kastriert\s*13 Jahre · Senior/.test(hp) && /Mimi/.test(hp) && !/[♂✂]/.test(hp) && /13 Jahre · Senior/.test(hp) && /Geburtstag im Mai/.test(hp) && /Arthrose/.test(hp) && /Nierenschwäche/.test(hp) && /35,7 %/.test(hp) && /ideal 3,62 kg/.test(hp)
+      && !(await pg.$('main input')), `Anzeige: „Kater, kastriert“ als Text, Alter, Senior, Geburtstag, Erkrankungen, Körper 35,7 % – keine Felder (${hp.slice(0, 200)})`);
 t = await main();
 check(/Untergrenze/.test(t) && /nicht alle/.test(t), 'Anzeige: Freigänger-Hinweise bei kcal und Katzenklo');
 await edit();

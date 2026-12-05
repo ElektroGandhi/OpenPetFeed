@@ -213,8 +213,7 @@ a.kv b { color: var(--ink); }
 
 /* product */
 .kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; min-height: 44px; border-bottom: 1px solid var(--line); }
-.sym { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--accent-soft); color: var(--ink);
-  font-size: .9rem; font-weight: 700; vertical-align: middle; margin-left: 2px; }
+.fillbox { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
 .ptiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 12px; }
 .ptile { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; text-align: left; color: var(--text); min-height: 44px; }
 .ptile span { display: block; font-size: .78rem; color: var(--muted); font-weight: 600; }
@@ -224,7 +223,6 @@ button.ptile { border-style: dashed; }
 .edithead, .tierbar { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding-right: 56px; }
 .edithead h1, .tierbar h1 { min-width: 0; overflow-wrap: break-word; gap: 6px; }
 .edithead .chip, .tierbar .chip { flex: none; }
-.tierhead .sym { margin: 0 2px 0 0; }
 .egrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
 .lab { display: block; font-size: .85rem; font-weight: 650; color: var(--muted); }
 .lab .field, .lab .btn { margin-top: 4px; }
@@ -507,6 +505,10 @@ async function load() {
       if (so) sorts = so.sorts || [];
       if (fl.every(Boolean) && so) foodV = state.v;
     }
+    if (kcalOn() && (tab === 'tier' || tab === 'feeder')) {   // since 3.4: fill targets from the daily goal
+      const fi = await Promise.all(devs.map(d => api('/api/fill?dev=' + d.dev).catch(() => null)));
+      fi.forEach((f, i) => { if (f) fills[devs[i].dev] = f; });
+    }
     migrateCat();
     store.set('names', pets.map(p => ({ n: p.name, s: speciesOf(p) })));
     if (tab === 'settings') try { storage = await api('/api/storage'); } catch (e) { }
@@ -530,7 +532,7 @@ async function load() {
   document.getElementById('demo').hidden = !demo;
   applyLook();
   // do not rebuild the page while a setting is being edited (slider, time field)
-  if (document.activeElement && document.activeElement.matches('input[data-set], input[data-pet], select[data-pet], input[data-profin]')) return;
+  if (document.activeElement && document.activeElement.matches('input[data-set], input[data-pet], select[data-pet], input[data-profin], input[data-fillcan]')) return;
   render();
 }
 async function saveSetting(patch) {
@@ -760,8 +762,53 @@ function kcalFactor(p, w, ideal) {
   return Math.max(80, Math.min(250, f));
 }
 const kcalGoalAuto = (w, p) => { const id = kcalIdeal(w, p); return kcalGoal(id, kcalFactor(p, w, id)); };
+// fill targets (board 1.10.0, main/kcal.c kcal_fill_split): one can in the wet bowl, the rest of the goal dry.
+// k10 = kcal per 100 g x 10. Returns [wet g, wet kcal, dry g, dry kcal] or null (a kcal value unknown).
+function kcalFillSplit(goal, can, k10w, k10d) {
+  if (!k10w || !k10d) return null;
+  const wk = Math.floor((can * k10w + 500) / 1000), rest = Math.max(0, goal - wk);
+  const dg = Math.min(500, Math.floor((rest * 1000 + Math.floor(k10d / 2)) / k10d));
+  return [can, wk, dg, Math.floor((dg * k10d + 500) / 1000)];
+}
 /* KCAL-END */
 const foodOf = dev => foods[dev] || [[], []];
+// ---- fill targets (since 3.4, board 1.10.0): wet bowl one can, dry bowl the rest of the daily goal
+let fills = {};                      // dev -> /api/fill answer
+const demoFillCfg = {};              // demo: dev -> {on, can_g}
+function demoFill(dev) {
+  const c = demoFillCfg[dev] || { on: false, can_g: 70 }, d = devs.find(x => x.dev === dev) || { pets: [] };
+  const r = { dev, on: c.on, can_g: c.can_g, ok: false, pet: -1, wet_bowl: -1, goal: 0 };
+  const wetL = !!settings.wet_l, wetR = !!settings.wet_r, ps = d.pets || [];
+  if (state.bowls === 1) r.why = 'nur mit zwei Schalen (Nass und Trocken)';
+  else if (wetL === wetR) r.why = 'eine Schale als Nassfutter markieren, die andere als Trocken';
+  else if (!ps.length) r.why = 'noch kein Tier an diesem Napf gesehen';
+  else if (ps.length > 1) r.why = 'mehrere Tiere fressen hier';
+  if (r.why) return r;
+  r.wet_bowl = wetL ? 0 : 1; r.pet = ps[0]; r.goal = petGoal(petById(r.pet)) || 0;
+  if (!r.goal) { r.why = 'kein Tagesziel (Gewicht eintragen)'; return r; }
+  const now = Date.now() / 1000, k = b => Math.round((kcalAt(foodOf(dev), b, now) || 0) * 10);
+  const sp = kcalFillSplit(r.goal, c.can_g, k(r.wet_bowl), k(1 - r.wet_bowl));
+  if (!sp) { r.why = 'Futter beider Schalen eintragen (kcal)'; return r; }
+  [r.wet_g, r.wet_kcal, r.dry_g, r.dry_kcal] = sp; r.ok = true;
+  return r;
+}
+const fillOf = dev => demo ? demoFill(dev) : fills[dev];
+// the card: switch, can weight, the split and what the LEDs show
+function fillCard(dev) {
+  const f = fillOf(dev);
+  if (!kcalOn() || !f) return '';
+  const side = b => b ? 'Rechts' : 'Links', p = petById(f.pet);
+  return `<div class="fillbox" data-fill="${dev}">
+    <div class="kv"><span>Füllziel aus dem Tagesziel<small class="muted" style="display:block">Nass: eine Dose · Trocken: der Rest des Tagesziels</small></span>
+      <button class="switch" role="switch" aria-checked="${!!f.on}" data-fillon="${dev}" aria-label="Füllziel aus dem Tagesziel"></button></div>
+    ${f.on ? `<label class="lab">Eine Dose wiegt (g)<input class="field" type="number" inputmode="numeric" min="20" max="500" step="1" data-fillcan="${dev}" value="${f.can_g}"></label>
+    ${f.ok ? `<div class="kv"><span>${side(f.wet_bowl)} · Nass</span><b>1 Dose · ${f.wet_g} g · ${kc(f.wet_kcal)}</b></div>
+      <div class="kv"><span>${side(1 - f.wet_bowl)} · Trocken</span><b>${f.dry_g} g · ${kc(f.dry_kcal)}</b></div>
+      ${f.wet_kcal >= f.goal ? `<div class="verdict"><span class="pill warm">Die Dose allein hat schon ${kc(f.wet_kcal)} – mehr als das Tagesziel</span></div>` : ''}
+      <div class="muted" style="margin-top:6px">Zusammen ${kc(f.wet_kcal + f.dry_kcal)} – Tagesziel ${p ? esc(p.name) : ''}: ${kc(f.goal)}. Die LEDs am Napf zeigen, wie voll die Schalen gemessen an diesem Ziel sind. Ändert sich das Tagesziel oder das Futter, rechnet der Napf-Hub neu.</div>`
+      : `<div class="muted" style="margin-top:6px">Noch nicht möglich: ${esc(f.why || '')}.</div>`}` : ''}
+  </div>`;
+}
 const mealKcal = e => kcalOf(e, foodOf(e.dev || 0));
 const kcalOn = () => !!settings.kcal_on;
 const kc = v => Math.round(v).toLocaleString('de-DE') + ' kcal';
@@ -1042,12 +1089,13 @@ function viewFeeder() {
   </section>
   <h2>Zielgewicht</h2>
   <section class="card">
-    ${s.bowls === 1 ? '' : `<div class="opts" style="grid-template-columns:1fr 1fr">
+    ${fillCard(curDev)}
+    ${(fillOf(curDev) || {}).on && kcalOn() ? '' : `${s.bowls === 1 ? '' : `<div class="opts" style="grid-template-columns:1fr 1fr">
       <button class="left ${editBowl === 'l' ? 'on' : ''}" data-bowl="l">Links</button>
       <button class="${editBowl === 'r' ? 'on' : ''}" data-bowl="r">Rechts</button></div>`}
     <div class="stepper"><button data-step="-1" aria-label="weniger">−</button>
       <output id="tval">${editVal ? editVal + ' g' : 'kein Ziel'}</output><button data-step="1" aria-label="mehr">+</button></div>
-    <button class="btn ${s.bowls === 1 || editBowl === 'l' ? 'left' : ''}" data-act="target">Zielgewicht senden</button>
+    <button class="btn ${s.bowls === 1 || editBowl === 'l' ? 'left' : ''}" data-act="target">Zielgewicht senden</button>`}
   </section>
   <h2>Klappe schließt</h2>
   <section class="card"><div class="opts">
@@ -1278,9 +1326,8 @@ function viewTier() {
 // sex and neutering as signs, age with its stage, birthday month
 function petFacts(p) {
   const dog = speciesOf(p) === 'dog', ag = p.age_m;
-  const sex = p.sex === 'm' ? ['♂', dog ? 'Rüde' : 'Kater'] : p.sex === 'f' ? ['♀', dog ? 'Hündin' : 'Katze'] : null;
-  const signs = `${sex ? `<span class="sym" role="img" aria-label="${sex[1]}" title="${sex[1]}">${sex[0]}</span>` : ''}${p.neutered === true
-    ? '<span class="sym" role="img" aria-label="kastriert" title="kastriert">✂</span>' : ''}`;
+  const sex = p.sex === 'm' ? [0, dog ? 'Rüde' : 'Kater'] : p.sex === 'f' ? [0, dog ? 'Hündin' : 'Katze'] : null;
+  const signs = [sex ? sex[1] : '', p.neutered === true ? 'kastriert' : p.neutered === false ? 'nicht kastriert' : ''].filter(Boolean).join(', ');
   const stage = ag == null ? '' : ag < 12 ? 'Jungtier' : ag >= (dog ? 96 : 132) ? 'Senior' : 'erwachsen';
   const bm = p.birth ? +p.birth.slice(5, 7) - 1 : -1, bday = bm >= 0 ? (bm === new Date().getMonth() ? 'hat diesen Monat Geburtstag' : 'Geburtstag im ' + MONTHS[bm]) : '';
   return { signs, age: ag != null ? `${Math.floor(ag / 12)} Jahre` : '', stage, bday };
@@ -1295,9 +1342,9 @@ function tierHead(p) {
   return `<div data-petcard="${n}"><div class="tierbar"><h1>${logo()}${esc(p.name)}</h1><button class="chip" data-act="tier-edit" aria-label="${esc(p.name)} bearbeiten">Bearbeiten</button></div>
   <section class="card tierhead">
     <div class="pet-head">${avatar(p, '', 'profile', n)}
-      <div class="grow"><div>${f.signs ? f.signs + ' ' : ''}<b>${[f.age, f.stage].filter(Boolean).join(' · ') || 'Alter unbekannt'}</b></div>
-        <div class="muted">${[f.bday ? '🎂 ' + f.bday : '', at.length ? 'frisst an: ' + at.join(', ') : 'noch an keinem Napf gesehen'].filter(Boolean).join(' · ')}</div></div></div>
-    ${conds.length ? `<div class="chips" style="padding:10px 0 0">${conds.map(c => `<span class="pill warm">${esc(c)}</span>`).join('')}</div>` : ''}
+      <div class="grow">${f.signs ? `<div><b>${f.signs}</b></div>` : ''}<div>${[f.age, f.stage].filter(Boolean).join(' · ') || 'Alter unbekannt'}</div>
+        ${f.bday ? `<div class="muted">${f.bday}</div>` : ''}<div class="muted">${at.length ? 'frisst an: ' + at.join(', ') : 'noch an keinem Napf gesehen'}</div></div></div>
+    ${conds.length ? `<div style="margin-top:10px"><span class="muted">Erkrankungen:</span> ${conds.map(esc).join(' · ')}</div>` : ''}
     <div class="ptiles">
       ${tile('Gewicht', w ? kgStr(w) : '–', lastW && lastW.src & 1 && lastW.weight_g === w ? 'vom Katzenklo ' + dayStr(lastW.day) : w ? 'von Hand' : 'unter Bearbeiten')}
       ${judged ? tile('Körper', `${p.bcs ? p.bcs + '/9' : p.fat_pct.toLocaleString('de-DE') + ' %'}`, `ideal ${kgStr(id)}${Math.abs(diff) >= 5 ? ` · ${diff > 0 ? '+' : '−'}${Math.abs(diff)} %` : ''}`, `data-ideal="${n}"`)
@@ -1319,11 +1366,11 @@ function viewTierEdit(p) {
   return `<div class="edithead"><h1>${logo()}${esc(p.name)}</h1><button class="chip on" data-act="tier-edit">Fertig</button></div>
   ${petTabs(p, true)}
   <section class="card">
-    <div class="pet-head">${avatar(p, '', 'profile', n)}<div class="grow"><b>${esc(p.name)}</b> ${f.signs}<div class="muted">Foto oder Name: aufs Bild tippen</div></div></div>
+    <div class="pet-head">${avatar(p, '', 'profile', n)}<div class="grow"><b>${esc(p.name)}</b><div class="muted">Foto oder Name: aufs Bild tippen</div></div></div>
     <div class="egrid" style="margin-top:12px">
       <div class="seg" style="grid-template-columns:1fr 1fr" role="group" aria-label="Tierart von ${esc(p.name)}">
         <button class="${sp === 'cat' ? 'on' : ''}" aria-pressed="${sp === 'cat'}" data-species="cat" data-p="${n}">Katze</button><button class="${sp === 'dog' ? 'on' : ''}" aria-pressed="${sp === 'dog'}" data-species="dog" data-p="${n}">Hund</button></div>
-      ${seg('sex', dog ? [['m', '♂ Rüde'], ['f', '♀ Hündin']] : [['m', '♂ Kater'], ['f', '♀ Katze']], p.sex || '', 'Geschlecht')}
+      ${seg('sex', dog ? [['m', 'Rüde'], ['f', 'Hündin']] : [['m', 'Kater'], ['f', 'Katze']], p.sex || '', 'Geschlecht')}
       ${seg('neutered', [['ja', 'kastriert'], ['nein', 'nicht kastr.']], neut, 'Kastriert')}
       ${seg('activity', [['traege', 'träge'], ['normal', 'normal'], ['aktiv', 'aktiv']], p.details ? p.activity : '', 'Aktivität')}
     </div>
@@ -1499,6 +1546,7 @@ function viewNutrition(p) {
     <div class="row"><span class="grow">Heute ${kc(kt)}${goal ? ' von ' + kc(goal) : ''}</span><b>${goal ? pctOf(kt, goal) + ' %' : ''}</b></div>
     ${goal ? kcalBar(kt, goal, 'Tagesziel ' + p.name) : ''}
     <div class="verdict"><span class="pill ${vc}">${esc(vt)}</span></div>
+    ${devs.map(d => fillOf(d.dev)).filter(f => f && f.on && f.ok && f.pet === p.pet).map(f => `<div class="kv"><span>Heute einfüllen${devs.length > 1 ? ' (Napf ' + (f.dev + 1) + ')' : ''}</span><b>1 Dose + ${f.dry_g} g trocken</b></div>`).join('')}
     ${outdoorNote(p, vc)}
     <details class="more" data-nutri="${p.pet}"><summary>Nährwerte (7 Tage)</summary>
     ${nu.known ? `<div class="muted" style="margin-bottom:4px">Je 1000 kcal, verglichen mit den Mindestwerten der FEDIAF für ${sp === 'dog' ? 'erwachsene Hunde' : 'erwachsene Katzen'} (Protein ${ref.p.toLocaleString('de-DE')} g, Fett ${ref.f.toLocaleString('de-DE')} g).</div>
@@ -1685,6 +1733,7 @@ function viewFood(dev = curDev) {
   return `<h2 id="futter${dev ? dev : ''}">Futter in Napf ${dev + 1}</h2>
   <section class="card" data-foodcard="${dev}">
     ${one ? bowl(0, 'Schale') : bowl(0, 'Links') + bowl(1, 'Rechts')}
+    ${tab === 'tier' ? fillCard(dev) : ''}
     <div class="muted" style="margin-top:10px">Ein Futterwechsel gilt ab dem eingetragenen Zeitpunkt, Mahlzeiten davor behalten ihr Futter. Vor dem ersten Eintrag gilt das erste Futter. Einen falschen Eintrag löschen: zweimal tippen.</div>
   </section>`;
 }
@@ -2102,6 +2151,13 @@ async function doTare() {
   if (b) { b.disabled = false; b.textContent = 'Waage auf null stellen'; }
 }
 
+async function saveFill(dev, patch) {
+  try {
+    if (demo) Object.assign(demoFillCfg[dev] || (demoFillCfg[dev] = { on: false, can_g: 70 }), patch);
+    else fills[dev] = await api('/api/fill', Object.assign({ dev }, patch));
+    toast('✓ Gespeichert'); render();
+  } catch (e) { toast('Senden fehlgeschlagen'); }
+}
 async function doTarget() {
   const bowl = state.bowls === 1 ? 'l' : editBowl;
   try {
@@ -2300,6 +2356,7 @@ document.addEventListener('click', ev => {
   if (d.filter) { tlFilter = d.filter; render(); return; }
   if (d.range) { range = +d.range; render(); return; }
   if (d.bowl) { editBowl = d.bowl; editVal = null; render(); return; }
+  if (d.fillon !== undefined) { const f = fillOf(+d.fillon); saveFill(+d.fillon, { on: !(f && f.on) }); return; }
   if (d.step) {
     editVal = Math.max(0, Math.min(TARGET_MAX, editVal + +d.step));
     document.getElementById('tval').textContent = editVal ? editVal + ' g' : 'kein Ziel';
@@ -2507,6 +2564,11 @@ document.addEventListener('change', ev => {
   if (ev.target.matches('input[type=file][data-photo]')) { onPhoto(ev); return; }
   if (ev.target.matches('input[type=file][data-fw]')) { const f = ev.target.files && ev.target.files[0]; if (f) uploadFirmware(f); return; }
   const el = ev.target, k = el.dataset && el.dataset.set;
+  if (el.dataset && el.dataset.fillcan !== undefined) {
+    const v = Math.round(+el.value);
+    if (v >= 20 && v <= 500) saveFill(+el.dataset.fillcan, { can_g: v }); else toast('Dose: 20 bis 500 g');
+    return;
+  }
   if (el.dataset && el.dataset.pet) {   // animal profile (data-p = animal)
     const num = parseFloat((el.value || '').replace(',', '.')), p = +el.dataset.p;
     if (el.dataset.pet === 'weight') {

@@ -18,6 +18,7 @@ static const char *const NAMES[MW_N] = {"web", "mqtt", "statistik", "update", "s
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static uint8_t s_active[MW_N];   // nesting depth per activity
 static uint8_t s_seen;           // bit per activity: ran since the last check
+static int64_t s_web_since;   // start of the web request running now (since 1.10.0)
 static char s_uri[32];           // URI of the latest web request
 static memwatch_t s_w;
 
@@ -25,6 +26,7 @@ void memwatch_begin(mw_act_t a, const char *detail)
 {
     if (a >= MW_N) return;
     portENTER_CRITICAL(&s_mux);
+    if (a == MW_WEB && !s_active[a]) s_web_since = esp_timer_get_time();
     if (s_active[a] < 255) s_active[a]++;
     s_seen |= 1u << a;
     if (a == MW_WEB && detail) {
@@ -42,6 +44,18 @@ void memwatch_end(mw_act_t a)
     portENTER_CRITICAL(&s_mux);
     if (s_active[a]) s_active[a]--;
     portEXIT_CRITICAL(&s_mux);
+}
+
+bool memwatch_web_busy(char *uri, unsigned n, int64_t *since_us)
+{
+    portENTER_CRITICAL(&s_mux);
+    const bool busy = s_active[MW_WEB] != 0;
+    if (busy) {
+        *since_us = s_web_since;
+        if (n) { strncpy(uri, s_uri, n - 1); uri[n - 1] = 0; }
+    }
+    portEXIT_CRITICAL(&s_mux);
+    return busy;
 }
 
 static void check(void *arg)

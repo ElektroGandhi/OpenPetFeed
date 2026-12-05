@@ -64,6 +64,7 @@ def scenario_zwei():
     CHIPS.extend([{'chip': '0000000000a1a1', 'pet': 0}, {'chip': '0000000000b2b2', 'pet': 1}])
     DEVS.clear(); DEVS[0] = dict(STATE0); DEVS[1] = dict(STATE0, left_g=200.0, right_g=0.0, target_l=300, target_r=0)
     for d in range(4): FOOD[d] = [[], []]
+    FILL.clear()
     FOOD[0][0] = [{'since': T0 - 30 * 86400, 'kcal': 400, 'name': 'Alt trocken'}, {'since': at(0.7), 'kcal': 300, 'name': 'Neu trocken'}]
     FOOD[1][0] = [{'since': T0 - 30 * 86400, 'kcal': 350, 'name': 'Hund trocken'}]
     def meal(tt, dev, chip, g):
@@ -99,6 +100,26 @@ def kcal10_at(dev, bowl, t):   # pets_kcal10_at: before the first entry the firs
         if i == 0 or f['since'] <= t: k = round(f['kcal'] * 10)
         else: break
     return k
+FILL = {}   # dev -> {'on', 'can_g'} (nvs2 "fl<dev>", firmware 1.10.0)
+def fill_out(dev):   # fill_plan() + /api/fill: one can wet, the rest of the goal dry (kcal_fill_split)
+    c = FILL.get(dev, {'on': False, 'can_g': 70})
+    r = {'dev': dev, 'on': c['on'], 'can_g': c['can_g'], 'ok': False, 'pet': -1, 'wet_bowl': -1, 'goal': 0}
+    _, devs = summary(); ps = sorted(devs[dev]['pets']) if dev in devs else []
+    why = None
+    if dev not in DEVS: why = 'Napf nicht gekoppelt'
+    elif DEVS[dev]['bowls'] == 1: why = 'nur mit zwei Schalen (Nass und Trocken)'
+    elif SETTINGS['wet_l'] == SETTINGS['wet_r']: why = 'eine Schale als Nassfutter markieren, die andere als Trocken'
+    elif not ps: why = 'noch kein Tier an diesem Napf gesehen'
+    elif len(ps) > 1: why = 'mehrere Tiere fressen hier'
+    if why: return {**r, 'why': why}
+    r['wet_bowl'] = 0 if SETTINGS['wet_l'] else 1; r['pet'] = ps[0]; r['goal'] = goal(ps[0])
+    if not r['goal']: return {**r, 'why': 'kein Tagesziel (Gewicht eintragen)'}
+    t = time.time(); kw, kd = kcal10_at(dev, r['wet_bowl'], t), kcal10_at(dev, 1 - r['wet_bowl'], t)
+    if not kw or not kd: return {**r, 'why': 'Futter beider Schalen eintragen (kcal)'}
+    wk = (c['can_g'] * kw + 500) // 1000; dg = min(500, (max(0, r['goal'] - wk) * 1000 + kd // 2) // kd)
+    if c['on']:   # fill_tick: the targets go to the feeder
+        DEVS[dev]['target_l' if r['wet_bowl'] == 0 else 'target_r'] = c['can_g']; DEVS[dev]['target_r' if r['wet_bowl'] == 0 else 'target_l'] = dg
+    return {**r, 'ok': True, 'wet_g': c['can_g'], 'wet_kcal': wk, 'dry_g': dg, 'dry_kcal': (dg * kd + 500) // 1000}
 def kgoal(wg, f):
     return int(70 * (wg / 1000) ** 0.75 * f / 100 + 0.5) if wg and f else 0
 def prof(x):   # main/kcal.c: ideal weight, factor, goal from the profile details (firmware 1.8.0)
@@ -210,6 +231,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/api/cat': return self.send(200, cat(self.q('pet', 0)))
         if p == '/api/food': return self.send(200, food(self.dev()))
         if p == '/api/chips': return self.send(200, chips_out())
+        if p == '/api/fill': return self.send(200, fill_out(self.dev()))
         if p == '/api/storage': return self.send(200, {**STORAGE, 'ota_allowed': SETTINGS['ota_allowed'], 'archive_on': SETTINGS['sd_archive']})
         if p == '/api/photo':
             x = PETS.get(self.q('pet', 0))
@@ -408,6 +430,15 @@ class H(http.server.BaseHTTPRequestHandler):
             board['forgot'].append(d); DEVS.pop(d, None)
             if d in FOOD: FOOD[d] = [[], []]
             board['log'].append('forget'); return self.send(200, {'ok': True})
+        if p == '/api/fill':
+            j = json.loads(body or b'{}'); dev = j.get('dev', self.dev()); c = dict(FILL.get(dev, {'on': False, 'can_g': 70}))
+            if 'on' in j:
+                if not isinstance(j['on'], bool): return self.send(400, b'Angaben ungueltig', 'text/plain')
+                c['on'] = j['on']
+            if 'can_g' in j:
+                if not (isinstance(j['can_g'], (int, float)) and 20 <= j['can_g'] <= 500): return self.send(400, b'Angaben ungueltig', 'text/plain')
+                c['can_g'] = int(j['can_g'])
+            FILL[dev] = c; board['log'].append('fill'); return self.send(200, fill_out(dev))
         if p == '/api/target':
             j = json.loads(body or b'{}'); dev = j.get('dev', self.dev())
             if not (0 <= j.get('grams', -1) <= 500) or dev not in DEVS: return self.send(200, {'ok': False})

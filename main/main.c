@@ -26,6 +26,7 @@
 #include "ui_hub.h"
 #include "ui_sniffer.h"
 #include "net.h"
+#include "guard.h"
 #include "catlog.h"
 #include "catinfo.h"
 #include "pets.h"
@@ -145,7 +146,8 @@ void app_main(void)
     storage_start();                 // SD card: firmware file is installed first, then the history archive
     net_start();
     ota_start();                     // a freshly updated version confirms itself once Wi-Fi is up
-    if (net_app_on()) web_start();   // app switched off on the display: no Wi-Fi, so no web server (~7 KB RAM)
+    if (net_app_on()) web_start();
+    guard_start();   // since 1.10.0: restarts a hanging web server, sends the fill targets   // app switched off on the display: no Wi-Fi, so no web server (~7 KB RAM)
     console_start();                 // setup over USB: wifi / cat / status
     // setup window: Wi-Fi only (SoftAP clients cannot join while 802.15.4 listens)
     net_setup_wait();

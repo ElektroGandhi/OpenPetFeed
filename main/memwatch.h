@@ -3,6 +3,7 @@
 // heap watermark (esp_get_minimum_free_heap_size, exact) and attributes a new low to the
 // activities seen since the previous check. Unattributed lows are Wi-Fi, radio or display.
 #pragma once
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef enum { MW_WEB, MW_MQTT, MW_STATS, MW_OTA, MW_SD, MW_N } mw_act_t;
@@ -21,3 +22,5 @@ void memwatch_start(void);
 void memwatch_begin(mw_act_t a, const char *detail);   // detail may be NULL (web: the URI)
 void memwatch_end(mw_act_t a);
 void memwatch_get(memwatch_t *out);
+// since 1.10.0 (web guard): the web request running right now, false = none. since_us: esp_timer time of its start.
+bool memwatch_web_busy(char *uri, unsigned n, int64_t *since_us);

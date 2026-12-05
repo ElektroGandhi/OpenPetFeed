@@ -3,6 +3,21 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.4.0 – 2026-12-05
+Firmware 1.10.0 (per WLAN installierbar). **Füllziel aus dem Tagesziel, Web-Wächter.**
+- **Füllziel aus dem Tagesziel** (je Napf, Napf-Seite und „Bearbeiten“ beim Futter): Die Nassfutter-Schale bekommt
+  eine Dose (Gewicht einstellbar, ab Werk 70 g), die Trocken-Schale den Rest des Tagesziels in Gramm. Der Napf-Hub
+  schickt beides als Zielgewicht an den Napf, damit die LEDs den Füllstand gemessen am Ziel zeigen, und rechnet neu,
+  sobald sich Tagesziel oder Futter ändern. Für eine Diät in Stufen das Tagesziel von Hand setzen. Geht nur mit zwei
+  Schalen (eine als Nassfutter markiert) und einem Tier am Napf; sonst sagt die App, was fehlt. Die Tier-Seite zeigt
+  „Heute einfüllen: 1 Dose + … g trocken“.
+- **Web-Wächter:** Am 04.12. liefen Augen und MQTT, aber die App war bis zum Stromziehen nicht erreichbar. Jetzt startet
+  der Napf-Hub neu, wenn eine Web-Anfrage länger als 90 s hängt (Uploads 10 min) oder der Webserver dreimal hintereinander
+  nicht auf eine Probe über 127.0.0.1 antwortet; `/api/storage` → `reset` nennt danach den Grund und die Anfrage.
+  Prüfen am Fehlerfall: `POST /api/selftest/hang {"secs": 120}` (nur mit erlaubten Updates).
+- Webserver höchstens 5 gleichzeitige Verbindungen (vorher 7 – mit MQTT und Zeitabgleich reichten die 10 Sockets knapp).
+- **Tier-Seite ruhiger:** „Kater, kastriert“ als Text statt Kreis-Symbolen, Erkrankungen als Textzeile.
+
 ## 3.3.0 – 2026-12-04
 Firmware 1.9.0 (per WLAN installierbar). **Tier-Seite zum Anschauen, alles Einstellbare unter „Bearbeiten“.**
 - **Anzeige:** oben Name und „Bearbeiten“; darunter Foto, Geschlecht und Kastration als Zeichen (♂/♀, ✂), Alter mit

@@ -183,3 +183,11 @@ Die Arbeits-Historie wird nicht veröffentlicht. Sie enthält eine private Maila
   bei höchstens 20 % Abweichung (eine Fehlmessung darf das Kalorienziel nicht springen lassen).
 - **Hochkant prüfen:** vier `type=time`-Felder nebeneinander passen nicht auf 390 px. Die Kontrast- und
   Tippflächenprüfung läuft jetzt auch über Bearbeiten-Seite, Körper-Check, Pläne und Zusätze (320 und 390 px).
+
+## 3.4.0: Lehren
+- **Der Watchdog sah nur die Funkschleife.** Am 04.12. hing der Webserver, Augen und MQTT liefen weiter – kein Neustart,
+  bis der Strom gezogen wurde. Ein Wächter muss das prüfen, was ausfällt: jetzt eine eigene Aufgabe, die die Laufzeit
+  der Web-Anfrage misst und den Webserver über 127.0.0.1 anfragt. Der Grund landet im RTC-Speicher (übersteht den
+  Neustart, nicht das Stromziehen).
+- **Sockets zählen:** lwIP hatte 10, der Webserver allein durfte 7 + 3 intern. Jetzt 5.
+- **Was das Board rechnet, rechnet die App gleich** (`kcal_fill_split` = `kcalFillSplit`, 216 Fälle im Kalorientest).

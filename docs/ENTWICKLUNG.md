@@ -49,7 +49,9 @@
 > ab und zu, ohne Fahrplan. Das Gehäuse ist ein erster Entwurf: gesteckt, aber die Halterungen passen nicht gut und
 > brechen schnell (mit Kleber hält es); eine Nachentwicklung ist nicht geplant. Die Liste unten sammelt offene Prüfungen und Ideen, sie ist **kein Fahrplan**.
 
-0. Firmware 1.9.0 (3.3.0): Tier-Seite zum Anschauen, Einstellungen unter „Bearbeiten“, Gewicht automatisch vom
+0. Firmware 1.10.0 (3.4.0): Füllziel aus dem Tagesziel (Nass eine Dose, Trocken der Rest), Web-Wächter. Offen: reagiert
+   der Napf (LEDs) auf das Zielgewicht? Web-Wächter einmal am Fehlerfall prüfen (`/api/selftest/hang`).
+   Davor 1.9.0 (3.3.0): Tier-Seite zum Anschauen, Einstellungen unter „Bearbeiten“, Gewicht automatisch vom
    Katzenklo (je Tier abschaltbar). Davor 1.8.1 (3.2.0) auf dem Board (04.12.2026, per WLAN, nach 5 min stabil, 50 KB
    frei, Tiefstwert 20 KB). Das Katzenklo (Neakasa M1) meldet seine Besuche über eine
    Home-Assistant-Automation an `…/tier1/klo/set`.

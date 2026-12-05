@@ -24,6 +24,8 @@
 #include "diary.h"
 #include "health.h"
 #include "web_util.h"
+#include "guard.h"
+#include "fill.h"
 #include "store2.h"
 #include "nvs.h"
 void web_health_register(httpd_handle_t srv);
@@ -391,6 +393,68 @@ static esp_err_t h_target(httpd_req_t *req)
     return send_json(req, j);
 }
 
+// Fill targets from the daily goal (since 1.10.0): GET/POST /api/fill?dev=N, POST {on, can_g}
+static esp_err_t send_fill(httpd_req_t *req, int dev)
+{
+    fill_cfg_t c;
+    fill_cfg_get(dev, &c);
+    fill_plan_t p;
+    const bool ok = fill_plan(dev, &p);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "dev", dev);
+    cJSON_AddBoolToObject(j, "on", c.on);
+    cJSON_AddNumberToObject(j, "can_g", c.can_g);
+    cJSON_AddBoolToObject(j, "ok", ok);
+    if (!ok) cJSON_AddStringToObject(j, "why", p.why ? p.why : "");
+    cJSON_AddNumberToObject(j, "pet", p.pet);
+    cJSON_AddNumberToObject(j, "wet_bowl", p.wet_bowl);
+    cJSON_AddNumberToObject(j, "goal", p.goal);
+    if (ok) {
+        cJSON_AddNumberToObject(j, "wet_g", p.wet_g);
+        cJSON_AddNumberToObject(j, "wet_kcal", p.wet_kcal);
+        cJSON_AddNumberToObject(j, "dry_g", p.dry_g);
+        cJSON_AddNumberToObject(j, "dry_kcal", p.dry_kcal);
+    }
+    return send_json(req, j);
+}
+
+static esp_err_t h_fill_get(httpd_req_t *req) { return send_fill(req, query_dev(req)); }
+
+static esp_err_t h_fill_set(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    const int dev = body_dev(req, in);
+    fill_cfg_t c;
+    fill_cfg_get(dev, &c);
+    cJSON *on = in ? cJSON_GetObjectItem(in, "on") : NULL, *can = in ? cJSON_GetObjectItem(in, "can_g") : NULL;
+    bool ok = in && (on || can);
+    if (ok && on) { ok = cJSON_IsBool(on); if (ok) c.on = cJSON_IsTrue(on); }
+    if (ok && can) { ok = cJSON_IsNumber(can) && can->valuedouble >= FILL_CAN_MIN && can->valuedouble <= FILL_CAN_MAX; if (ok) c.can_g = (uint16_t)can->valuedouble; }
+    ok = ok && fill_cfg_set(dev, &c);
+    cJSON_Delete(in);
+    if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Angaben ungueltig (on, can_g 20...500)");
+    if (c.on) fill_tick();   // send right away
+    return send_fill(req, dev);
+}
+
+// Test of the web guard at the failure case (since 1.10.0): POST {"secs": 1...300} blocks the web server that long.
+// Only while firmware updates over Wi-Fi are allowed (the same people may restart the board anyway).
+static esp_err_t h_selftest_hang(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *v = in ? cJSON_GetObjectItem(in, "secs") : NULL;
+    const int secs = cJSON_IsNumber(v) ? v->valueint : 0;
+    cJSON_Delete(in);
+    settings_t st;
+    settings_get(&st);
+    if (!st.ota_allowed || secs < 1 || secs > 300) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "secs 1...300, nur mit Updates erlaubt");
+    ESP_LOGW(TAG, "self test: web server blocked for %d s", secs);
+    vTaskDelay(pdMS_TO_TICKS(secs * 1000));
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "ok", true);
+    return send_json(req, j);
+}
+
 static esp_err_t h_bowls(httpd_req_t *req)
 {
     cJSON *in = read_json(req);
@@ -541,7 +605,8 @@ static esp_err_t h_storage(httpd_req_t *req)
         static const char *const R[] = {"unbekannt", "Strom an", "extern", "Software", "Absturz", "Interrupt-Watchdog",
                                         "Task-Watchdog (Haenger)", "Watchdog", "Tiefschlaf", "Unterspannung", "SDIO"};
         const esp_reset_reason_t r = esp_reset_reason();
-        cJSON_AddStringToObject(j, "reset", (unsigned)r < sizeof R / sizeof R[0] ? R[r] : "anderer");
+        const char *g = guard_reset_note();   // since 1.10.0: the guard restarted the board and says why
+        cJSON_AddStringToObject(j, "reset", g[0] ? g : (unsigned)r < sizeof R / sizeof R[0] ? R[r] : "anderer");
         cJSON_AddNumberToObject(j, "uptime_s", (double)(esp_timer_get_time() / 1000000));
     }
     {   // NVS fill level (24 KB main area, 64 KB nvs2 since 1.7.0): entries of 32 bytes
@@ -1361,10 +1426,11 @@ static esp_err_t marked(httpd_req_t *req)
 void web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 56;   // 35 here, the rest for web_health.c and web_diary.c
+    cfg.max_uri_handlers = 60;   // 38 here, the rest for web_health.c and web_diary.c
     cfg.recv_wait_timeout = 15;   // firmware upload over a busy radio
     cfg.stack_size = 6144;
     cfg.lru_purge_enable = true;
+    cfg.max_open_sockets = 5;   // since 1.10.0 (was 7): lwIP has 10 sockets; MQTT, SNTP and the guard's probe need some too
     httpd_handle_t srv;
     if (httpd_start(&srv, &cfg) != ESP_OK) {
         ESP_LOGE(TAG, "http server failed");
@@ -1382,6 +1448,9 @@ void web_start(void)
         {.uri = "/api/target", .method = HTTP_POST, .handler = h_target},
         {.uri = "/api/close_delay", .method = HTTP_POST, .handler = h_close_delay},
         {.uri = "/api/bowls", .method = HTTP_POST, .handler = h_bowls},
+        {.uri = "/api/fill", .method = HTTP_GET, .handler = h_fill_get},
+        {.uri = "/api/fill", .method = HTTP_POST, .handler = h_fill_set},
+        {.uri = "/api/selftest/hang", .method = HTTP_POST, .handler = h_selftest_hang},
         {.uri = "/api/storage", .method = HTTP_GET, .handler = h_storage},
         {.uri = "/api/storage/format", .method = HTTP_POST, .handler = h_storage_format},
         {.uri = "/api/log", .method = HTTP_GET, .handler = h_log},

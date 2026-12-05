@@ -60,3 +60,18 @@ uint32_t kcal_goal_auto(uint16_t weight_g, const kcal_profile_t *p)
     const uint16_t id = kcal_ideal_g(weight_g, p);
     return kcal_goal(id, kcal_factor_pct(p, weight_g, id));
 }
+
+bool kcal_fill_split(uint32_t goal, uint16_t can_g, uint16_t kcal10_wet, uint16_t kcal10_dry,
+                     uint16_t *wet_g, uint16_t *wet_kcal, uint16_t *dry_g, uint16_t *dry_kcal)
+{
+    if (!kcal10_wet || !kcal10_dry) return false;
+    const uint32_t wk = ((uint32_t)can_g * kcal10_wet + 500) / 1000;   // kcal of one can
+    const uint32_t rest = goal > wk ? goal - wk : 0;
+    uint32_t dg = (rest * 1000 + kcal10_dry / 2) / kcal10_dry;           // grams of dry food for the rest
+    if (dg > 500) dg = 500;
+    *wet_g = can_g;
+    *wet_kcal = (uint16_t)wk;
+    *dry_g = (uint16_t)dg;
+    *dry_kcal = (uint16_t)((dg * kcal10_dry + 500) / 1000);
+    return true;
+}

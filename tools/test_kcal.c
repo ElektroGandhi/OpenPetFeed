@@ -30,6 +30,13 @@ int main(void)
                meas[m][0], meas[m][1], pw[i], kcal_fat10(p.rib_mm, p.leg_mm), id, kcal_factor_pct(&p, (uint16_t)pw[i], id),
                (unsigned)kcal_goal_auto((uint16_t)pw[i], &p));
     }
+    // since 1.10.0: fill targets (one can wet, the rest dry)
+    const int fg[] = {0, 150, 232, 366, 900, 4000}, fc[] = {20, 70, 140, 500}, fw[] = {0, 650, 1010}, fd[] = {0, 3750, 4040};
+    for (unsigned a = 0; a < 6; a++) for (unsigned b = 0; b < 4; b++) for (unsigned c = 0; c < 3; c++) for (unsigned d = 0; d < 3; d++) {
+        uint16_t wg = 0, wk = 0, dg = 0, dk = 0;
+        const bool ok = kcal_fill_split((uint32_t)fg[a], (uint16_t)fc[b], (uint16_t)fw[c], (uint16_t)fd[d], &wg, &wk, &dg, &dk);
+        printf(",{\"fill\":[%d,%d,%d,%d],\"ok\":%d,\"r\":[%u,%u,%u,%u]}", fg[a], fc[b], fw[c], fd[d], ok, wg, wk, dg, dk);
+    }
     printf("]\n");
     return 0;
 }

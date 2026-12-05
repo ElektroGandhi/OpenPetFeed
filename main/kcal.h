@@ -1,5 +1,6 @@
 // Energy calculations (plain C, unit tested on the PC: tools/test_kcal.c). Same formulas as the web app.
 #pragma once
+#include <stdbool.h>
 #include <stdint.h>
 
 // kcal*10 of a meal: grams*10 eaten per bowl, food energy in kcal per 100 g * 10 per bowl (0 = unknown)
@@ -28,3 +29,9 @@ uint16_t kcal_ideal_g(uint16_t weight_g, const kcal_profile_t *p);
 uint8_t kcal_factor_pct(const kcal_profile_t *p, uint16_t weight_g, uint16_t ideal_g);
 // Daily goal = 70 * ideal_kg^0.75 * factor; 0 if the weight is unknown
 uint32_t kcal_goal_auto(uint16_t weight_g, const kcal_profile_t *p);
+
+// ---- since 1.10.0: fill targets (fill.c). kcal10 = kcal per 100 g x 10. The wet bowl gets one can of can_g grams; the
+// dry bowl the rest of the goal in grams, (goal - can kcal) / dry kcal per gram, rounded, 0...500. false: a kcal value
+// is unknown (0). Same in the web app (KCAL block, kcalFillSplit).
+bool kcal_fill_split(uint32_t goal, uint16_t can_g, uint16_t kcal10_wet, uint16_t kcal10_dry,
+                     uint16_t *wet_g, uint16_t *wet_kcal, uint16_t *dry_g, uint16_t *dry_kcal);
