@@ -3,6 +3,15 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.4.4 – 2026-12-09
+Firmware 1.10.4 (per WLAN installierbar). **Gefressene Menge zählt nicht mehr zu viel.**
+- Ursache (09.12.): Der Napf misst das Gewicht beim Öffnen der Klappe, wenn die Katze schon auf die Schale drückt. Bei
+  jedem Besuch zählten so 1–4 g zu viel, und eine leere Schale, die beim Öffnen 2,2–2,5 g zeigte, zählte jedes Mal als
+  „gefressen“. Milow kam so auf 91 g, obwohl die Schalen rund 78 g verloren hatten.
+- Jetzt: Ein Besuch beginnt höchstens mit dem, was nach dem letzten Ereignis übrig war. Nur Auffüllen von Hand fügt
+  Futter hinzu; nach einer Tara und nach einem Neustart gilt das letzte gespeicherte Ereignis als Grundlage
+  (`catstats_continuity`). Display, Kalorien, MQTT und App rechnen damit; ältere Einträge bleiben, wie sie sind.
+
 ## 3.4.3 – 2026-12-05
 Firmware 1.10.3 (per WLAN installierbar). **Klo-Gewicht, das nach dem Besuch kommt.**
 - Die Neakasa-Cloud meldet den Besuch sofort, die Wiegung oft erst später. Neu: `{"visit": false, "weight_kg": …}` an

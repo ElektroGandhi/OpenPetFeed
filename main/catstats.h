@@ -45,3 +45,13 @@ void catstats_add(catstats_t *s, uint32_t unix_t, uint8_t action, uint16_t secs,
 // Favourite bowl: 0 left, 1 right, -1 unknown. *avg_secs = its average time from refill to empty
 // (0 when decided by the eaten amount because no bowl was eaten empty yet).
 int catstats_favourite(const catstats_t *s, uint32_t *avg_secs);
+
+// ---- since 1.10.4: continuity of the bowl readings (hub.c, before an event is logged). A cat or intruder visit
+// (action 1/2) cannot start with more food than was left after the previous closing event: the feeder reads the
+// "from" weight while the cat already leans on the bowl. Only a refill by hand (action 5) adds food; a tare
+// (action 6) starts anew. *l_from / *r_from are lowered if needed; the "to" readings become the new reference.
+typedef struct {
+    bool have;
+    float l, r;
+} catstats_cont_t;
+void catstats_continuity(catstats_cont_t *c, uint8_t action, float *l_from, float l_to, float *r_from, float r_to);

@@ -14,3 +14,6 @@ for seed in 7 11 23 42; do
         node tools/test_catstats.mjs "$T/events.txt" "$T/c.json" $named
     done
 done
+# since 1.10.4: a visit starts with at most what was left (Milow's real events of 09.12.2026)
+gcc -O2 -Wall -Wextra -Imain tools/test_continuity.c main/catstats.c -lm -o "$T/test_continuity"
+"$T/test_continuity"

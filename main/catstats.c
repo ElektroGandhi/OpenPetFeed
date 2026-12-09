@@ -78,3 +78,16 @@ int catstats_favourite(const catstats_t *s, uint32_t *avg_secs)
     if (s->sum_l10 + s->sum_r10 <= 0) return -1;
     return s->sum_r10 > s->sum_l10 ? 1 : 0;
 }
+
+void catstats_continuity(catstats_cont_t *c, uint8_t action, float *l_from, float l_to, float *r_from, float r_to)
+{
+    if (action == 6) { c->have = false; return; }        // the feeder zeroed its scale
+    if (action != 1 && action != 2 && action != 5) return;   // only closing events carry from/to
+    if (action != 5 && c->have) {
+        if (*l_from > c->l) *l_from = c->l;
+        if (*r_from > c->r) *r_from = c->r;
+    }
+    c->have = true;
+    c->l = l_to;
+    c->r = r_to;
+}

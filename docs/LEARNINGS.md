@@ -194,3 +194,6 @@ Die Arbeits-Historie wird nicht veröffentlicht. Sie enthält eine private Maila
 - **Weißer Bildschirm (3.4.2):** Eine App, die erst nach der ersten Antwort zeichnet und ohne Zeitlimit alle 10 s neu
   lädt, staut einen Server, der eine Anfrage nach der anderen beantwortet. Sofort etwas zeigen, jede Anfrage begrenzen,
   Ladevorgänge nicht überlappen lassen.
+- **Napf-Waage beim Öffnen (3.4.4):** Der „vorher“-Wert entsteht, wenn die Katze schon auf die Schale drückt (+1–4 g,
+  eine leere Schale zeigt 2,2–2,5 g). Gefressen wird deshalb gegen das gerechnet, was nach dem letzten Ereignis übrig
+  war; nur „Hand zu“ (Auffüllen) darf mehr Futter bringen.

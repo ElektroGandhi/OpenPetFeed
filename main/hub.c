@@ -3,6 +3,7 @@
 //  - plambrechtsen/pethublocal WemosPetHub main.cpp (same exchanges, own frame building)
 //  - catfeeder docs/Protocol.md captures of a real hub (hub->feeder DATA right after a beacon)
 #include "hub.h"
+#include "catstats.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -35,6 +36,11 @@ typedef struct {
     int key;                      // key index of the current feeder session (see surepet_proto.c)
     bool have_feed_ctr;           // feeder repeats a feed message when our ack got lost:
     uint16_t last_feed_ctr;       // same message counter = same event, store it only once
+    // since 1.10.4: bowl readings after the last closing event (raw). A cat visit cannot start with more food than
+    // was left after the previous event - only a refill by hand ("Hand zu") adds food. The feeder measures the
+    // "from" weight while the cat already leans on the bowl: 09.12.2026 up to +3.7 g a visit and 2.2-2.5 g on an
+    // empty bowl, counted as eaten (91 g instead of about 78 g).
+    catstats_cont_t cont;
     int64_t info_req_us;          // last time we asked for DeviceInfo (hardware/firmware)
 } hubdev_t;
 
@@ -338,6 +344,26 @@ static void send_assoc_response(hubdev_t *d)
     radio_tx_cmd(d->info.ext, pl, sizeof pl);
 }
 
+// After a restart the continuity reference (catstats_continuity) comes from the newest logged closing event of this
+// feeder. Only the radio task logs events, so reading the log here does not race with an append.
+static void cont_seed(hubdev_t *d)
+{
+    static catlog_entry_t e[8];   // RAM is tight: not on the stack
+    const uint8_t dev = (uint8_t)(d - s_dev);
+    for (uint32_t skip = 0; skip < 64;) {
+        const int n = catlog_read(e, 8, skip);
+        if (n <= 0) return;
+        for (int i = 0; i < n; i++) {
+            if (e[i].dev != dev || !(e[i].action == 1 || e[i].action == 2 || e[i].action == 5)) continue;
+            d->cont.have = true;
+            d->cont.l = e[i].l_to;
+            d->cont.r = e[i].r_to;
+            return;
+        }
+        skip += (uint32_t)n;
+    }
+}
+
 // ---------------------------------------------------------------- message handling
 static void handle_messages(hubdev_t *d, const uint8_t *plain, size_t len)
 {
@@ -366,12 +392,15 @@ static void handle_messages(hubdev_t *d, const uint8_t *plain, size_t len)
                 d->info.lid_open = (a == 0 || a == 4);
                 d->info.lid_animal = (a == 0);
                 d->info.last_event_us = esp_timer_get_time();
+                if (a == 6) catstats_continuity(&d->cont, a, NULL, 0, NULL, 0);   // the feeder zeroed its scale
                 if (closing) {
                     hub_feed_t *fe = &s_feeds[s_feed_head];
                     fe->t_us = d->info.last_event_us;
                     fe->dev = (uint8_t)(d - s_dev);
                     time_t now = time(NULL);
                     fe->unix_t = now > 1735689600 ? (int64_t)now : 0;
+                    if (!d->cont.have) cont_seed(d);   // after a restart: the newest logged event of this feeder
+                    catstats_continuity(&d->cont, a, &l0, l1, &r0, r1);   // a visit starts with at most what was left
                     fe->l_from = l0; fe->l_to = l1; fe->r_from = r0; fe->r_to = r1;
                     fe->action = a;
                     fe->secs = v[8] | (v[9] << 8);
