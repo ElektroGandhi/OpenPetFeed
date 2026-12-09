@@ -43,6 +43,16 @@ int main(void)
     catstats_cont_t u = {.have = true, .l = 20, .r = 8};
     catstats_continuity(&u, 5, &a0, 60, &b0, 9);
     CHECK(a0 == 50 && u.l == 60 && u.r == 9, "Auffüllen von Hand: Werte bleiben, das neue Gewicht ist die Grundlage");
+    {   // refill while the cat holds the lid open: nothing counted, the refilled weight becomes the reference
+        catstats_cont_t v = {.have = true, .l = 10, .r = 10};
+        float f1 = 12, g1 = 10;                       // cat opens: reads 12 (leaning), wife adds food: 50 at the end
+        catstats_continuity(&v, 1, &f1, 50, &g1, 10);
+        const float e1 = fmaxf(0, f1 - 50) + fmaxf(0, g1 - 10);
+        float f2 = 52, g2 = 10;                       // next visit: starts at 52 (leaning), eats down to 40
+        catstats_continuity(&v, 1, &f2, 40, &g2, 10);
+        const float e2 = fmaxf(0, f2 - 40) + fmaxf(0, g2 - 10);
+        CHECK(e1 == 0 && v.l == 40 && e2 == 10, "Nachlegen während Milow die Klappe offen hat: 0 g gezählt, nächster Besuch zählt 50 - 40 = 10 g");
+    }
     printf(fails ? "%d Fehler\n" : "alles ok\n", fails);
     return fails ? 1 : 0;
 }
