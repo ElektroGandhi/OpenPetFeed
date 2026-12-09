@@ -53,6 +53,19 @@ int main(void)
         const float e2 = fmaxf(0, f2 - 40) + fmaxf(0, g2 - 10);
         CHECK(e1 == 0 && v.l == 40 && e2 == 10, "Nachlegen während Milow die Klappe offen hat: 0 g gezählt, nächster Besuch zählt 50 - 40 = 10 g");
     }
+    {   // Nina refills while Milow holds the lid open, then he eats: 5 g -> refilled to 50 (target 50) -> 30 g at the end
+        catstats_cont_t w = {.have = true, .l = 5, .r = 5};
+        float f = 6, g = 5;
+        catstats_continuity(&w, 1, &f, 30, &g, 5);
+        const uint8_t m1 = catstats_refill(&f, 30, 50), m2 = catstats_refill(&g, 5, 44);
+        CHECK(m1 == 2 && f == 50 && m2 == 0 && w.l == 30, "Nachlegen bei offener Klappe, dann gefressen: geschätzt 50 - 30 = 20 g (Füllziel 50 g), markiert");
+        float h = 5;
+        CHECK(catstats_refill(&h, 30, 0) == 1 && h == 30, "ohne Füllziel: markiert, Menge unbekannt (0 g gezählt)");
+        float k = 5;
+        CHECK(catstats_refill(&k, 30, 25) == 1 && k == 30, "Füllziel unter dem Endgewicht: markiert, unbekannt");
+        float m = 10;
+        CHECK(catstats_refill(&m, 14, 50) == 0 && m == 10, "nur 4 g mehr: kein Nachlegen (Rauschen, Kinn auf der Schale)");
+    }
     printf(fails ? "%d Fehler\n" : "alles ok\n", fails);
     return fails ? 1 : 0;
 }

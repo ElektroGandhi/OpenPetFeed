@@ -11,6 +11,11 @@ Firmware 1.10.4 (per WLAN installierbar). **Gefressene Menge zählt nicht mehr z
 - Jetzt: Ein Besuch beginnt höchstens mit dem, was nach dem letzten Ereignis übrig war. Nur Auffüllen von Hand fügt
   Futter hinzu; nach einer Tara und nach einem Neustart gilt das letzte gespeicherte Ereignis als Grundlage
   (`catstats_continuity`). Display, Kalorien, MQTT und App rechnen damit; ältere Einträge bleiben, wie sie sind.
+- **Nachlegen bei offener Klappe:** Der Napf wiegt nur beim Öffnen und Schließen. Endet ein Katzenbesuch mit
+  mindestens 5 g mehr, als er begann, wurde dazwischen nachgelegt. Geschätzt wird „bis zum Füllziel nachgelegt“
+  (gefressen = Füllziel − Endgewicht); ohne Füllziel bleibt die Menge unbekannt (0 g). Der Verlauf markiert den
+  Besuch („nachgelegt während des Besuchs – Menge geschätzt“ bzw. „unbekannt“), die Tier-Seite weist darauf hin.
+  `/api/events` → `refill` (1 links, 2 rechts nachgelegt; 4/8: geschätzt).
 
 ## 3.4.3 – 2026-12-05
 Firmware 1.10.3 (per WLAN installierbar). **Klo-Gewicht, das nach dem Besuch kommt.**

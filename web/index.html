@@ -949,6 +949,7 @@ function eventRow(e, withDev) {
       title = meal ? `${WORD.stranger()} hat gefuttert!` : `${WORD.stranger()} am Napf!`; cls = 'warm';
       if (e.chip) sub += ` · Chip ${chipShort(e.chip)}`;
     }
+    if (e.refill) sub += ` · nachgelegt während des Besuchs – ${e.refill & 12 ? 'Menge geschätzt (Füllziel)' : 'Menge unbekannt'}`;   // board 1.10.4
   } else if (e.action === ACT.MANUAL_CLOSED) {
     ico = icon.hand; cls = 'warm'; title = 'Napf aufgefüllt';
     sub = at + (state.bowls === 1 || e.big ? g(e.l_to) : `L ${g(e.l_to)} · R ${g(e.r_to)}`);
@@ -1561,6 +1562,7 @@ function viewNutrition(p) {
     <div class="row"><span class="grow">Heute ${kc(kt)}${goal ? ' von ' + kc(goal) : ''}</span><b>${goal ? pctOf(kt, goal) + ' %' : ''}</b></div>
     ${goal ? kcalBar(kt, goal, 'Tagesziel ' + p.name) : ''}
     <div class="verdict"><span class="pill ${vc}">${esc(vt)}</span></div>
+    ${allEvents.some(e => e.refill && e.t >= today0() && petOf(e) === p.pet) ? '<div class="muted" style="margin-top:6px">Heute wurde während eines Besuchs nachgelegt: Die Menge ist dort geschätzt (bis zum Füllziel) oder unbekannt.</div>' : ''}
     ${devs.map(d => fillOf(d.dev)).filter(f => f && f.on && f.ok && f.pet === p.pet).map(f => `<div class="kv"><span>Heute einfüllen${devs.length > 1 ? ' (Napf ' + (f.dev + 1) + ')' : ''}</span><b>1 Dose + ${f.dry_g} g trocken</b></div>`).join('')}
     ${outdoorNote(p, vc)}
     <details class="more" data-nutri="${p.pet}"><summary>Nährwerte (7 Tage)</summary>

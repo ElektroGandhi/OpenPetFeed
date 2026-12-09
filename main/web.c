@@ -357,14 +357,16 @@ static esp_err_t h_events(httpd_req_t *req)
             float lf = fmaxf(0, e->l_from - zl), lt = fmaxf(0, e->l_to - zl);
             float rf = fmaxf(0, e->r_from - zr), rt = fmaxf(0, e->r_to - zr);
             if (e->big_bowl) { lf += rf; lt += rt; rf = rt = 0; }   // one big bowl on both load cells
+            char refill[16] = "";   // since 1.10.4: refilled during the visit (bits, see catlog_entry_t.refill)
+            if (e->refill) snprintf(refill, sizeof refill, ",\"refill\":%u", e->refill);
             char chip[32] = "";
             if (e->chip[0] | e->chip[1] | e->chip[2] | e->chip[3] | e->chip[4] | e->chip[5] | e->chip[6])
                 snprintf(chip, sizeof chip, ",\"chip\":\"%02x%02x%02x%02x%02x%02x%02x\"", e->chip[0], e->chip[1],
                          e->chip[2], e->chip[3], e->chip[4], e->chip[5], e->chip[6]);
             pos += snprintf(out + pos, sizeof out - pos,
-                            "%s{\"t\":%lld,\"dev\":%d,\"pet\":%d,\"action\":%u,\"secs\":%u,\"l_from\":%.1f,\"l_to\":%.1f,\"r_from\":%.1f,\"r_to\":%.1f%s%s}",
+                            "%s{\"t\":%lld,\"dev\":%d,\"pet\":%d,\"action\":%u,\"secs\":%u,\"l_from\":%.1f,\"l_to\":%.1f,\"r_from\":%.1f,\"r_to\":%.1f%s%s%s}",
                             first ? "" : ",", (long long)e->unix_t, di, pets_meal_pet(e), e->action, e->secs, lf, lt, rf, rt,
-                            e->big_bowl ? ",\"big\":1" : "", chip);
+                            e->big_bowl ? ",\"big\":1" : "", chip, refill);
             first = false;
         }
         if (httpd_resp_send_chunk(req, out, pos) != ESP_OK) return ESP_FAIL;

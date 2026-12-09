@@ -91,3 +91,11 @@ void catstats_continuity(catstats_cont_t *c, uint8_t action, float *l_from, floa
     c->l = l_to;
     c->r = r_to;
 }
+
+uint8_t catstats_refill(float *from, float to, float target)
+{
+    if (to - *from < CATSTATS_REFILL_G) return 0;
+    if (target > to) { *from = target; return 2; }
+    *from = to;
+    return 1;
+}

@@ -430,6 +430,8 @@ class H(http.server.BaseHTTPRequestHandler):
             board['forgot'].append(d); DEVS.pop(d, None)
             if d in FOOD: FOOD[d] = [[], []]
             board['log'].append('forget'); return self.send(200, {'ok': True})
+        if p == '/__event':   # tests: one feeder event as the board logs it (newest first), e.g. with "refill"
+            EVENTS.insert(0, json.loads(body or b'{}')); board['v'] += 1; return self.send(200, {'ok': True})
         if p == '/api/fill':
             j = json.loads(body or b'{}'); dev = j.get('dev', self.dev()); c = dict(FILL.get(dev, {'on': False, 'can_g': 70}))
             if 'on' in j:

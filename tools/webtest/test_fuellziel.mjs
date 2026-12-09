@@ -50,6 +50,13 @@ await post('/api/settings', { wet_r: false });
 await pg.evaluate(() => load()); await pg.waitForTimeout(700);
 await pg.click('[data-fillon="0"]'); await pg.waitForTimeout(900);
 check(!(await get('/api/fill?dev=0')).on && await pg.isVisible('.stepper'), 'aus: Zielgewicht wieder von Hand');
+// 1.10.4: nachgelegt während Milow die Klappe offen hatte – Board markiert (refill 1 = links, 4 = links geschätzt)
+await post('/__event', { t: Math.round(Date.now() / 1000) - 60, dev: 0, action: 1, secs: 120, l_from: 70, l_to: 50, r_from: 41, r_to: 41, chip: '', refill: 1 | 4 });
+await pg.evaluate(() => load()); await pg.waitForTimeout(900);
+await tab('timeline');
+check(/nachgelegt während des Besuchs – Menge geschätzt \(Füllziel\)/.test(await pg.textContent('main')), 'Verlauf: Besuch mit Nachlegen ist markiert (geschätzt)');
+await tab('tier');
+check(/Heute wurde während eines Besuchs nachgelegt/.test(await pg.textContent('main')), 'Tier-Seite: Hinweis auf geschätzte Werte heute');
 // 1.10.1: Display drehen aus der App (Einstellungen)
 await pg.click('#gear'); await pg.waitForTimeout(700);
 await pg.click('[data-toggle="display_flip"]'); await pg.waitForTimeout(700);

@@ -55,6 +55,7 @@ void catlog_rec_decode(const catlog_rec_t *r, catlog_entry_t *out)
     out->action = r->action;
     out->secs = r->secs;
     out->big_bowl = r->flags & CATLOG_F_BIG;
+    out->refill = (r->flags >> CATLOG_F_REFILL_SHIFT) & 0x0f;
     out->l_from = r->l_from / 10.0f;
     out->l_to = r->l_to / 10.0f;
     out->r_from = r->r_from / 10.0f;
@@ -205,7 +206,7 @@ bool catlog_append(const catlog_entry_t *e)
     r.magic = MAGIC;
     r.unix_t = (uint32_t)e->unix_t;
     r.action = e->action;
-    r.flags = e->big_bowl ? CATLOG_F_BIG : 0;
+    r.flags = (uint8_t)((e->big_bowl ? CATLOG_F_BIG : 0) | ((e->refill & 0x0f) << CATLOG_F_REFILL_SHIFT));
     r.secs = e->secs;
     r.l_from = g10(e->l_from);
     r.l_to = g10(e->l_to);

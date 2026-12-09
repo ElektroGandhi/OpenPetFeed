@@ -401,6 +401,13 @@ static void handle_messages(hubdev_t *d, const uint8_t *plain, size_t len)
                     fe->unix_t = now > 1735689600 ? (int64_t)now : 0;
                     if (!d->cont.have) cont_seed(d);   // after a restart: the newest logged event of this feeder
                     catstats_continuity(&d->cont, a, &l0, l1, &r0, r1);   // a visit starts with at most what was left
+                    uint8_t refill = 0;   // food added by hand while the cat held the lid open (since 1.10.4)
+                    if ((a == 1 || a == 2) && d->info.bowls != 1) {
+                        const uint8_t ml = catstats_refill(&l0, l1, d->info.target_l > 0 ? d->info.target_l + d->info.zero_l : 0);
+                        const uint8_t mr = catstats_refill(&r0, r1, d->info.target_r > 0 ? d->info.target_r + d->info.zero_r : 0);
+                        refill = (uint8_t)((ml ? 1 : 0) | (mr ? 2 : 0) | (ml == 2 ? 4 : 0) | (mr == 2 ? 8 : 0));
+                        if (refill) event("%s nachgelegt bei offener Klappe (%s)", id, refill & 12 ? "geschaetzt" : "Menge unbekannt");
+                    }
                     fe->l_from = l0; fe->l_to = l1; fe->r_from = r0; fe->r_to = r1;
                     fe->action = a;
                     fe->secs = v[8] | (v[9] << 8);
@@ -411,7 +418,7 @@ static void handle_messages(hubdev_t *d, const uint8_t *plain, size_t len)
                     // persistent history (survives restarts)
                     const bool big = d->info.bowls == 1;   // one big bowl on both load cells
                     catlog_entry_t ce = {.unix_t = fe->unix_t, .action = a, .secs = fe->secs, .big_bowl = big,
-                                               .l_from = l0, .l_to = l1, .r_from = r0, .r_to = r1};
+                                               .l_from = l0, .l_to = l1, .r_from = r0, .r_to = r1, .refill = refill};
                     memcpy(ce.chip, v, sizeof ce.chip);   // the cat's microchip (first 7 data bytes)
                     ce.dev = (uint8_t)(d - s_dev);
                     catlog_append(&ce);

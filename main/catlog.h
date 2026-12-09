@@ -20,12 +20,15 @@ typedef struct {
     uint8_t chip[7];         // microchip from the feeder's feed message (all 0 = none / older record)
     uint8_t dev;             // feeder index 0..CATLOG_DEVS-1 (records before 1.4.0: 0)
     float l_from, l_to, r_from, r_to;   // raw bowl readings in grams
+    uint8_t refill;          // since 1.10.4: 1 left / 2 right refilled during the cat's visit, 4 left / 8 right: the
+                             // eaten amount is estimated from the fill target (else unknown, 0 g); see catstats_refill
 } catlog_entry_t;
 
 // On-flash / on-card record, 32 bytes
 #define CATLOG_REC_SIZE 32
 #define CATLOG_MAGIC    0xCA7F
 #define CATLOG_F_BIG    0x01     // flags: big-bowl mode
+#define CATLOG_F_REFILL_SHIFT 1  // flags bits 1..4: catlog_entry_t.refill (since 1.10.4; 0 in older records)
 typedef struct __attribute__((packed)) {
     uint16_t magic;
     uint32_t seq;

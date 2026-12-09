@@ -55,3 +55,11 @@ typedef struct {
     float l, r;
 } catstats_cont_t;
 void catstats_continuity(catstats_cont_t *c, uint8_t action, float *l_from, float l_to, float *r_from, float r_to);
+
+// ---- since 1.10.4: food added by hand while the cat holds the lid open. The feeder only weighs at opening and
+// closing, so such a visit ends with more than it began (at least CATSTATS_REFILL_G more). What the cat ate is then
+// unknown; it is estimated as "refilled up to the fill target": *from becomes the target (if the target is above
+// the end weight), else the end weight (eaten 0). Returns 0 = no refill, 1 = refilled, amount unknown,
+// 2 = refilled, eaten estimated from the target. Call after catstats_continuity.
+#define CATSTATS_REFILL_G 5.0f
+uint8_t catstats_refill(float *from, float to, float target);
