@@ -792,6 +792,7 @@ void pets_summary(pets_summary_t *out)
                 const int32_t kc = kcal_meal10(l10, r10, kl, kr);
                 pd->kcal10 += kc; pd->g10 += l10 + r10; pd->meals++; pd->known &= known;
                 c.dev[d].kcal10 += kc; c.dev[d].g10 += l10 + r10; c.dev[d].meals++; c.dev[d].known &= known;
+                c.dev[d].bowl10[0] += l10; c.dev[d].bowl10[1] += r10;
             }
             if (older) break;
             skip += n;

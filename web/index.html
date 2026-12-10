@@ -784,6 +784,15 @@ function kcalFillSplit(goal, can, k10w, k10d) {
   const dg = Math.min(500, Math.floor((rest * 1000 + Math.floor(k10d / 2)) / k10d));
   return [can, wk, dg, Math.floor((dg * k10d + 500) / 1000)];
 }
+// fill targets for NOW (board 1.10.5, kcal_fill_now): the rest of today's can, and the rest of today's goal dry.
+// eaten10 = kcal*10 eaten today, wetEaten10 = grams*10 eaten today from the wet bowl. Returns [wet g, dry g] or null.
+function kcalFillNow(goal, eaten10, can, wetEaten10, k10w, k10d) {
+  if (!k10w || !k10d) return null;
+  const wl10 = Math.max(0, can * 10 - Math.max(0, wetEaten10)), wg = Math.floor((wl10 + 5) / 10);
+  const rest10 = goal * 10 - Math.max(0, eaten10) - Math.floor((wg * k10w + 50) / 100);
+  const dg = rest10 > 0 ? Math.min(500, Math.floor((rest10 * 100 + Math.floor(k10d / 2)) / k10d)) : 0;
+  return [wg, dg];
+}
 /* KCAL-END */
 const foodOf = dev => foods[dev] || [[], []];
 // ---- fill targets (since 3.4, board 1.10.0): wet bowl one can, dry bowl the rest of the daily goal
@@ -804,6 +813,11 @@ function demoFill(dev) {
   const sp = kcalFillSplit(r.goal, c.can_g, k(r.wet_bowl), k(1 - r.wet_bowl));
   if (!sp) { r.why = 'Futter beider Schalen eintragen (kcal)'; return r; }
   [r.wet_g, r.wet_kcal, r.dry_g, r.dry_kcal] = sp; r.ok = true;
+  const t0 = today0(), p = petById(r.pet);
+  const wetEaten10 = Math.round(allEvents.filter(e => e.t >= t0 && (e.dev || 0) === dev && petOf(e) === r.pet && isMeal(e))
+    .reduce((a, e) => a + (r.wet_bowl ? eatenR(e) : eatenL(e)), 0) * 10);
+  r.eaten_kcal = Math.round((p && p.kcal_today) || 0);
+  [r.wet_now, r.dry_now] = kcalFillNow(r.goal, r.eaten_kcal * 10, c.can_g, wetEaten10, k(r.wet_bowl), k(1 - r.wet_bowl));
   return r;
 }
 const fillOf = dev => demo ? demoFill(dev) : fills[dev];
@@ -816,10 +830,12 @@ function fillCard(dev) {
     <div class="kv"><span>Füllziel aus dem Tagesziel<small class="muted" style="display:block">Nass: eine Dose · Trocken: der Rest des Tagesziels</small></span>
       <button class="switch" role="switch" aria-checked="${!!f.on}" data-fillon="${dev}" aria-label="Füllziel aus dem Tagesziel"></button></div>
     ${f.on ? `<label class="lab">Eine Dose wiegt (g)<input class="field" type="number" inputmode="numeric" min="20" max="500" step="1" data-fillcan="${dev}" value="${f.can_g}"></label>
-    ${f.ok ? `<div class="kv"><span>${side(f.wet_bowl)} · Nass</span><b>1 Dose · ${f.wet_g} g · ${kc(f.wet_kcal)}</b></div>
-      <div class="kv"><span>${side(1 - f.wet_bowl)} · Trocken</span><b>${f.dry_g} g · ${kc(f.dry_kcal)}</b></div>
+    ${f.ok ? `<div class="kv"><span>Jetzt in den Schalen<small class="muted" style="display:block">was vom Tag noch übrig ist – das zeigen die LEDs</small></span><b>${f.wet_now ?? f.wet_g} g nass · ${f.dry_now ?? f.dry_g} g trocken</b></div>
+      ${f.eaten_kcal != null ? `<div class="kv"><span>Heute gefressen</span><b>${kc(f.eaten_kcal)} von ${kc(f.goal)}</b></div>` : ''}
+      <div class="kv"><span>Tagesplan ${side(f.wet_bowl)} · Nass</span><b>1 Dose · ${f.wet_g} g · ${kc(f.wet_kcal)}</b></div>
+      <div class="kv"><span>Tagesplan ${side(1 - f.wet_bowl)} · Trocken</span><b>${f.dry_g} g · ${kc(f.dry_kcal)}</b></div>
       ${f.wet_kcal >= f.goal ? `<div class="verdict"><span class="pill warm">Die Dose allein hat schon ${kc(f.wet_kcal)} – mehr als das Tagesziel</span></div>` : ''}
-      <div class="muted" style="margin-top:6px">Zusammen ${kc(f.wet_kcal + f.dry_kcal)} – Tagesziel ${p ? esc(p.name) : ''}: ${kc(f.goal)}. Die LEDs am Napf zeigen, wie voll die Schalen gemessen an diesem Ziel sind. Ändert sich das Tagesziel oder das Futter, rechnet der Napf-Hub neu.</div>`
+      <div class="muted" style="margin-top:6px">Zusammen ${kc(f.wet_kcal + f.dry_kcal)} – Tagesziel ${p ? esc(p.name) : ''}: ${kc(f.goal)}. Der Napf bekommt als Zielgewicht, was vom Tag noch übrig ist: Hat ${p ? esc(p.name) : 'das Tier'} sein Tagessoll gefressen, ist das Ziel 0 und die LEDs fordern nicht mehr zum Nachfüllen auf. Um Mitternacht gilt wieder der ganze Tag.</div>`
       : `<div class="muted" style="margin-top:6px">Noch nicht möglich: ${esc(f.why || '')}.</div>`}` : ''}
   </div>`;
 }
@@ -1563,7 +1579,11 @@ function viewNutrition(p) {
     ${goal ? kcalBar(kt, goal, 'Tagesziel ' + p.name) : ''}
     <div class="verdict"><span class="pill ${vc}">${esc(vt)}</span></div>
     ${allEvents.some(e => e.refill && e.t >= today0() && petOf(e) === p.pet) ? '<div class="muted" style="margin-top:6px">Heute wurde während eines Besuchs nachgelegt: Die Menge ist dort geschätzt (bis zum Füllziel) oder unbekannt.</div>' : ''}
-    ${devs.map(d => fillOf(d.dev)).filter(f => f && f.on && f.ok && f.pet === p.pet).map(f => `<div class="kv"><span>Heute einfüllen${devs.length > 1 ? ' (Napf ' + (f.dev + 1) + ')' : ''}</span><b>1 Dose + ${f.dry_g} g trocken</b></div>`).join('')}
+    ${devs.map(d => fillOf(d.dev)).filter(f => f && f.on && f.ok && f.pet === p.pet).map(f => {
+      const now = (f.dev === curDev && state) ? [f.wet_bowl ? state.right_g : state.left_g, f.wet_bowl ? state.left_g : state.right_g] : [0, 0];
+      const addW = Math.max(0, Math.round((f.wet_now ?? f.wet_g) - (now[0] || 0))), addD = Math.max(0, Math.round((f.dry_now ?? f.dry_g) - (now[1] || 0)));
+      const what = addW < 2 && addD < 2 ? 'nichts – genug in den Schalen' : [addW >= 2 ? addW + ' g nass' : '', addD >= 2 ? addD + ' g trocken' : ''].filter(Boolean).join(' + ');
+      return `<div class="kv"><span>Jetzt nachlegen${devs.length > 1 ? ' (Napf ' + (f.dev + 1) + ')' : ''}</span><b>${what}</b></div>`; }).join('')}
     ${outdoorNote(p, vc)}
     <details class="more" data-nutri="${p.pet}"><summary>Nährwerte (7 Tage)</summary>
     ${nu.known ? `<div class="muted" style="margin-bottom:4px">Je 1000 kcal, verglichen mit den Mindestwerten der FEDIAF für ${sp === 'dog' ? 'erwachsene Hunde' : 'erwachsene Katzen'} (Protein ${ref.p.toLocaleString('de-DE')} g, Fett ${ref.f.toLocaleString('de-DE')} g).</div>

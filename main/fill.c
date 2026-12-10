@@ -1,5 +1,6 @@
 #include "fill.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "esp_log.h"
@@ -66,6 +67,8 @@ bool fill_plan(int dev, fill_plan_t *out)
         out->why = "Futter beider Schalen eintragen (kcal)";
         return false;
     }
+    out->eaten_kcal10 = sum.pet[out->pet].kcal10;
+    kcal_fill_now(out->goal, out->eaten_kcal10, c.can_g, sum.dev[dev].bowl10[out->wet_bowl], kw, kd, &out->wet_now, &out->dry_now);
     return true;
 }
 
@@ -81,10 +84,12 @@ void fill_tick(void)
         fill_plan_t p;
         if (!fill_plan(dev, &p)) continue;
         uint16_t t[2];
-        t[p.wet_bowl] = p.wet_g;
-        t[!p.wet_bowl] = p.dry_g;
-        // send on a change, else every 6 h again (the feeder may have lost it)
-        if (at[dev] && t[0] == sent[dev][0] && t[1] == sent[dev][1] && now - at[dev] < 6LL * 3600 * 1000000) continue;
+        t[p.wet_bowl] = p.wet_now;   // since 1.10.5: what should be in the bowl now, not the whole day
+        t[!p.wet_bowl] = p.dry_now;
+        // send on a change of 2 g or more (or to 0), else every 6 h again (the feeder may have lost it)
+        const bool same = abs((int)t[0] - (int)sent[dev][0]) < 2 && abs((int)t[1] - (int)sent[dev][1]) < 2 &&
+                          !((t[0] == 0) != (sent[dev][0] == 0)) && !((t[1] == 0) != (sent[dev][1] == 0));
+        if (at[dev] && same && now - at[dev] < 6LL * 3600 * 1000000) continue;
         const bool ok = hub_cmd_target(dev, 0, t[0]) && hub_cmd_target(dev, 1, t[1]);
         ESP_LOGI(TAG, "feeder %d: targets %u g / %u g (goal %u kcal): %s", dev + 1, t[0], t[1], p.goal, ok ? "sent" : "failed");
         if (ok) { sent[dev][0] = t[0]; sent[dev][1] = t[1]; at[dev] = now; }

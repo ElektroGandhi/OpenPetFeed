@@ -37,6 +37,13 @@ int main(void)
         const bool ok = kcal_fill_split((uint32_t)fg[a], (uint16_t)fc[b], (uint16_t)fw[c], (uint16_t)fd[d], &wg, &wk, &dg, &dk);
         printf(",{\"fill\":[%d,%d,%d,%d],\"ok\":%d,\"r\":[%u,%u,%u,%u]}", fg[a], fc[b], fw[c], fd[d], ok, wg, wk, dg, dk);
     }
+    // since 1.10.5: fill targets for now (rest of today)
+    const int ng[] = {0, 228, 366}, ne[] = {0, 800, 1520, 2280, 4000}, nc[] = {70, 140}, nw[] = {0, 300, 700, 900}, nk[][2] = {{0, 3950}, {760, 3950}, {1010, 4020}};
+    for (unsigned a = 0; a < 3; a++) for (unsigned b = 0; b < 5; b++) for (unsigned c = 0; c < 2; c++) for (unsigned d = 0; d < 4; d++) for (unsigned e = 0; e < 3; e++) {
+        uint16_t wg = 0, dg = 0;
+        const bool ok = kcal_fill_now((uint32_t)ng[a], ne[b], (uint16_t)nc[c], nw[d], (uint16_t)nk[e][0], (uint16_t)nk[e][1], &wg, &dg);
+        printf(",{\"now\":[%d,%d,%d,%d,%d,%d],\"ok\":%d,\"r\":[%u,%u]}", ng[a], ne[b], nc[c], nw[d], nk[e][0], nk[e][1], ok, wg, dg);
+    }
     printf("]\n");
     return 0;
 }

@@ -75,3 +75,18 @@ bool kcal_fill_split(uint32_t goal, uint16_t can_g, uint16_t kcal10_wet, uint16_
     *dry_kcal = (uint16_t)((dg * kcal10_dry + 500) / 1000);
     return true;
 }
+
+bool kcal_fill_now(uint32_t goal, int32_t eaten_kcal10, uint16_t can_g, int32_t wet_eaten10, uint16_t kcal10_wet,
+                   uint16_t kcal10_dry, uint16_t *wet_g, uint16_t *dry_g)
+{
+    if (!kcal10_wet || !kcal10_dry) return false;
+    int32_t wl10 = (int32_t)can_g * 10 - (wet_eaten10 > 0 ? wet_eaten10 : 0);   // grams*10 of today's can still to eat
+    if (wl10 < 0) wl10 = 0;
+    const int32_t wg = (wl10 + 5) / 10;
+    const int32_t rest10 = (int32_t)goal * 10 - (eaten_kcal10 > 0 ? eaten_kcal10 : 0) - (wg * kcal10_wet + 50) / 100;
+    int32_t dg = rest10 > 0 ? (rest10 * 100 + kcal10_dry / 2) / kcal10_dry : 0;   // kcal*10 -> grams
+    if (dg > 500) dg = 500;
+    *wet_g = (uint16_t)wg;
+    *dry_g = (uint16_t)dg;
+    return true;
+}

@@ -4,13 +4,19 @@ const html = fs.readFileSync(new URL('../web/index.html', import.meta.url), 'utf
 const src = html.match(/KCAL-BEGIN[\s\S]*?\*\/([\s\S]*?)\/\* KCAL-END \*\//)[1];
 const eaten = e => Math.round((Math.max(0, e.l_from - e.l_to) + Math.max(0, e.r_from - e.r_to)) * 10) / 10;
 const eatenL = e => Math.max(0, e.l_from - e.l_to), eatenR = e => Math.max(0, e.r_from - e.r_to);
-const { kcalGoal, kcalAt, kcalOf, energyME, kcalFat10, kcalIdeal, kcalFactor, kcalGoalAuto, kcalFillSplit } = new Function('eaten', 'eatenL', 'eatenR', src + '; return { kcalGoal, kcalAt, kcalOf, energyME, kcalFat10, kcalIdeal, kcalFactor, kcalGoalAuto, kcalFillSplit };')(eaten, eatenL, eatenR);
+const { kcalGoal, kcalAt, kcalOf, energyME, kcalFat10, kcalIdeal, kcalFactor, kcalGoalAuto, kcalFillSplit, kcalFillNow } = new Function('eaten', 'eatenL', 'eatenR', src + '; return { kcalGoal, kcalAt, kcalOf, energyME, kcalFat10, kcalIdeal, kcalFactor, kcalGoalAuto, kcalFillSplit, kcalFillNow };')(eaten, eatenL, eatenR);
 let nfill = 0;
 let nprof = 0;
 const rows = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 let bad = 0, n = 0;
 for (const r of rows) {
   n++;
+  if ('now' in r) {   // fill targets for now (board 1.10.5 = app 3.5)
+    nfill++;
+    const got = kcalFillNow(...r.now), want = r.ok ? r.r : null;
+    if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; if (bad < 6) console.log(`FEHL Füllziel jetzt ${JSON.stringify(r)}: App ${JSON.stringify(got)}`); }
+    continue;
+  }
   if ('fill' in r) {   // fill targets (board 1.10.0 = app 3.4)
     nfill++;
     const got = kcalFillSplit(...r.fill), want = r.ok ? r.r : null;

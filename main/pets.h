@@ -164,6 +164,7 @@ typedef struct {
         int32_t g10;               // grams*10, same
         uint16_t meals;            // meals, same
         bool known;
+        int32_t bowl10[2];         // since 1.10.5: grams*10 eaten today from each bowl (big bowl: all in [0])
         uint8_t pets;              // bit mask: animals that ate here in the last 14 days
     } dev[PETS_FEEDERS];
     uint8_t pets;                  // bit mask: animals that exist

@@ -16,7 +16,9 @@ typedef struct {
     int8_t pet;          // the animal of this feeder (-1 = none or several)
     int8_t wet_bowl;     // 0 left, 1 right (-1 = no single wet bowl)
     uint16_t goal;       // kcal per day of that animal
-    uint16_t wet_g, wet_kcal, dry_g, dry_kcal;
+    uint16_t wet_g, wet_kcal, dry_g, dry_kcal;   // the day's plan: one can wet, the rest dry
+    uint16_t wet_now, dry_now;                   // since 1.10.5: what should be in the bowls now (sent to the feeder)
+    int32_t eaten_kcal10;                        // kcal*10 the animal ate today
     const char *why;     // NULL = plan usable, else why not (German, for the app)
 } fill_plan_t;
 
@@ -24,4 +26,4 @@ typedef struct {
 void fill_cfg_get(int dev, fill_cfg_t *out);       // default: off, 70 g
 bool fill_cfg_set(int dev, const fill_cfg_t *in);  // nvs2 "fl<dev>"
 bool fill_plan(int dev, fill_plan_t *out);         // false: see out->why
-void fill_tick(void);                               // once a minute: send changed targets of feeders that are "on"
+void fill_tick(void);                               // once a minute: send changed targets (now) of feeders that are "on"

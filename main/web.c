@@ -424,6 +424,9 @@ static esp_err_t send_fill(httpd_req_t *req, int dev)
         cJSON_AddNumberToObject(j, "wet_kcal", p.wet_kcal);
         cJSON_AddNumberToObject(j, "dry_g", p.dry_g);
         cJSON_AddNumberToObject(j, "dry_kcal", p.dry_kcal);
+        cJSON_AddNumberToObject(j, "wet_now", p.wet_now);       // since 1.10.5: targets for now (what is sent)
+        cJSON_AddNumberToObject(j, "dry_now", p.dry_now);
+        cJSON_AddNumberToObject(j, "eaten_kcal", (p.eaten_kcal10 + 5) / 10);
     }
     return send_json(req, j);
 }

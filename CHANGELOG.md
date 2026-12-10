@@ -3,6 +3,17 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.5.0 – 2026-12-10
+Firmware 1.10.5 (per WLAN installierbar). **Die LEDs fordern nur noch auf, was vom Tag fehlt.**
+- Bisher bekam der Napf das ganze Tagesziel als Zielgewicht: Hatte Milow schon gefressen, forderten die LEDs trotzdem
+  wieder bis zum vollen Tagesziel auf.
+- Jetzt bekommt er, was **jetzt** in die Schalen gehört: Nass = was von der heutigen Dose noch übrig ist, Trocken = der
+  Rest des Tagesziels (Tagesziel − heute gefressen − Rest der Dose) in Gramm. Hat Milow sein Tagessoll gefressen, ist
+  das Ziel 0 und die LEDs fordern nichts mehr. Um Mitternacht gilt wieder der ganze Tag. Neu gesendet wird ab 2 g
+  Änderung (`kcal_fill_now`, Board = App in 360 weiteren Fällen).
+- App: Füllziel-Karte mit „Jetzt in den Schalen“, „Heute gefressen“ und dem Tagesplan; die Tier-Seite sagt
+  „Jetzt nachlegen: … g nass + … g trocken“ oder „nichts – genug in den Schalen“.
+
 ## 3.4.4 – 2026-12-09
 Firmware 1.10.4 (per WLAN installierbar). **Gefressene Menge zählt nicht mehr zu viel.**
 - Ursache (09.12.): Der Napf misst das Gewicht beim Öffnen der Klappe, wenn die Katze schon auf die Schale drückt. Bei

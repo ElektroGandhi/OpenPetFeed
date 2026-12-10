@@ -31,14 +31,21 @@ let f = await get('/api/fill?dev=0'), st = await get('/api/state?dev=0');
 let t = (await pg.textContent('[data-fill="0"]')).replace(/\s+/g, ' ');
 check(f.on && f.ok && f.wet_g === 70 && f.wet_kcal === 71 && f.dry_g === 41 && f.dry_kcal === 162,
       `Board: Dose 70 g = 71 kcal, Rest 161 kcal = 41 g trocken (162 kcal) (${JSON.stringify(f)})`);
-check(st.target_l === 70 && st.target_r === 41, `Zielgewichte am Napf: links 70 g, rechts 41 g (${st.target_l}/${st.target_r})`);
-check(/Links · Nass\s*1 Dose · 70 g · 71 kcal/.test(t) && /Rechts · Trocken\s*41 g · 162 kcal/.test(t) && /Tagesziel Milow: 232 kcal/.test(t) && /LEDs/.test(t)
+check(st.target_l === f.wet_now && st.target_r === f.dry_now && f.wet_now <= 70 && f.dry_now <= 41 && f.eaten_kcal >= 0,
+      `Zielgewichte am Napf = was vom Tag übrig ist: ${st.target_l}/${st.target_r} g (Plan 70/41, heute gefressen ${f.eaten_kcal} kcal)`);
+check(/Jetzt in den Schalen/.test(t) && /Tagesplan Links · Nass\s*1 Dose · 70 g · 71 kcal/.test(t) && /Tagesplan Rechts · Trocken\s*41 g · 162 kcal/.test(t) && /Tagesziel Milow: 232 kcal/.test(t) && /LEDs/.test(t)
       && !(await pg.isVisible('.stepper')), `App: Aufteilung, Tagesziel und LED-Hinweis, kein Stepper (${t.slice(0, 220)})`);
 await pg.fill('[data-fillcan="0"]', '85'); await pg.press('[data-fillcan="0"]', 'Tab'); await pg.waitForTimeout(900);
 f = await get('/api/fill?dev=0');
 check(f.can_g === 85 && f.wet_kcal === 86 && f.dry_g === 37, `Dose 85 g: 86 kcal nass, 37 g trocken (${f.can_g}, ${f.wet_kcal}, ${f.dry_g})`);
 await tab('tier');
-check(/Heute einfüllen\s*1 Dose \+ 37 g trocken/.test(await pg.textContent('main')), 'Tier-Anzeige: „Heute einfüllen: 1 Dose + 37 g trocken“');
+check(/Jetzt nachlegen/.test(await pg.textContent('main')), 'Tier-Anzeige: „Jetzt nachlegen …“');
+// 1.10.5: Milow hat sein Tagessoll gefressen (Dose leer, Trocken leer) -> beide Ziele 0, nichts nachlegen
+await post('/__event', { t: Math.round(Date.now() / 1000) - 30, dev: 0, action: 1, secs: 300, l_from: 85, l_to: 0, r_from: 60, r_to: 0, chip: '' });
+await pg.evaluate(() => load()); await pg.waitForTimeout(900);
+f = await get('/api/fill?dev=0'); st = await get('/api/state?dev=0');
+check(f.wet_now === 0 && f.dry_now === 0 && st.target_l === 0 && st.target_r === 0, `Tagessoll gefressen: Ziele 0/0, die LEDs fordern nichts mehr (${f.wet_now}/${f.dry_now}, ${f.eaten_kcal} kcal)`);
+check(/Jetzt nachlegen\s*nichts – genug in den Schalen/.test(await pg.textContent('main')), 'Tier-Anzeige: „Jetzt nachlegen: nichts“');
 await pg.click('[data-act="tier-edit"]'); await pg.waitForTimeout(400);
 check(await pg.isVisible('[data-foodcard="0"] [data-fill="0"]'), 'Bearbeiten: Füllziel-Karte beim Futter von Napf 1');
 // beide Schalen Nassfutter: kein Plan, die App sagt warum

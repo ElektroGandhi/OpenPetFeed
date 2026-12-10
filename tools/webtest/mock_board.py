@@ -104,7 +104,7 @@ FILL = {}   # dev -> {'on', 'can_g'} (nvs2 "fl<dev>", firmware 1.10.0)
 def fill_out(dev):   # fill_plan() + /api/fill: one can wet, the rest of the goal dry (kcal_fill_split)
     c = FILL.get(dev, {'on': False, 'can_g': 70})
     r = {'dev': dev, 'on': c['on'], 'can_g': c['can_g'], 'ok': False, 'pet': -1, 'wet_bowl': -1, 'goal': 0}
-    _, devs = summary(); ps = sorted(devs[dev]['pets']) if dev in devs else []
+    pets_s, devs = summary(); ps = sorted(devs[dev]['pets']) if dev in devs else []
     why = None
     if dev not in DEVS: why = 'Napf nicht gekoppelt'
     elif DEVS[dev]['bowls'] == 1: why = 'nur mit zwei Schalen (Nass und Trocken)'
@@ -117,9 +117,11 @@ def fill_out(dev):   # fill_plan() + /api/fill: one can wet, the rest of the goa
     t = time.time(); kw, kd = kcal10_at(dev, r['wet_bowl'], t), kcal10_at(dev, 1 - r['wet_bowl'], t)
     if not kw or not kd: return {**r, 'why': 'Futter beider Schalen eintragen (kcal)'}
     wk = (c['can_g'] * kw + 500) // 1000; dg = min(500, (max(0, r['goal'] - wk) * 1000 + kd // 2) // kd)
-    if c['on']:   # fill_tick: the targets go to the feeder
-        DEVS[dev]['target_l' if r['wet_bowl'] == 0 else 'target_r'] = c['can_g']; DEVS[dev]['target_r' if r['wet_bowl'] == 0 else 'target_l'] = dg
-    return {**r, 'ok': True, 'wet_g': c['can_g'], 'wet_kcal': wk, 'dry_g': dg, 'dry_kcal': (dg * kd + 500) // 1000}
+    eaten10 = pets_s[ps[0]]['kcal10']; wl10 = max(0, c['can_g'] * 10 - max(0, devs[dev]['bowl10'][r['wet_bowl']])); wn = (wl10 + 5) // 10   # kcal_fill_now
+    rest10 = r['goal'] * 10 - max(0, eaten10) - (wn * kw + 50) // 100; dn = min(500, (rest10 * 100 + kd // 2) // kd) if rest10 > 0 else 0
+    if c['on']:   # fill_tick: the targets for now go to the feeder
+        DEVS[dev]['target_l' if r['wet_bowl'] == 0 else 'target_r'] = wn; DEVS[dev]['target_r' if r['wet_bowl'] == 0 else 'target_l'] = dn
+    return {**r, 'ok': True, 'wet_g': c['can_g'], 'wet_kcal': wk, 'dry_g': dg, 'dry_kcal': (dg * kd + 500) // 1000, 'wet_now': wn, 'dry_now': dn, 'eaten_kcal': (eaten10 + 5) // 10}
 def kgoal(wg, f):
     return int(70 * (wg / 1000) ** 0.75 * f / 100 + 0.5) if wg and f else 0
 def prof(x):   # main/kcal.c: ideal weight, factor, goal from the profile details (firmware 1.8.0)
@@ -154,7 +156,7 @@ def goal(p):
 def summary():   # pets_summary: 14 days, today's figures per animal and feeder
     t = int(time.time()); T0 = today0()
     pets = {p: {'g10': 0, 'meals': 0, 'last_t': 0, 'last_dev': -1, 'kcal10': 0, 'known': True} for p in PETS if exists(p)}
-    devs = {d: {'pets': set(), 'kcal10': 0, 'known': True} for d in range(4)}
+    devs = {d: {'pets': set(), 'kcal10': 0, 'known': True, 'bowl10': [0, 0]} for d in range(4)}
     for e in sorted(EVENTS, key=lambda e: -e['t']):
         if e['t'] < t - 14 * 86400: break
         l10, r10 = eaten10(e)
@@ -169,7 +171,7 @@ def summary():   # pets_summary: 14 days, today's figures per animal and feeder
         known = not ((l10 and not kl) or (r10 and not kr))
         kc = (l10 * kl + r10 * kr + 500) // 1000
         x['kcal10'] += kc; x['g10'] += l10 + r10; x['meals'] += 1; x['known'] &= known
-        devs[d]['kcal10'] += kc; devs[d]['known'] &= known
+        devs[d]['kcal10'] += kc; devs[d]['known'] &= known; devs[d]['bowl10'][0] += l10; devs[d]['bowl10'][1] += r10
     return pets, devs
 def cat(p):
     x = PETS.get(p) or {**NEW_PET(), 'factor_pct': 0}

@@ -35,3 +35,10 @@ uint32_t kcal_goal_auto(uint16_t weight_g, const kcal_profile_t *p);
 // is unknown (0). Same in the web app (KCAL block, kcalFillSplit).
 bool kcal_fill_split(uint32_t goal, uint16_t can_g, uint16_t kcal10_wet, uint16_t kcal10_dry,
                      uint16_t *wet_g, uint16_t *wet_kcal, uint16_t *dry_g, uint16_t *dry_kcal);
+
+// ---- since 1.10.5: fill targets for NOW (what should be in the bowls at this moment), sent to the feeder so its LEDs
+// only ask for a refill while something of today's allowance is still missing. Wet: the rest of today's can
+// (can - wet eaten today, at least 0). Dry: (goal - kcal eaten today - kcal of that wet rest) in grams, 0...500.
+// eaten_kcal10 = kcal*10 eaten today by the animal, wet_eaten10 = grams*10 eaten today from the wet bowl.
+bool kcal_fill_now(uint32_t goal, int32_t eaten_kcal10, uint16_t can_g, int32_t wet_eaten10, uint16_t kcal10_wet,
+                   uint16_t kcal10_dry, uint16_t *wet_g, uint16_t *dry_g);
