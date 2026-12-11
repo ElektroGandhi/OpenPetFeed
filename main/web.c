@@ -446,7 +446,7 @@ static esp_err_t h_fill_set(httpd_req_t *req)
     ok = ok && fill_cfg_set(dev, &c);
     cJSON_Delete(in);
     if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Angaben ungueltig (on, can_g 20...500)");
-    if (c.on) fill_tick();   // send right away
+    fill_tick();   // send right away (on) / show the plain target again (off)
     return send_fill(req, dev);
 }
 

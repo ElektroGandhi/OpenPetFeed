@@ -3,6 +3,12 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.5.1 – 2026-12-11
+Firmware 1.10.6 (per WLAN installierbar).
+- **Display und App zeigen den festen Tagesplan**, solange das Füllziel aus dem Tagesziel an ist: „/ 45“ neben dem
+  Gewicht am Display, „Tagesplan 45 g“ an den Schalen in der App; Füllbalken und Augen messen daran. Nur die LEDs am
+  Napf bekommen den Rest des Tages (seit 3.5.0). Kein „Ziel ok“ mehr bei jeder automatischen Änderung.
+
 ## 3.5.0 – 2026-12-10
 Firmware 1.10.5 (per WLAN installierbar). **Die LEDs fordern nur noch auf, was vom Tag fehlt.**
 - Bisher bekam der Napf das ganze Tagesziel als Zielgewicht: Hatte Milow schon gefressen, forderten die LEDs trotzdem

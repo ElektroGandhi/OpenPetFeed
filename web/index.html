@@ -519,9 +519,11 @@ async function loadOnce() {
       if (so) sorts = so.sorts || [];
       if (fl.every(Boolean) && so) foodV = state.v;
     }
-    if (kcalOn() && (tab === 'tier' || tab === 'feeder')) {   // since 3.4: fill targets from the daily goal
+    // since 3.4: fill targets from the daily goal; the home page shows the day's plan (3.5.1) - at most once a minute there
+    if (kcalOn() && (tab === 'tier' || tab === 'feeder' || (tab === 'home' && Date.now() - fillAt > 60000))) {
       const fi = await Promise.all(devs.map(d => api('/api/fill?dev=' + d.dev).catch(() => null)));
       fi.forEach((f, i) => { if (f) fills[devs[i].dev] = f; });
+      fillAt = Date.now();
     }
     migrateCat();
     store.set('names', pets.map(p => ({ n: p.name, s: speciesOf(p) })));
@@ -796,7 +798,7 @@ function kcalFillNow(goal, eaten10, can, wetEaten10, k10w, k10d) {
 /* KCAL-END */
 const foodOf = dev => foods[dev] || [[], []];
 // ---- fill targets (since 3.4, board 1.10.0): wet bowl one can, dry bowl the rest of the daily goal
-let fills = {};                      // dev -> /api/fill answer
+let fills = {}, fillAt = 0;          // dev -> /api/fill answer; when it was loaded
 const demoFillCfg = {};              // demo: dev -> {on, can_g}
 function demoFill(dev) {
   const c = demoFillCfg[dev] || { on: false, can_g: 70 }, d = devs.find(x => x.dev === dev) || { pets: [] };
@@ -909,7 +911,10 @@ function viewHome() {
   const lastMeal = all.find(isMeal);
   const [mood, moodTitle, moodText] = moodOf(lastMeal);
   const lid = !s.online ? ['Napf schläft (offline)', 'off'] : s.lid_open ? ['Klappe offen', 'warm'] : ['Klappe zu', ''];
-  const tl = s.target_l > 0 ? s.target_l : 60, tr = s.target_r > 0 ? s.target_r : 60;
+  // since 3.5.1: with the fill target on, the steady day's plan (the feeder's LEDs get the rest of today)
+  const fp = fillOf(curDev), plan = fp && fp.on && fp.ok && kcalOn() ? (fp.wet_bowl ? [fp.dry_g, fp.wet_g] : [fp.wet_g, fp.dry_g]) : null;
+  const sl = plan ? plan[0] : s.target_l, sr = plan ? plan[1] : s.target_r, lab = plan ? 'Tagesplan ' : 'Ziel ';
+  const tl = sl > 0 ? sl : 60, tr = sr > 0 ? sr : 60;
   const names = here.map(p => p.name).join(' & ') || WORD.mine();
   const avs = here.length > 1 ? `<div class="avs">${here.slice(0, 3).map(p => avatar(p, 'sm', 'profile', p.pet)).join('')}</div>`
     : here.length ? avatar(here[0], '', 'profile', here[0].pet)
@@ -937,9 +942,9 @@ function viewHome() {
   <section class="card">
     <div class="bowls ${s.bowls === 1 ? 'single' : ''}">
       <div class="bowl">${bowlPic(s.left_g / tl, 'var(--left)', 'l')}
-        <div class="g">${g(s.left_g)}</div><div class="t"><b class="l">${s.bowls === 1 ? 'Napf' : 'Links'}</b> · ${s.target_l > 0 ? 'Ziel ' + g(s.target_l) : 'kein Ziel'}</div></div>
+        <div class="g">${g(s.left_g)}</div><div class="t"><b class="l">${s.bowls === 1 ? 'Napf' : 'Links'}</b> · ${sl > 0 ? lab + g(sl) : 'kein Ziel'}</div></div>
       ${s.bowls === 1 ? '' : `<div class="bowl">${bowlPic(s.right_g / tr, 'var(--right)', 'r')}
-        <div class="g">${g(s.right_g)}</div><div class="t"><b class="r">Rechts</b> · ${s.target_r > 0 ? 'Ziel ' + g(s.target_r) : 'kein Ziel'}</div></div>`}
+        <div class="g">${g(s.right_g)}</div><div class="t"><b class="r">Rechts</b> · ${sr > 0 ? lab + g(sr) : 'kein Ziel'}</div></div>`}
     </div>
     <div style="margin-top:14px;text-align:center"><span class="pill ${lid[1]}">${lid[0]}</span></div>
   </section>

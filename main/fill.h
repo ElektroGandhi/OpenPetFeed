@@ -26,4 +26,7 @@ typedef struct {
 void fill_cfg_get(int dev, fill_cfg_t *out);       // default: off, 70 g
 bool fill_cfg_set(int dev, const fill_cfg_t *in);  // nvs2 "fl<dev>"
 bool fill_plan(int dev, fill_plan_t *out);         // false: see out->why
+// since 1.10.6: what display and app show as the target while the fill target is on - the day's plan (one can wet,
+// the rest dry), steady over the day. The feeder (LEDs) gets the rest of today instead. false: off or no plan.
+bool fill_shown(int dev, float *target_l, float *target_r);
 void fill_tick(void);                               // once a minute: send changed targets (now) of feeders that are "on"

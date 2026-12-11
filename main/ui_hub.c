@@ -9,6 +9,8 @@
 // for a moment); holding a finger on the display for 5 s opens the pages (a countdown appears after 1 s).
 // 15 s without touch bring the eyes back and lock again. All pages show the selected feeder.
 #include "ui_hub.h"
+#include "fill.h"
+#include "pets.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -122,6 +124,7 @@ static int64_t s_happy_until;     // content "^ ^" after a meal
 static bool s_was_cat_in;
 static float s_meal_start_g;
 static bool s_scrolling;
+static volatile bool s_fill_auto;   // since 1.10.6: a fill target is on (no "Ziel ok" toast for its automatic updates)
 static uint8_t s_rot;            // 0 = 90 degrees, 1 = 270 degrees (case mounted the other way)
 
 static int64_t s_tara_armed_until;
@@ -998,7 +1001,9 @@ static void refresh_eyes(const hub_dev_info_t *d, bool have)
             lg += rg;
             fl = d->fill_l ? d->fill_l - d->zero_l - d->zero_r : 0;
         }
-        float g[2] = {eye_goal(lg, d->target_l, fl), two ? eye_goal(rg, d->target_r, fr) : eye_goal(lg, d->target_l, fl)};
+        float sl = d->target_l, sr = d->target_r;
+        fill_shown(s_sel, &sl, &sr);   // since 1.10.6: the eyes measure against the day's plan, not the rest for the LEDs
+        float g[2] = {eye_goal(lg, sl, fl), two ? eye_goal(rg, sr, fr) : eye_goal(lg, sl, fl)};
         // wet-food bowl that is empty: becomes a copy of the other eye (colour and opening)
         settings_t st;
         settings_get(&st);
@@ -1267,13 +1272,15 @@ static void refresh_bowl(const hub_dev_info_t *d, bool have)
     lv_label_set_text_fmt(s_lbl_l, "%.0f g", lg);
     lv_label_set_text_fmt(s_lbl_r, "%.0f g", rg);
 
-    float tl = d->target_l > 0 ? d->target_l : 100, tr = d->target_r > 0 ? d->target_r : 100;
+    float sl = d->target_l, sr = d->target_r;
+    fill_shown(s_sel, &sl, &sr);   // since 1.10.6: with the fill target on, the steady day's plan (the LEDs get the rest)
+    float tl = sl > 0 ? sl : 100, tr = sr > 0 ? sr : 100;
     int pl = (int)(lg * 100 / tl), pr = (int)(rg * 100 / tr);
     lv_bar_set_value(s_bar_l, pl < 0 ? 0 : pl > 100 ? 100 : pl, LV_ANIM_OFF);
     lv_bar_set_value(s_bar_r, pr < 0 ? 0 : pr > 100 ? 100 : pr, LV_ANIM_OFF);
-    if (d->target_l > 0) lv_label_set_text_fmt(s_lbl_tl, "/ %.0f", d->target_l);
+    if (sl > 0) lv_label_set_text_fmt(s_lbl_tl, "/ %.0f", sl);
     else lv_label_set_text(s_lbl_tl, "");
-    if (d->target_r > 0) lv_label_set_text_fmt(s_lbl_tr, "/ %.0f", d->target_r);
+    if (sr > 0) lv_label_set_text_fmt(s_lbl_tr, "/ %.0f", sr);
     else lv_label_set_text(s_lbl_tr, "");
 
     if (!d->online) set_lid("Napf offline", C_LINE);
@@ -1442,6 +1449,7 @@ static void refresh_cb(lv_timer_t *t)
 {
     refresh_backlight();
     refresh_rotation();
+    { float a1, a2; bool any = false; for (int i = 0; i < PETS_FEEDERS; i++) any = any || fill_shown(i, &a1, &a2); s_fill_auto = any; }
     refresh_tara();
     hub_dev_info_t d;
     if (!hub_get_dev(s_sel, &d)) {   // selected feeder gone (forgotten) or none chosen yet: the first paired one
@@ -1488,7 +1496,7 @@ void ui_hub_event(const char *line)
     if (s_ev_count < EVLINES) s_ev_count++;
     const char *t = NULL;
     if (strstr(line, "bestaetigt Befehl 0d")) s_tara_acked = true;   // toast via refresh_tara()
-    else if (strstr(line, "bestaetigt Befehl 09")) t = LV_SYMBOL_OK " Ziel ok";
+    else if (strstr(line, "bestaetigt Befehl 09") && !s_fill_auto) t = LV_SYMBOL_OK " Ziel ok";   // not for automatic fill targets
     else if (strstr(line, "Gekoppelt")) t = LV_SYMBOL_OK " Gekoppelt";
     else if (strstr(line, "Chip angelernt")) s_learn_evt = true;     // shown by refresh_learn()
     if (t) {

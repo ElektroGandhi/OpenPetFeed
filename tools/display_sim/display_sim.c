@@ -81,6 +81,7 @@ void net_setup_end(void) {}
 void net_open_setup_and_restart(void) { g_setup_restarts++; }
 void net_forget_and_restart(void) {}
 bool net_app_on(void) { return g_app; }
+bool fill_shown(int dev, float *tl, float *tr) { (void)dev; (void)tl; (void)tr; return false; }   // 1.10.6: fill target off in the simulator
 void net_app_set_and_restart(bool on) { g_app_restarts = on; }   // the board restarts here
 void settings_get(settings_t *out) { *out = g_set; }
 bool settings_night_now(void) { return false; }

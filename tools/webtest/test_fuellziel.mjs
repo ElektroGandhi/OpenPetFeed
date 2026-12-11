@@ -38,6 +38,9 @@ check(/Jetzt in den Schalen/.test(t) && /Tagesplan Links · Nass\s*1 Dose · 70 
 await pg.fill('[data-fillcan="0"]', '85'); await pg.press('[data-fillcan="0"]', 'Tab'); await pg.waitForTimeout(900);
 f = await get('/api/fill?dev=0');
 check(f.can_g === 85 && f.wet_kcal === 86 && f.dry_g === 37, `Dose 85 g: 86 kcal nass, 37 g trocken (${f.can_g}, ${f.wet_kcal}, ${f.dry_g})`);
+await tab('home'); await pg.evaluate(() => { fillAt = 0; return load(); }); await pg.waitForTimeout(700);
+const hm = (await pg.textContent('main')).replace(/\s+/g, ' ');
+check(/Links · Tagesplan 85 g/.test(hm) && /Rechts · Tagesplan 37 g/.test(hm) && !/Ziel \d/.test(hm), `Startseite: fester Tagesplan statt wanderndem Ziel (${(hm.match(/Links ·[^R]*/) || [''])[0]})`);
 await tab('tier');
 check(/Jetzt nachlegen/.test(await pg.textContent('main')), 'Tier-Anzeige: „Jetzt nachlegen …“');
 // 1.10.5: Milow hat sein Tagessoll gefressen (Dose leer, Trocken leer) -> beide Ziele 0, nichts nachlegen

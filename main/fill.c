@@ -72,6 +72,17 @@ bool fill_plan(int dev, fill_plan_t *out)
     return true;
 }
 
+static uint16_t s_show[PETS_FEEDERS][2];   // the day's plan per bowl, for display and app (since 1.10.6)
+static volatile bool s_show_on[PETS_FEEDERS];
+
+bool fill_shown(int dev, float *target_l, float *target_r)
+{
+    if (dev < 0 || dev >= PETS_FEEDERS || !s_show_on[dev]) return false;
+    *target_l = s_show[dev][0];
+    *target_r = s_show[dev][1];
+    return true;
+}
+
 void fill_tick(void)
 {
     static uint16_t sent[PETS_FEEDERS][2];
@@ -80,9 +91,12 @@ void fill_tick(void)
     for (int dev = 0; dev < PETS_FEEDERS; dev++) {
         fill_cfg_t c;
         fill_cfg_get(dev, &c);
-        if (!c.on) { at[dev] = 0; continue; }
+        if (!c.on) { at[dev] = 0; s_show_on[dev] = false; continue; }
         fill_plan_t p;
-        if (!fill_plan(dev, &p)) continue;
+        if (!fill_plan(dev, &p)) { s_show_on[dev] = false; continue; }
+        s_show[dev][p.wet_bowl] = p.wet_g;
+        s_show[dev][!p.wet_bowl] = p.dry_g;
+        s_show_on[dev] = true;
         uint16_t t[2];
         t[p.wet_bowl] = p.wet_now;   // since 1.10.5: what should be in the bowl now, not the whole day
         t[!p.wet_bowl] = p.dry_now;
