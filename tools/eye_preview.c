@@ -48,6 +48,17 @@ static eyed_state_t st(int open256, int excited, int pdx, int happy)
     return s;
 }
 
+// since 1.10.7: empty bowl and only sniffing - sad (-1), after 10 times angry (+1); same values as ui_hub.c eye_mood
+static eyed_state_t mood(int angry, int nose)
+{
+    eyed_state_t s = st(256, 0, 0, 0);   // fully open: the slanted lid alone makes the face
+    s.brow = angry > 0 ? 230 : -210;
+    s.nose = nose;
+    if (angry > 0) s.pw = 4 * 7 / 6;                  // narrow slits
+    else { s.pw = 14 * 7 / 6; s.ph = 30 * 7 / 6; }   // big dark pupils
+    return s;
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : ".";
@@ -71,6 +82,8 @@ int main(int argc, char **argv)
         {"6_solidaritaet", st(180, 0, 0, 0), st(180, 0, 0, 0), &GREEN},
         {"7_zufrieden", st(0, 0, 0, 256), st(0, 0, 0, 256), &AMBER},
         {"8_blinzeln", st(70, 0, 0, 0), st(70, 0, 0, 0), &AMBER},
+        {"9_traurig", mood(-1, 1), mood(-1, -1), &AMBER},
+        {"9b_wuetend", mood(1, 1), mood(1, -1), &AMBER},
     };
     for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         memset(scr, 0, sizeof scr);

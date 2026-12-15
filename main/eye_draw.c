@@ -130,6 +130,11 @@ void eye_draw(uint16_t *buf, const eyed_pal_t *pal, const eyed_state_t *st, bool
     const int arc_hw = ARC_R * ARC_SIN / 256 + ARC_T / 2 + 1;
     const int cl_y0 = cy + CL_Y - CL_T / 2 - 1, cl_y1 = cy + CL_Y + CL_SAG + CL_T / 2 + 1;
     const int cl_hw = CL_HW + CL_T / 2 + 1;
+    // slanted upper lid (mood): a straight edge, in 1/16 px: y = by16 + bs16 * dx * nose / RX. Above it the lid.
+    const int bm = clampi(st->brow < 0 ? -st->brow : st->brow, 0, 256);
+    const int by16 = (cy - RY) * 16 + RY * 16 * 62 / 100 * bm / 256;               // middle: lid down to 62 % of the upper half
+    const int bs16 = (st->brow > 0 ? 1 : -1) * (RY * 16 * 85 / 100) * bm / 256;    // steep: 85 % of the half height across a half width
+    const int bnose = st->nose < 0 ? -1 : 1;
 
     for (int y = 0; y < EYED_H; y++) {
         uint16_t *row = &buf[y * EYED_W];
@@ -193,6 +198,11 @@ void eye_draw(uint16_t *buf, const eyed_pal_t *pal, const eyed_state_t *st, bool
                 // eyelid line along the almond edge (only where the lid is inside the eye)
                 const int d = al16 - ax16;
                 if (al16 < xe16 && d < LIDW * 16) c = mix(c, lidc, clampi((d * lid_k) >> 8, 0, 256));
+                if (bm) {   // mood lid: covered above the slanted edge, a lid line along it
+                    const int db = y * 16 + 8 - (by16 + bs16 * dx * bnose / RX);
+                    vis = vis * cover(db) >> 8;
+                    if (db >= 0 && db < LIDW * 16) c = mix(c, lidc, clampi((db * lid_k) >> 8, 0, 256));
+                }
                 out = scale(c, vis * keep >> 8);
                 // two highlights travelling with the pupil
                 if (row_h1 || row_h2) {

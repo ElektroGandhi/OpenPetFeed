@@ -25,6 +25,9 @@ typedef struct {
     int eoy;     // whole-eye y offset in px (bouncing)
     int tint;    // darkness of the glasses 0..250 (0 = clear)
     int happy;   // 0..256 blend into the content "^" arc (eye closed)
+    int brow;    // since 1.10.7: slanted upper lid, -256..256. < 0 sad (falls towards the outside),
+                 // > 0 angry (falls towards the nose), 0 = none
+    int nose;    // side of the nose for this eye: +1 right, -1 left (left eye: +1)
 } eyed_state_t;
 
 // Renders one eye into buf (EYED_W x EYED_H RGB565). swap = byte-swapped RGB565

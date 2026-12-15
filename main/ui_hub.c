@@ -109,6 +109,7 @@ typedef struct {
     int happy;         // 0..256 content "^" arc
     int tint, tint_goal;
     int pw, ph, pdx, eoy;   // pupil half width/height, pupil x offset, eye y offset
+    int brow;          // since 1.10.7: slanted upper lid (eye_draw.h), eased towards the mood
     bool dirty;        // needs a redraw
     bool anim;         // redraw for the fidget animation
 } eye_t;
@@ -123,6 +124,15 @@ static int64_t s_blink_at, s_blink_end;
 static int64_t s_happy_until;     // content "^ ^" after a meal
 static bool s_was_cat_in;
 static float s_meal_start_g;
+// since 1.10.7: visits that found the bowls empty (only sniffing). 1 or more: sad eyes, 10 or more: angry eyes -
+// as long as the bowls stay empty. A refill (5 g or more in the bowls) forgets it.
+#define MOOD_EMPTY_G 2.0f
+#define MOOD_REFILL_G 5.0f
+#define MOOD_ANGRY_N 10
+#define BROW_SAD (-210)
+#define BROW_ANGRY 230
+static uint8_t s_empty_sniffs;
+static int8_t s_mood;              // 0 none, -1 sad, +1 angry
 static bool s_scrolling;
 static volatile bool s_fill_auto;   // since 1.10.6: a fill target is on (no "Ziel ok" toast for its automatic updates)
 static uint8_t s_rot;            // 0 = 90 degrees, 1 = 270 degrees (case mounted the other way)
@@ -834,6 +844,7 @@ static void eye_render(eye_t *e)
         .open = (int)(e->cur * 256 + 0.5f),
         .pw = e->pw * 7 / 6, .ph = e->ph * 7 / 6,   // the iris fills the eye: scale the prototype's pupil sizes
         .pdx = e->pdx, .eoy = e->eoy, .tint = e->tint, .happy = e->happy,
+        .brow = e->brow, .nose = e == &s_eye[0] ? 1 : -1,   // the left eye has the nose on its right
     };
 #if LV_COLOR_16_SWAP
     eye_draw((uint16_t *)e->buf, p, &st, true);
@@ -919,6 +930,9 @@ static void eyes_anim(lv_timer_t *t)
         eye_t *e = &s_eye[i];
         if (lv_obj_has_flag(e->cv, LV_OBJ_FLAG_HIDDEN)) continue;
         float g = (blink || happy) ? 0 : e->goal;
+        const int bg = s_excited || happy ? 0 : s_mood > 0 ? BROW_ANGRY : s_mood < 0 ? BROW_SAD : 0;
+        int brow = e->brow + (bg - e->brow) / 4;
+        if (abs(bg - brow) < 6) brow = bg;
         int hp = e->happy + ((happy ? 256 : 0) - e->happy) / 3;
         if (abs((happy ? 256 : 0) - hp) < 8) hp = happy ? 256 : 0;
         float c = approach(e->cur, g, blink ? 0.6f : 0.2f);
@@ -929,13 +943,18 @@ static void eyes_anim(lv_timer_t *t)
             pw = 19; phh = 33;
             pdx = (int)lroundf(8 * sinf(ph * 5.0f + i * 0.4f));
             eoy = (int)lroundf(2 * sinf(ph * 11.0f));
+        } else if (s_mood > 0) {    // angry: narrow slits
+            pw = 4; phh = 38; pdx = 0; eoy = 0;
+        } else if (s_mood < 0) {    // sad: big dark pupils
+            pw = 14; phh = 30; pdx = 0; eoy = 0;
         } else {
             pw = 6 + (int)((1 - c) * 8);   // the emptier, the wider (begging look)
             phh = 38; pdx = 0; eoy = 0;
         }
             e->anim |= s_excited && (tick & 1);   // ~12 fps while fidgeting
-        if (c != e->cur || tint != e->tint || pw != e->pw || phh != e->ph || hp != e->happy || pdx != e->pdx || eoy != e->eoy) {
-            e->cur = c; e->tint = tint; e->pw = pw; e->ph = phh; e->pdx = pdx; e->eoy = eoy; e->happy = hp;
+        if (c != e->cur || tint != e->tint || pw != e->pw || phh != e->ph || hp != e->happy || pdx != e->pdx || eoy != e->eoy ||
+            brow != e->brow) {
+            e->cur = c; e->tint = tint; e->pw = pw; e->ph = phh; e->pdx = pdx; e->eoy = eoy; e->happy = hp; e->brow = brow;
             e->dirty = true;
         }
     }
@@ -1016,11 +1035,15 @@ static void refresh_eyes(const hub_dev_info_t *d, bool have)
         if (cat_in && !s_was_cat_in) s_meal_start_g = tot;
         if (!cat_in && s_was_cat_in && s_meal_start_g - tot >= 1.0f)
             s_happy_until = esp_timer_get_time() + (int64_t)HAPPY_MS * 1000;
+        // the cat leaves an empty bowl without eating: it only sniffed
+        if (!cat_in && s_was_cat_in && s_meal_start_g - tot < 1.0f && tot < MOOD_EMPTY_G && s_empty_sniffs < 255) s_empty_sniffs++;
+        if (tot >= MOOD_REFILL_G) s_empty_sniffs = 0;
+        s_mood = tot < MOOD_EMPTY_G && s_empty_sniffs ? (s_empty_sniffs >= MOOD_ANGRY_N ? 1 : -1) : 0;
         s_was_cat_in = cat_in;
         s_excited = cat_in;
         for (int i = 0; i < 2; i++) {
             eye_t *e = &s_eye[i];
-            e->goal = cat_in ? 1 : g[i];
+            e->goal = cat_in || s_mood ? 1 : g[i];   // a mood needs open eyes: the slanted lid makes the face
             e->tint_goal = cat_in ? TINT_EXCITED : TINT_NORMAL;
             const eye_pal_t *b = copy[i] ? &s_eye[1 - i].pal : NULL;
             if (e->borrow != b) { e->borrow = b; e->dirty = true; }
@@ -1096,6 +1119,8 @@ static void select_feeder(int step)
     s_sel = n;
     s_was_cat_in = false;    // the eye moods belonged to the other feeder
     s_happy_until = 0;
+    s_empty_sniffs = 0;
+    s_mood = 0;
     char name[CATINFO_NAME_MAX + 8];
     pet_label(s_sel, name, sizeof name);
     toast(name);

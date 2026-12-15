@@ -3,6 +3,14 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.6.0 – 2026-12-15
+Firmware 1.11.0 (per WLAN installierbar). **Milows Augen zeigen, wenn er vor leeren Näpfen steht.**
+- Öffnet Milow die Klappe, frisst nichts und die Schalen sind leer (zusammen unter 2 g), guckt er **traurig**: Oberlid
+  fällt nach außen, große dunkle Pupillen. Nach **10 vergeblichen Besuchen** wird er **wütend**: Oberlid fällt zur
+  Nase, schmale Schlitze. Bis nachgefüllt ist (5 g oder mehr in den Schalen) – dann ist alles vergessen.
+- Augen-Renderer: schräges Oberlid (`eyed_state_t.brow`, `.nose`), Vorschau in `tools/eye_preview.c`, geprüft im
+  Display-Simulator (traurig nach 1, wütend nach 10 Besuchen, vergessen nach dem Nachfüllen).
+
 ## 3.5.1 – 2026-12-11
 Firmware 1.10.6 (per WLAN installierbar).
 - **Display und App zeigen den festen Tagesplan**, solange das Füllziel aus dem Tagesziel an ist: „/ 45“ neben dem
