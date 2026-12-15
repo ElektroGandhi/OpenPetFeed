@@ -126,9 +126,10 @@ static int64_t s_happy_until;     // content "^ ^" after a meal
 static bool s_was_cat_in;
 static float s_meal_start_g;
 // since 1.10.7: visits that found the bowls empty (only sniffing). 1 or more: sad eyes, 10 or more: angry eyes -
-// as long as the bowls stay empty. A refill (5 g or more in the bowls) forgets it.
-#define MOOD_EMPTY_G 2.0f
-#define MOOD_REFILL_G 5.0f
+// as long as the bowls stay empty. Since 1.12.1 "empty" is below 5 g (leftovers stick to the bowl, a bowl that was
+// pushed a little reads a few grams); a refill is 10 g or more - the gap keeps the mood from flickering around 5 g.
+#define MOOD_EMPTY_G 5.0f
+#define MOOD_REFILL_G 10.0f
 #define MOOD_ANGRY_N 10
 #define BROW_SAD (-210)
 #define BROW_ANGRY 230

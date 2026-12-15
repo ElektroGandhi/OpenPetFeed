@@ -1,6 +1,6 @@
 # Konzept: OpenCatFeed Light und Home-Assistant-Integration (HACS)
 
-Stand 15.12.2026, Entwurf zur Freigabe. Entscheidungen von Soeren (15.12.):
+Stand 15.12.2026, freigegeben. Entscheidungen von Soeren (15.12.):
 
 - Light-Variante für **ESP32-C5 und ESP32-C6**, jeweils als nacktes Entwicklerboard, **ohne Display**. Ein Gehäuse
   baut man sich selbst.
@@ -10,6 +10,9 @@ Stand 15.12.2026, Entwurf zur Freigabe. Entscheidungen von Soeren (15.12.):
 - Nachgeklärt (15.12.): **C6 zuerst** (kein C5-Board da; C5 wird gebaut, aber als ungeprüft gekennzeichnet), Token
   schützt **nur schreibende** Anfragen, die Integration heißt **OpenPetFeed**, Tiere ohne Namen heißen auch in Light
   **Milow / Aayla**.
+- **Light ist eine offene Aufgabe für Mitmachende** (15.12.): Wir kaufen kein weiteres Board und bauen Light nicht
+  selbst. Wer sie will, findet in Abschnitt 3 und 3.4 alles für einen Pull-Request. Die API v1 (Abschnitt 4) ist fertig
+  und gilt für beide Varianten.
 
 ## 1. Ziel
 
@@ -61,6 +64,19 @@ Die Firmware hängt nur an drei Stellen am Display: `main.c` (LVGL, Touch), `ui_
 Kein eigenes Gehäuse. Die README nennt nur die Anforderungen: Abstand zum Napf höchstens 3–5 m, kein Metallgehäuse,
 USB-Netzteil 5 V / 1 A, BOOT-Taste erreichbar.
 
+### 3.4 Was ein Pull-Request für Light mitbringen sollte
+
+Light ist bewusst als Beitrag gedacht. Ein PR wird gern angenommen, wenn er:
+
+1. die Kconfig-Option `APP_HEADLESS` einführt und `main.c`, `ui_hub.c` und `board.c` sauber ausklammert (Milow muss
+   unverändert bauen und alle Tests bestehen: `tools/run_tests.sh`),
+2. `sdkconfig.defaults.light_c6` bzw. `…_c5` und eine Board-Datei für Pins (BOOT-Taste, LED) mitbringt,
+3. BOOT kurz = koppeln, BOOT 5 s = `net_open_setup_and_restart()` + `web_token_clear()` umsetzt,
+4. `OCF_VARIANT` auf `"light-c6"` / `"light-c5"` setzt (zu sehen in `/api/info`),
+5. den Funktest am echten Napf belegt: koppeln, Mahlzeit, Tara, Zielgewicht, Update per WLAN mit Rückfall, und
+   `/api/storage` nach 24 h (Speicher, `wifi_rssi`, `wifi_drops`),
+6. die README um „Light bauen“ ergänzt (Board, Flashen, Einrichten).
+
 ## 4. Schnittstelle für eine Integration (API v1)
 
 Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für Milow **und** Light.
@@ -105,11 +121,13 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
 | Schritt | Inhalt | Ergebnis |
 |---|---|---|
 | 1 | API v1: `/api/info`, Token, `/api/learn`, `/api/wifi/reset` (mDNS verworfen, DHCP-Erkennung) | Firmware 1.12, App 3.7 |
-| 2 | Light C6: `APP_HEADLESS`, BOOT-Taste, LED, Chip anlernen in der App, Speicher messen | erste Light-Firmware |
-| 3 | Light C5: Bau; Funktest am echten Napf (5 GHz WLAN + 802.15.4), sobald ein Board da ist – bis dahin „ungeprüft“ | Light C5 |
+| 2 | Light C6 – **offen für Beiträge** (Abschnitt 3.4) | PR von außen |
+| 3 | Light C5 – **offen für Beiträge** (Abschnitt 3.4) | PR von außen |
 | 4 | HACS-Integration: Grundgerüst, Entitäten, Aktionen, Klo-Anbindung, Tests | `hass-openpetfeed` 0.1 |
-| 5 | README: „Light bauen“ (Board kaufen, flashen, einrichten), HACS-Anleitung | Doku |
+| 5 | README: HACS-Anleitung; Hinweis „Light gesucht“ unter Mitmachen | Doku |
+
+Erledigt: Schritt 1 (3.7.0 / Firmware 1.12.0, 15.12.2026). Chip anlernen aus der App gibt es damit schon für Milow.
 
 ## 7. Offene Fragen
 
-Keine mehr (geklärt am 15.12., siehe oben). Neu entsteht nur: Wann kommt ein ESP32-C5-Board für den Funktest?
+Keine. Light wartet auf einen Beitrag mit eigenem Board.

@@ -24,3 +24,9 @@ Sicherheitsfragen: [SECURITY.md](SECURITY.md). Umgangston: [CODE_OF_CONDUCT.md](
 Hintergrund, Vorgaben und Lehren aus der Entwicklung: [docs/LEARNINGS.md](docs/LEARNINGS.md).
 
 Code steht unter MIT, Modelle/Bilder/Doku unter CC BY-SA 4.0 – mit einem Beitrag stimmst du dem zu.
+
+## Gesucht: OpenCatFeed Light
+
+Eine Variante ohne Display für ein nacktes ESP32-C6- oder ESP32-C5-Entwicklerboard (8 MB Flash), für alle, die nur die
+Software wollen. Wir bauen sie nicht selbst – ein Pull-Request ist herzlich willkommen. Was er mitbringen sollte, steht
+in [docs/KONZEPT_LIGHT_UND_HA.md](docs/KONZEPT_LIGHT_UND_HA.md), Abschnitt 3.4.

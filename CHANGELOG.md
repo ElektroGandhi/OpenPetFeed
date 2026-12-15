@@ -3,6 +3,14 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.7.1 – 2026-12-15
+Firmware 1.12.1 (per WLAN installierbar).
+- **Traurige/wütende Augen:** „leer“ heißt jetzt **unter 5 g** (an der Schale kleben Reste, ein verschobener Napf zeigt
+  ein paar Gramm). Als nachgefüllt gilt erst **ab 10 g** – die Lücke verhindert, dass die Stimmung um 5 g hin und her
+  springt; dazwischen gibt es keine Stimmung, der Zähler bleibt.
+- Konzept: Light (ESP32-C5/C6 ohne Display) ist eine **offene Aufgabe für Beiträge** – was ein PR mitbringen sollte, steht
+  in `docs/KONZEPT_LIGHT_UND_HA.md` Abschnitt 3.4.
+
 ## 3.7.0 – 2026-12-15
 Firmware 1.12.0 (per WLAN installierbar). **API v1 – Grundlage für die Light-Variante und die Home-Assistant-Integration
 „OpenPetFeed“** (Konzept: `docs/KONZEPT_LIGHT_UND_HA.md`).

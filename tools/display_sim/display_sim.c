@@ -412,7 +412,7 @@ int main(int argc, char **argv)
     g_dev.bowls = 2; g_dev.left_g = 0; g_dev.right_g = 52;
     scene("16_augen_links_leer", 0, true);
     {   // since 1.10.7: Milow only sniffs at empty bowls - sad, after 10 times angry, a refill makes it good again
-        g_dev.left_g = 0.4f; g_dev.right_g = 0.2f; g_dev.target_l = 70; g_dev.target_r = 45; g_dev.fill_l = g_dev.fill_r = 0;
+        g_dev.left_g = 3.1f; g_dev.right_g = 1.6f; g_dev.target_l = 70; g_dev.target_r = 45; g_dev.fill_l = g_dev.fill_r = 0;   // 4.7 g: leftovers count as empty (1.12.1)
         s_peek = false;
         run_ms(600);
         check(s_mood == 0 && s_empty_sniffs == 0, "leere Schalen ohne Besuch: noch keine Stimmung");
@@ -430,8 +430,12 @@ int main(int argc, char **argv)
         run_ms(800);
         check(s_eye[0].brow == BROW_ANGRY && s_eye[0].pw == 4, "wuetend: Oberlid faellt zur Nase, schmale Schlitze");
         scene("20b_augen_wuetend", 0, true);
+        g_dev.right_g = 6.5f; run_ms(1200);   // 9.6 g in total: not yet a refill (gap against flickering around 5 g)
+        check(s_mood == 0 && s_empty_sniffs == 10, "9,6 g: nicht leer, aber noch nicht nachgefuellt - keine Stimmung, Zaehler bleibt");
+        g_dev.right_g = 1.0f; run_ms(1200);
+        check(s_mood == 1, "wieder unter 5 g: gleich wieder wuetend (Zaehler war noch da)");
         g_dev.right_g = 44; run_ms(600);
-        check(s_mood == 0 && s_empty_sniffs == 0, "nachgefuellt: Stimmung vergessen");
+        check(s_mood == 0 && s_empty_sniffs == 0, "nachgefuellt (ab 10 g): Stimmung vergessen");
         run_ms(800);
         check(s_eye[0].brow == 0 && s_eye[1].brow == 0, "nachgefuellt: Oberlid wieder gerade");
         g_dev.left_g = 0; g_dev.right_g = 52; g_dev.target_l = 40; g_dev.target_r = 0;
