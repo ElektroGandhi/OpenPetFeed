@@ -253,6 +253,21 @@ void net_setup_wait(void)
 #ifndef OCF_MDNS_VARIANT
 #define OCF_MDNS_VARIANT "milow"   // the light builds set "light-c5" / "light-c6"
 #endif
+// mDNS starts after the station got its IP (or the AP started): it missed those events and would stay silent on that
+// interface (found 15.12.2026 - "opencatfeed.local" was answered by the router only). Tell it, and announce.
+// Queries from others rarely reach the board (the 802.15.4 radio shares the antenna, multicast is not repeated by the
+// access point), so the guard repeats the announcement every 10 min (guard.c): Home Assistant learns it from that.
+void net_mdns_announce(void)
+{
+    static const char *const ifk[] = {"WIFI_STA_DEF", "WIFI_AP_DEF"};
+    for (int i = 0; i < 2; i++) {
+        esp_netif_t *n = esp_netif_get_handle_from_ifkey(ifk[i]);
+        esp_netif_ip_info_t ip;
+        if (n && esp_netif_get_ip_info(n, &ip) == ESP_OK && ip.ip.addr)
+            mdns_netif_action(n, MDNS_EVENT_ENABLE_IP4 | MDNS_EVENT_ANNOUNCE_IP4);
+    }
+}
+
 static void start_services_once(void)
 {
     static bool done;
@@ -270,6 +285,9 @@ static void start_services_once(void)
         mdns_txt_item_t txt[] = {{"id", id}, {"api", "1"}, {"variant", OCF_MDNS_VARIANT}};
         mdns_service_add(NULL, "_openpetfeed", "_tcp", 80, txt, sizeof txt / sizeof txt[0]);
     }
+    // mDNS starts after the station got its IP (or the AP started): it missed those events and would stay silent on
+    // that interface (found 15.12.2026 - "opencatfeed.local" was answered by the router only). Tell it now.
+    net_mdns_announce();
 }
 
 // Scan once (station interface must be up), strongest networks first, no duplicates

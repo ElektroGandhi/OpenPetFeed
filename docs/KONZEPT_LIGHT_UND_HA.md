@@ -73,6 +73,10 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
    (Entscheidung 15.12.).
 3. **Erkennen im Netz:** mDNS-Dienst `_openpetfeed._tcp` mit `id`, `variant` und `api` im TXT-Eintrag. Home
    Assistant findet den Napf-Hub darüber von selbst (Zeroconf).
+   Gemessen 15.12.2026 (Firmware 1.12.0): Der Napf-Hub **kündigt sich an** (beim Start, dann alle 10 min), aber
+   **Anfragen** erreichen ihn kaum – das 802.15.4-Funkteil teilt sich die Antenne mit dem WLAN, und Multicast wiederholt
+   der Router nicht. Die Integration nutzt deshalb zusätzlich die **DHCP-Erkennung** von Home Assistant (Hostname
+   `opencatfeed*`); die manuelle IP bleibt als Ausweg.
 4. **Änderungen ohne ständiges Abfragen:** Die Integration fragt `GET /api/state` alle 10 s und lädt den Rest nur, wenn
    sich `v` geändert hat. Ein Ereignis-Strom (Server-Sent Events) kommt erst, wenn das Abfragen nicht reicht. Er kostet
    RAM, und RAM ist bei Milow knapp.

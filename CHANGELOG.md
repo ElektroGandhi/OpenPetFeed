@@ -13,6 +13,9 @@ Firmware 1.12.0 (per WLAN installierbar). **API v1 – Grundlage für die Light-
 - **Chip anlernen aus der App** (Einstellungen → Chips, 60 s) über `POST /api/learn`.
 - **WLAN neu einrichten** aus der App (zweimal tippen) über `POST /api/wifi/reset`.
 - mDNS-Dienst `_openpetfeed._tcp` (TXT: `id`, `api`, `variant`), damit Home Assistant den Napf-Hub selbst findet.
+- **mDNS war stumm:** Der Dienst startete erst nach der IP-Vergabe und verpasste dieses Ereignis, `opencatfeed.local`
+  beantwortete nur der Router. Jetzt meldet sich der Napf-Hub beim Start und alle 10 Minuten im Netz. Anfragen von
+  außen erreichen ihn selten (802.15.4 teilt sich die Antenne mit dem WLAN, Multicast wird nicht wiederholt).
 
 ## 3.6.0 – 2026-12-15
 Firmware 1.11.0 (per WLAN installierbar). **Milows Augen zeigen, wenn er vor leeren Näpfen steht.**
