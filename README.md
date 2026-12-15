@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-3.8.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-3.8.1-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-Prototyp%2C%20l%C3%A4uft%20bei%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -291,9 +291,9 @@ den Blick in den Napf.
 
 ## Lizenz
 
-Code (`main/`, `web/`, `tools/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE) ·
+Code (`main/`, `web/`, `tools/`, `custom_components/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE) ·
 Modelle, Bilder und Doku: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt) ·
-`components/`: Fremdcode mit eigenen Lizenzen ([NOTICE](components/NOTICE.md))
+`components/`: Fremdcode mit eigenen Lizenzen ([NOTICE](components/NOTICE.md)) · Übersicht: [LICENSES.md](LICENSES.md)
 
 <p align="center"><sub>Ideas by BLOTTO, vibed by OPUS</sub></p>
 

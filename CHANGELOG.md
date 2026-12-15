@@ -3,6 +3,11 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.8.1 – 2026-12-15
+- `LICENSE` ist jetzt der reine MIT-Text; welcher Teil des Repos unter welcher Lizenz steht, steht in `LICENSES.md`
+  (vorher am Ende von `LICENSE`). Damit erkennt GitHub die Lizenz, und die HACS-Prüfung besteht. An der Lizenzierung
+  ändert sich nichts; `custom_components/` (Integration OpenPetFeed) ist ausdrücklich MIT.
+
 ## 3.8.0 – 2026-12-15
 Firmware unverändert (1.12.1). **Home-Assistant-Integration „OpenPetFeed“ (HACS)** im selben Repo.
 - `custom_components/openpetfeed` + `hacs.json`: Einrichtung per Klick (DHCP `opencatfeed*` oder IP, Zugangsschlüssel

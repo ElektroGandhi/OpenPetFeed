@@ -19,10 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----------------------------------------------------------------------------
-Scope: this MIT license covers the source code (main/, web/, tools/,
-hardware/gehaeuse/generator/). 3D models, 3MF/STL files, images and
-documentation (hardware/gehaeuse/3mf, stl, bilder; docs/) are licensed under
-CC BY-SA 4.0, see LICENSE-CC-BY-SA-4.0.txt. components/esp_lcd_jd9853 and
-components/esp_lcd_touch_axs5106 are Apache-2.0 (Waveshare / Espressif).

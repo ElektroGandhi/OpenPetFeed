@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-3.8.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-3.8.1-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-prototype%2C%20runs%20for%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -286,9 +286,9 @@ interoperability. Use at your own risk – Milow does not replace looking into t
 
 ## License
 
-Code (`main/`, `web/`, `tools/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE) ·
+Code (`main/`, `web/`, `tools/`, `custom_components/`, `hardware/gehaeuse/generator/`): [MIT](LICENSE) ·
 models, pictures and docs: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt) ·
-`components/`: third-party code with its own licenses ([NOTICE](components/NOTICE.md))
+`components/`: third-party code with its own licenses ([NOTICE](components/NOTICE.md)) · overview: [LICENSES.md](LICENSES.md)
 
 <p align="center"><sub>Ideas by BLOTTO, vibed by OPUS</sub></p>
 
