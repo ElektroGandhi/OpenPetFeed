@@ -74,7 +74,6 @@ static void task(void *arg)
             }
         }
         if (n % 4 == 0) fill_tick();
-        if (n % 40 == 0 && net_state() == NET_CONNECTED) net_mdns_announce();   // every 10 min (see net.c)
     }
 }
 

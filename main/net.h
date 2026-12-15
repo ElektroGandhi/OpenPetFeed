@@ -17,7 +17,11 @@ typedef enum {
 // Wi-Fi only, because the C6 cannot accept clients on its access point while the 802.15.4 radio
 // listens continuously. The caller must not start the feeder radio until net_setup_wait() returns.
 void net_start(void);
-void net_mdns_announce(void);   // since 1.12.0: (re)announce the mDNS services (guard.c every 10 min)
+// since 1.12.0: Wi-Fi link for /api/storage (diagnosis of a slow web app): signal of the access point, its channel,
+// lost connections since boot. false = not connected.
+bool net_wifi_link(int8_t *rssi, uint8_t *channel);
+uint16_t net_wifi_drops(void);
+void net_mdns_announce(void);   // since 1.12.0: switch mDNS on and announce - not called yet (net.c)
 void net_setup_wait(void);                  // blocks while the setup window is open
 uint32_t net_setup_remaining(void);         // seconds left in the setup window (0 = closed)
 void net_setup_end(void);                   // end the window now (no Wi-Fi stored: remember "without Wi-Fi")

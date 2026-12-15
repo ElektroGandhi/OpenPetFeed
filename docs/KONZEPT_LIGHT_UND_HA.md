@@ -73,10 +73,11 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
    (Entscheidung 15.12.).
 3. **Erkennen im Netz:** mDNS-Dienst `_openpetfeed._tcp` mit `id`, `variant` und `api` im TXT-Eintrag. Home
    Assistant findet den Napf-Hub darüber von selbst (Zeroconf).
-   Gemessen 15.12.2026 (Firmware 1.12.0): Der Napf-Hub **kündigt sich an** (beim Start, dann alle 10 min), aber
-   **Anfragen** erreichen ihn kaum – das 802.15.4-Funkteil teilt sich die Antenne mit dem WLAN, und Multicast wiederholt
-   der Router nicht. Die Integration nutzt deshalb zusätzlich die **DHCP-Erkennung** von Home Assistant (Hostname
-   `opencatfeed*`); die manuelle IP bleibt als Ausweg.
+   **Gemessen 15.12.2026:** mDNS war auf dem Napf-Hub nie aktiv (startet nach der IP-Vergabe und verpasst sie).
+   Eingeschaltet kündigte er sich an, beantwortete aber keine Anfragen. Eine Bremse durch mDNS ließ sich **nicht**
+   belegen: Die gleichzeitig gemessene Langsamkeit (3 s je Verbindung) zeigte auch 1.11.0 – es war die Funkstrecke.
+   Erkennung deshalb vorerst über **DHCP** (Home Assistant sieht die DHCP-Anfrage mit Hostname `opencatfeed`),
+   manuelle IP als Ausweg; mDNS prüfen wir mit Light noch einmal sauber (A/B mit Wiederholung).
 4. **Änderungen ohne ständiges Abfragen:** Die Integration fragt `GET /api/state` alle 10 s und lädt den Rest nur, wenn
    sich `v` geändert hat. Ein Ereignis-Strom (Server-Sent Events) kommt erst, wenn das Abfragen nicht reicht. Er kostet
    RAM, und RAM ist bei Milow knapp.
@@ -103,7 +104,7 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
 
 | Schritt | Inhalt | Ergebnis |
 |---|---|---|
-| 1 | API v1: `/api/info`, Token, mDNS `_openpetfeed._tcp`, `/api/learn`, `/api/wifi/reset` | Firmware 1.12, App 3.7 |
+| 1 | API v1: `/api/info`, Token, `/api/learn`, `/api/wifi/reset` (mDNS verworfen, DHCP-Erkennung) | Firmware 1.12, App 3.7 |
 | 2 | Light C6: `APP_HEADLESS`, BOOT-Taste, LED, Chip anlernen in der App, Speicher messen | erste Light-Firmware |
 | 3 | Light C5: Bau; Funktest am echten Napf (5 GHz WLAN + 802.15.4), sobald ein Board da ist – bis dahin „ungeprüft“ | Light C5 |
 | 4 | HACS-Integration: Grundgerüst, Entitäten, Aktionen, Klo-Anbindung, Tests | `hass-openpetfeed` 0.1 |

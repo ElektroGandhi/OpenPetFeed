@@ -253,10 +253,8 @@ void net_setup_wait(void)
 #ifndef OCF_MDNS_VARIANT
 #define OCF_MDNS_VARIANT "milow"   // the light builds set "light-c5" / "light-c6"
 #endif
-// mDNS starts after the station got its IP (or the AP started): it missed those events and would stay silent on that
-// interface (found 15.12.2026 - "opencatfeed.local" was answered by the router only). Tell it, and announce.
-// Queries from others rarely reach the board (the 802.15.4 radio shares the antenna, multicast is not repeated by the
-// access point), so the guard repeats the announcement every 10 min (guard.c): Home Assistant learns it from that.
+// mDNS starts after the station got its IP: it missed that event and stays silent on the interface (15.12.2026,
+// "opencatfeed.local" is answered by the router only). This switches it on - not called yet (see start_services_once).
 void net_mdns_announce(void)
 {
     static const char *const ifk[] = {"WIFI_STA_DEF", "WIFI_AP_DEF"};
@@ -277,17 +275,11 @@ static void start_services_once(void)
     mdns_hostname_set(HOSTNAME);
     mdns_instance_name_set("OpenCatFeed");
     mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0);
-    {   // since 1.12.0: Home Assistant finds the hub by its own service (integration "OpenPetFeed", zeroconf)
-        uint8_t mac[6];
-        char id[8];
-        esp_read_mac(mac, ESP_MAC_WIFI_STA);
-        snprintf(id, sizeof id, "%02x%02x%02x", mac[3], mac[4], mac[5]);
-        mdns_txt_item_t txt[] = {{"id", id}, {"api", "1"}, {"variant", OCF_MDNS_VARIANT}};
-        mdns_service_add(NULL, "_openpetfeed", "_tcp", 80, txt, sizeof txt / sizeof txt[0]);
-    }
+    // no own mDNS service yet (15.12.2026): mDNS answers no queries here, Home Assistant finds the hub by DHCP
     // mDNS starts after the station got its IP (or the AP started): it missed those events and would stay silent on
     // that interface (found 15.12.2026 - "opencatfeed.local" was answered by the router only). Tell it now.
-    net_mdns_announce();
+    // not net_mdns_announce() yet: switched on (15.12.2026) the hub announced itself but answered no queries; whether it
+    // costs Wi-Fi time is not settled (the slow link measured then was the same with 1.11.0). Light retests it.
 }
 
 // Scan once (station interface must be up), strongest networks first, no duplicates
@@ -307,6 +299,17 @@ static void scan_networks(void)
         if (!dup) snprintf(s_scan[s_scan_n++], 33, "%s", ss);
     }
     ESP_LOGI(TAG, "scan: %d networks", s_scan_n);
+}
+
+static uint16_t s_drops;   // since 1.12.0: lost connections since boot
+uint16_t net_wifi_drops(void) { return s_drops; }
+bool net_wifi_link(int8_t *rssi, uint8_t *channel)
+{
+    wifi_ap_record_t ap;
+    if (s_state != NET_CONNECTED || esp_wifi_sta_get_ap_info(&ap) != ESP_OK) return false;
+    *rssi = ap.rssi;
+    *channel = ap.primary;
+    return true;
 }
 
 // ---------------------------------------------------------------- station: back-off and watchdog
@@ -335,6 +338,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         if (s_state == NET_CONNECTING) connect_now();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        if (s_state == NET_CONNECTED && s_drops < 65535) s_drops++;   // since 1.12.0: for /api/storage
         if (s_state == NET_SETUP || s_state == NET_OFF) return;
         const wifi_event_sta_disconnected_t *d = data;
         if (s_state == NET_CONNECTED) ESP_LOGW(TAG, "Wi-Fi lost, reconnecting");

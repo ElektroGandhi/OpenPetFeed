@@ -629,6 +629,12 @@ static esp_err_t h_storage(httpd_req_t *req)
         const char *g = guard_reset_note();   // since 1.10.0: the guard restarted the board and says why
         cJSON_AddStringToObject(j, "reset", g[0] ? g : (unsigned)r < sizeof R / sizeof R[0] ? R[r] : "anderer");
         cJSON_AddNumberToObject(j, "uptime_s", (double)(esp_timer_get_time() / 1000000));
+        {   // since 1.12.0: Wi-Fi link (15.12.2026: connections took 3 s or failed - with 1.11.0 as well)
+            int8_t rssi;
+            uint8_t ch;
+            if (net_wifi_link(&rssi, &ch)) { cJSON_AddNumberToObject(j, "wifi_rssi", rssi); cJSON_AddNumberToObject(j, "wifi_channel", ch); }
+            cJSON_AddNumberToObject(j, "wifi_drops", net_wifi_drops());
+        }
     }
     {   // NVS fill level (24 KB main area, 64 KB nvs2 since 1.7.0): entries of 32 bytes
         nvs_stats_t ns = {0};
