@@ -71,7 +71,7 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
    ist. Ab Werk ist er aus, damit bestehende Installationen weiterlaufen. Die Web-App zeigt ihn unter
    Einstellungen → Home Assistant; die Integration fragt ihn bei der Einrichtung ab. Lesen bleibt im Heimnetz offen
    (Entscheidung 15.12.).
-3. **Erkennen im Netz:** mDNS-Dienst `_opencatfeed._tcp` mit `id`, `variant` und `api` im TXT-Eintrag. Home
+3. **Erkennen im Netz:** mDNS-Dienst `_openpetfeed._tcp` mit `id`, `variant` und `api` im TXT-Eintrag. Home
    Assistant findet den Napf-Hub darüber von selbst (Zeroconf).
 4. **Änderungen ohne ständiges Abfragen:** Die Integration fragt `GET /api/state` alle 10 s und lädt den Rest nur, wenn
    sich `v` geändert hat. Ein Ereignis-Strom (Server-Sent Events) kommt erst, wenn das Abfragen nicht reicht. Er kostet
@@ -99,7 +99,7 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
 
 | Schritt | Inhalt | Ergebnis |
 |---|---|---|
-| 1 | API v1: `/api/info`, Token, mDNS `_opencatfeed._tcp`, `/api/learn`, `/api/wifi/reset` | Firmware 1.12, App 3.7 |
+| 1 | API v1: `/api/info`, Token, mDNS `_openpetfeed._tcp`, `/api/learn`, `/api/wifi/reset` | Firmware 1.12, App 3.7 |
 | 2 | Light C6: `APP_HEADLESS`, BOOT-Taste, LED, Chip anlernen in der App, Speicher messen | erste Light-Firmware |
 | 3 | Light C5: Bau; Funktest am echten Napf (5 GHz WLAN + 802.15.4), sobald ein Board da ist – bis dahin „ungeprüft“ | Light C5 |
 | 4 | HACS-Integration: Grundgerüst, Entitäten, Aktionen, Klo-Anbindung, Tests | `hass-openpetfeed` 0.1 |
