@@ -3,6 +3,17 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.7.0 – 2026-12-15
+Firmware 1.12.0 (per WLAN installierbar). **API v1 – Grundlage für die Light-Variante und die Home-Assistant-Integration
+„OpenPetFeed“** (Konzept: `docs/KONZEPT_LIGHT_UND_HA.md`).
+- `GET /api/info`: API-Version, Firmware, Variante, Geräte-ID.
+- **Zugangsschutz** (ab Werk aus): Einstellungen → Zugangsschutz. Ist er an, braucht jede Änderung den Schlüssel (32
+  Zeichen) als `Authorization: Bearer …` oder Cookie; Lesen bleibt im Heimnetz offen. Ein weiteres Handy fragt einmal
+  nach dem Schlüssel. Vergessen? WLAN-Einrichtung am Display setzt ihn zurück.
+- **Chip anlernen aus der App** (Einstellungen → Chips, 60 s) über `POST /api/learn`.
+- **WLAN neu einrichten** aus der App (zweimal tippen) über `POST /api/wifi/reset`.
+- mDNS-Dienst `_openpetfeed._tcp` (TXT: `id`, `api`, `variant`), damit Home Assistant den Napf-Hub selbst findet.
+
 ## 3.6.0 – 2026-12-15
 Firmware 1.11.0 (per WLAN installierbar). **Milows Augen zeigen, wenn er vor leeren Näpfen steht.**
 - Öffnet Milow die Klappe, frisst nichts und die Schalen sind leer (zusammen unter 2 g), guckt er **traurig**: Oberlid

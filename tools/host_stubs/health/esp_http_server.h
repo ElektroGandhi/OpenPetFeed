@@ -14,6 +14,7 @@ typedef struct httpd_req {
     void *user_ctx;
     const char *query;   // test only: "pet=1"
     const char *body;    // test only
+    int method;          // since 1.12.0: web_auth_ok checks it (marked())
 } httpd_req_t;
 typedef void *httpd_handle_t;
 typedef struct {

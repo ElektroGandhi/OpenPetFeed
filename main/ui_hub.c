@@ -10,6 +10,7 @@
 // 15 s without touch bring the eyes back and lock again. All pages show the selected feeder.
 #include "ui_hub.h"
 #include "fill.h"
+void web_token_clear(void);   // web.c (web_util.h needs cJSON, the display simulator has none)
 #include "pets.h"
 
 #include <stdio.h>
@@ -591,6 +592,7 @@ static void on_wifi_setup(lv_event_t *e)
         return;
     }
     toast("WLAN-Setup startet ...");
+    web_token_clear();   // since 1.12.0: a lost access token is reset at the device itself
     lv_refr_now(NULL);
     net_open_setup_and_restart();
 }

@@ -199,6 +199,7 @@ static esp_err_t h_photo_set(httpd_req_t *req)
 static esp_err_t marked(httpd_req_t *req)
 {
     esp_err_t (*h)(httpd_req_t *) = (esp_err_t (*)(httpd_req_t *))req->user_ctx;
+    if (req->method != HTTP_GET && !web_auth_ok(req)) return web_send_401(req);   // since 1.12.0
     memwatch_begin(MW_WEB, req->uri);
     esp_err_t r = h(req);
     memwatch_end(MW_WEB);

@@ -466,11 +466,26 @@ function demoRefresh() {
 
 // since 3.4.2: every request has a time limit (8 s, writes 20 s). Without one a request that never got an answer kept
 // the start screen white, and the next loads piled up behind it on a board that answers one request at a time.
+// since 3.7 (board 1.12.0): access token for changes. Kept in this browser (and as cookie for the board's own pages).
+function setToken(t) {
+  store.set('token', t || '');
+  try { document.cookie = t ? `ocf_token=${t}; path=/; max-age=31536000; SameSite=Strict` : 'ocf_token=; path=/; max-age=0'; } catch (e) { }
+}
+const authHdr = () => { const t = store.get('token', ''); return t ? { Authorization: 'Bearer ' + t } : {}; };   // also for raw uploads
+function tokenSheet() {
+  if (document.getElementById('tokin')) return;
+  sheet(`<h3>Zugangsschlüssel</h3>
+    <div class="muted" style="margin-bottom:10px">Der Napf-Hub ist geschützt: Ändern geht nur mit dem Zugangsschlüssel. Du findest ihn auf einem Gerät, das ihn schon hat, unter Einstellungen → Zugangsschutz. Vergessen? Am Napf-Hub das WLAN neu einrichten setzt ihn zurück.</div>
+    <label class="lab" for="tokin">Schlüssel (32 Zeichen)</label><input id="tokin" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32">
+    <button class="btn" data-act="token-save">Speichern</button><button class="btn ghost" data-act="close">Abbrechen</button>`);
+}
 async function api(path, body) {
   const ac = new AbortController(), timer = setTimeout(() => ac.abort(), body ? 20000 : 8000);
-  const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+  const tok = store.get('token', ''), auth = tok ? { Authorization: 'Bearer ' + tok } : {};   // since 3.7: access token
+  const opt = body ? { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth), body: JSON.stringify(body) } : { headers: auth };
   try {
     const r = await fetch(path, Object.assign({ cache: 'no-store', signal: ac.signal }, opt));
+    if (r.status === 401) { tokenSheet(); throw new Error('Zugangsschlüssel fehlt'); }   // board 1.12.0: protection on
     if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(t && t.length < 120 ? t : String(r.status)); }
     return await r.json();   // the body counts too: the limit ends after it
   } catch (e) {
@@ -528,6 +543,7 @@ async function loadOnce() {
     migrateCat();
     store.set('names', pets.map(p => ({ n: p.name, s: speciesOf(p) })));
     if (tab === 'settings') try { storage = await api('/api/storage'); } catch (e) { }
+    if (tab === 'settings' && !demo) try { tokenInfo = await api('/api/token'); } catch (e) { }
     if (tab === 'tier') await loadHealth();
   } catch (e) {
     if (DEMO_OK && (demoD || !state)) {
@@ -1154,6 +1170,20 @@ function viewFeeder() {
 }
 
 // Settings behind the gear (since 3.0): connections, feeders, chips, display, app, storage, firmware
+// access protection (board 1.12.0): token for changes, needed by the Home Assistant integration "OpenPetFeed"
+let tokenInfo = null;   // {on, token?} from /api/token
+function viewToken() {
+  const t = tokenInfo || { on: false };
+  return `<h2>Zugangsschutz</h2>
+  <section class="card" data-token>
+    <div class="kv"><span>Ändern nur mit Schlüssel<small class="muted" style="display:block">Lesen bleibt im Heimnetz offen. Für die Home-Assistant-Integration „OpenPetFeed“.</small></span>
+      <button class="switch" role="switch" aria-checked="${!!t.on}" data-act="token-toggle" aria-label="Ändern nur mit Schlüssel"></button></div>
+    ${t.on ? (t.token ? `<label class="lab" for="tokshow">Schlüssel (für Home Assistant und weitere Handys)</label>
+      <input id="tokshow" class="field" readonly value="${esc(t.token)}" onfocus="this.select()">
+      <button class="btn ghost slim" data-act="token-renew">Neuen Schlüssel erzeugen</button>`
+      : '<button class="btn ghost slim" data-act="token-enter">Schlüssel eingeben</button>') : ''}
+  </section>`;
+}
 function viewSettings() {
   return `<button class="back" data-act="back" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Zurück</button>
   <h1>Einstellungen</h1>
@@ -1161,8 +1191,10 @@ function viewSettings() {
   <section class="card">
     <a class="kv" href="/wifi"><span>WLAN</span><b>ändern ›</b></a>
     <a class="kv" href="/mqtt"><span>Home Assistant (MQTT)</span><b>einrichten ›</b></a>
+    <button class="btn ghost slim" data-act="wifi-reset">WLAN neu einrichten (Einrichtungs-WLAN)</button>
     <div class="muted" style="margin-top:8px">Am Display (Hub-Seite) lässt sich die App ganz abschalten: dann kein WLAN, der Napf läuft nur mit dem Display.</div>
   </section>`}
+  ${demo ? '' : viewToken()}
   ${demo ? '' : viewDevs()}
   ${viewChipsAll()}
   <h2>Display am Napf</h2>
@@ -1230,6 +1262,7 @@ function uploadFirmware(file) {
   if (lbl) lbl.textContent = 'Wird übertragen …';
   const x = new XMLHttpRequest();
   x.open('POST', '/api/update');
+  for (const [k, v] of Object.entries(authHdr())) x.setRequestHeader(k, v);   // board 1.12.0: access token
   x.upload.onprogress = ev => { if (prog && ev.lengthComputable) prog.firstElementChild.style.width = (100 * ev.loaded / ev.total) + '%'; };
   x.onload = async () => {
     let r = {};
@@ -1720,13 +1753,23 @@ function shrinkJpeg(file) {
   });
 }
 // all chips: per animal (remove) and the ones without an animal (assign) – on the settings page
+let learnRem = 0, learnTimer = null;   // chip learning from the app (board 1.12.0)
+async function learnPoll() {
+  try { const r = await api('/api/learn'); learnRem = r.remaining || 0; } catch (e) { learnRem = 0; }
+  if (learnRem > 0) learnTimer = setTimeout(learnPoll, 2000);
+  else { learnTimer = null; load(); }
+  render();
+}
 function viewChipsAll() {
   if (!pets.length) return '';
   const own = pets.map(p => { const c = chips.filter(x => x.pet === p.pet).map(x => x.chip);
     return `<div class="chiprow"><b>${esc(p.name)}</b>${c.map(ch => `<div class="kv"><span>Chip ${chipShort(ch)}</span>
       <button class="chip" data-chipdel="${ch}" aria-label="Chip ${chipShort(ch)} von ${esc(p.name)} entfernen">Entfernen</button></div>`).join('') || '<div class="muted">noch kein Chip</div>'}</div>`; }).join('');
   return `<h2>Chips</h2><section class="card">${own}
-    <div class="muted" style="margin-top:8px">Am Display (Hub-Seite) „Chip anlernen“: der nächste Chip am Napf gehört dann dem ersten Tier.</div></section>
+    ${learnRem > 0 ? `<div class="verdict"><span class="pill warm">Chip anlernen läuft: noch ${learnRem} s – Tier an den Napf lassen</span></div>
+      <button class="btn ghost slim" data-act="learn-stop">Anlernen abbrechen</button>`
+      : `<button class="btn ghost slim" data-act="learn">Chip anlernen (60 s)</button>`}
+    <div class="muted" style="margin-top:8px">Der nächste Chip am Napf gehört dann dem ersten Tier. Geht auch am Display (Hub-Seite).</div></section>
   ${viewChips()}`;
 }
 
@@ -2238,7 +2281,7 @@ async function uploadPhoto(img, pet) {
     if (jpg && jpg.size <= max) break;
   }
   if (!jpg || jpg.size > max) throw new Error('too big');
-  const post = (kind, body) => fetch(`/api/photo?kind=${kind}&pet=${pet}`, { method: 'POST', body }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const post = (kind, body) => fetch(`/api/photo?kind=${kind}&pet=${pet}`, { method: 'POST', headers: authHdr(), body }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
   await post('jpg', jpg);
   mergePet(await post('thumb', thumbBytes(img)));
   return true;
@@ -2258,7 +2301,7 @@ function onPhoto(ev) {
 }
 async function removePhoto(pet) {
   if (demo) { if (pet === 0) store.set('photo', null); return; }
-  const r = await fetch('/api/photo?pet=' + pet, { method: 'DELETE' });
+  const r = await fetch('/api/photo?pet=' + pet, { method: 'DELETE', headers: authHdr() });
   if (!r.ok) throw new Error(r.status);
   mergePet(await r.json());
 }
@@ -2480,7 +2523,7 @@ document.addEventListener('click', ev => {
       api('/api/diary', { pet: p.pet, kind: 'obs', t, cat: cutBytes(diaryCat, 23), text }).then(async e => {
         if (file) {
           try { const blob = await shrinkJpeg(file);
-            const r = await fetch('/api/diary/photo?id=' + e.id, { method: 'POST', body: blob });
+            const r = await fetch('/api/diary/photo?id=' + e.id, { method: 'POST', headers: authHdr(), body: blob });
             if (!r.ok) throw 0; } catch (x) { toast('Eintrag gespeichert, Foto nicht'); }
         }
         toast('✓ Notiert'); closeSheet(); await loadHealth(true); render();
@@ -2550,6 +2593,24 @@ document.addEventListener('click', ev => {
     }
     case 'pet-new': profileSheet(-1); break;
     case 'tier-edit': tierEdit = !tierEdit; window.scrollTo(0, 0); render(); break;
+    case 'token-save': { const v = (document.getElementById('tokin').value || '').trim();
+      if (!/^[A-Za-z0-9]{32}$/.test(v)) { toast('Der Schlüssel hat 32 Buchstaben und Ziffern'); break; }
+      setToken(v); closeSheet(); toast('✓ Schlüssel gespeichert'); load(); break; }
+    case 'token-enter': tokenSheet(); break;
+    case 'token-toggle': case 'token-renew': {
+      const on = d.act === 'token-renew' ? true : !(tokenInfo && tokenInfo.on);
+      api('/api/token', d.act === 'token-renew' ? { on: true, renew: true } : { on }).then(r => {
+        tokenInfo = r; setToken(r.on ? r.token : ''); toast(r.on ? '✓ Zugangsschutz an' : 'Zugangsschutz aus'); render();
+      }).catch(e => toast(/^\d+$/.test(e.message) ? 'Senden fehlgeschlagen' : e.message));
+      break; }
+    case 'learn': case 'learn-stop':
+      api('/api/learn', { seconds: d.act === 'learn' ? 60 : 0 }).then(r => { learnRem = r.remaining || 0; if (learnRem && !learnTimer) learnPoll(); render(); })
+        .catch(e => toast(/^\d+$/.test(e.message) ? 'Senden fehlgeschlagen' : e.message));
+      break;
+    case 'wifi-reset':
+      if (!confirmTap('wifi-reset', el, 'Nochmal tippen: Einrichtungs-WLAN starten')) break;
+      api('/api/wifi/reset', {}).then(() => toast('Napf-Hub startet das Einrichtungs-WLAN')).catch(() => toast('Senden fehlgeschlagen'));
+      break;
     case 'body': bodySheet(+d.p); break;
     case 'goal-auto': { const a = petById(+d.p); if (a) savePet(+d.p, { goal_set: a.goal_set ? 0 : (petGoal(a) || 200) }); break; }
     case 'pet-del': {

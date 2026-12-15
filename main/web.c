@@ -25,6 +25,8 @@
 #include "health.h"
 #include "web_util.h"
 #include "guard.h"
+#include "esp_mac.h"
+#include "esp_random.h"
 #include "ui_hub.h"
 #include "fill.h"
 #include "store2.h"
@@ -58,6 +60,9 @@ void web_diary_register(httpd_handle_t srv);
 #include "ota.h"
 
 static const char *TAG = "web";
+#ifndef OCF_VARIANT
+#define OCF_VARIANT "milow"   // the light builds set "light-c5" / "light-c6"
+#endif
 
 #define EMBED(name) \
     extern const uint8_t name##_start[] asm("_binary_" #name "_start"); \
@@ -1429,10 +1434,151 @@ static esp_err_t h_mqtt_save(httpd_req_t *req)
     return send_mqtt_page(req, c.uri[0] ? "Gespeichert &ndash; verbindet sich." : "Gespeichert &ndash; MQTT ist aus.", true, NULL);
 }
 
+// ---------------------------------------------------------------- API v1 (since 1.12.0): token, info, learn, Wi-Fi reset
+#define TOKEN_LEN 32
+static char s_token[TOKEN_LEN + 1];   // "" = protection off
+static bool s_token_loaded;
+
+static void token_load(void)
+{
+    if (s_token_loaded) return;
+    s_token_loaded = true;
+    size_t n = sizeof s_token;
+    if (!store2_get("tok", s_token, &n) || n != sizeof s_token || strlen(s_token) != TOKEN_LEN) s_token[0] = 0;
+}
+
+static bool token_save(void) { return store2_set("tok", s_token, sizeof s_token); }
+
+void web_token_clear(void)
+{
+    token_load();
+    s_token[0] = 0;
+    token_save();
+}
+
+static bool token_eq(const char *a)   // constant time over the token length
+{
+    if (strlen(a) != TOKEN_LEN) return false;
+    unsigned d = 0;
+    for (int i = 0; i < TOKEN_LEN; i++) d |= (unsigned)(a[i] ^ s_token[i]);
+    return d == 0;
+}
+
+bool web_auth_ok(httpd_req_t *req)
+{
+    token_load();
+    if (!s_token[0] || via_setup_net(req)) return true;
+    char v[TOKEN_LEN + 16];
+    if (httpd_req_get_hdr_value_str(req, "Authorization", v, sizeof v) == ESP_OK && !strncmp(v, "Bearer ", 7) && token_eq(v + 7))
+        return true;
+    size_t n = sizeof v;
+    return httpd_req_get_cookie_val(req, "ocf_token", v, &n) == ESP_OK && token_eq(v);
+}
+
+esp_err_t web_send_401(httpd_req_t *req)
+{
+    httpd_resp_set_status(req, "401 Unauthorized");
+    httpd_resp_set_type(req, "text/plain; charset=utf-8");
+    return httpd_resp_sendstr(req, "Zugangsschluessel fehlt oder falsch");
+}
+
+static void hub_id(char out[8])
+{
+    uint8_t mac[6];
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    snprintf(out, 8, "%02x%02x%02x", mac[3], mac[4], mac[5]);   // same as the MQTT base "opencatfeed/<id>"
+}
+
+static esp_err_t h_info(httpd_req_t *req)
+{
+    token_load();
+    char id[8];
+    hub_id(id);
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "api", 1);
+    cJSON_AddStringToObject(j, "fw", ota_version());
+    cJSON_AddStringToObject(j, "variant", OCF_VARIANT);
+    cJSON_AddStringToObject(j, "id", id);
+    cJSON_AddStringToObject(j, "name", "OpenCatFeed");
+    cJSON_AddBoolToObject(j, "token_on", s_token[0] != 0);
+    return send_json(req, j);
+}
+
+// GET: {on, token?} - the token only for a request that already carries it. POST {on: true|false, renew?: true}
+static esp_err_t send_token(httpd_req_t *req, bool show)
+{
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "on", s_token[0] != 0);
+    if (show && s_token[0]) cJSON_AddStringToObject(j, "token", s_token);
+    return send_json(req, j);
+}
+
+static esp_err_t h_token_get(httpd_req_t *req)
+{
+    token_load();
+    return send_token(req, s_token[0] && web_auth_ok(req));
+}
+
+static esp_err_t h_token_set(httpd_req_t *req)
+{
+    token_load();
+    cJSON *in = read_json(req);
+    cJSON *on = in ? cJSON_GetObjectItem(in, "on") : NULL, *renew = in ? cJSON_GetObjectItem(in, "renew") : NULL;
+    const bool want = cJSON_IsBool(on) ? cJSON_IsTrue(on) : s_token[0] != 0;
+    const bool new_one = want && (!s_token[0] || cJSON_IsTrue(renew));
+    const bool bad = !in || (on && !cJSON_IsBool(on));
+    cJSON_Delete(in);
+    if (bad) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "on ist true oder false");
+    if (new_one) {
+        static const char abc[] = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        for (int i = 0; i < TOKEN_LEN; i++) s_token[i] = abc[esp_random() % (sizeof abc - 1)];
+        s_token[TOKEN_LEN] = 0;
+    } else if (!want) s_token[0] = 0;
+    if (!token_save()) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Speichern fehlgeschlagen");
+    return send_token(req, true);
+}
+
+static esp_err_t send_learn(httpd_req_t *req)
+{
+    uint8_t c[7];
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "remaining", hub_learn_remaining());
+    if (hub_learn_last(c)) add_chip_hex(cJSON_AddArrayToObject(j, "last"), c);
+    return send_json(req, j);
+}
+
+static esp_err_t h_learn_get(httpd_req_t *req) { return send_learn(req); }
+
+// POST {seconds: 1..120 | 0}: open the window in which the next chip at the feeder is learned (animal 1), 0 = stop
+static esp_err_t h_learn_set(httpd_req_t *req)
+{
+    cJSON *in = read_json(req);
+    cJSON *v = in ? cJSON_GetObjectItem(in, "seconds") : NULL;
+    const bool ok = cJSON_IsNumber(v) && v->valueint >= 0 && v->valueint <= 120;
+    const int secs = ok ? v->valueint : 0;
+    cJSON_Delete(in);
+    if (!ok) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "seconds 0...120");
+    if (secs && !hub_dev_count()) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Kein Napf gekoppelt");
+    hub_learn_start(secs);
+    return send_learn(req);
+}
+
+static void restart_into_setup(void *arg) { vTaskDelay(pdMS_TO_TICKS(800)); net_open_setup_and_restart(); vTaskDelete(NULL); }
+
+static esp_err_t h_wifi_reset(httpd_req_t *req)   // keeps the stored Wi-Fi, restarts into the setup window
+{
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddBoolToObject(j, "ok", true);
+    esp_err_t r = send_json(req, j);
+    xTaskCreate(restart_into_setup, "wifi_reset", 2560, NULL, 3, NULL);   // answer first, then restart
+    return r;
+}
+
 // ---------------------------------------------------------------- start
 static esp_err_t marked(httpd_req_t *req)
 {
     esp_err_t (*h)(httpd_req_t *) = (esp_err_t (*)(httpd_req_t *))req->user_ctx;
+    if (req->method != HTTP_GET && !web_auth_ok(req)) return web_send_401(req);   // since 1.12.0
     memwatch_begin(MW_WEB, req->uri);
     esp_err_t r = h(req);
     memwatch_end(MW_WEB);
@@ -1442,7 +1588,7 @@ static esp_err_t marked(httpd_req_t *req)
 void web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 60;   // 38 here, the rest for web_health.c and web_diary.c
+    cfg.max_uri_handlers = 68;   // 44 here, the rest for web_health.c and web_diary.c
     cfg.recv_wait_timeout = 15;   // firmware upload over a busy radio
     cfg.stack_size = 6144;
     cfg.lru_purge_enable = true;
@@ -1467,6 +1613,12 @@ void web_start(void)
         {.uri = "/api/fill", .method = HTTP_GET, .handler = h_fill_get},
         {.uri = "/api/fill", .method = HTTP_POST, .handler = h_fill_set},
         {.uri = "/api/selftest/hang", .method = HTTP_POST, .handler = h_selftest_hang},
+        {.uri = "/api/info", .method = HTTP_GET, .handler = h_info},
+        {.uri = "/api/token", .method = HTTP_GET, .handler = h_token_get},
+        {.uri = "/api/token", .method = HTTP_POST, .handler = h_token_set},
+        {.uri = "/api/learn", .method = HTTP_GET, .handler = h_learn_get},
+        {.uri = "/api/learn", .method = HTTP_POST, .handler = h_learn_set},
+        {.uri = "/api/wifi/reset", .method = HTTP_POST, .handler = h_wifi_reset},
         {.uri = "/api/storage", .method = HTTP_GET, .handler = h_storage},
         {.uri = "/api/storage/format", .method = HTTP_POST, .handler = h_storage_format},
         {.uri = "/api/log", .method = HTTP_GET, .handler = h_log},
@@ -1493,7 +1645,7 @@ void web_start(void)
         {.uri = "/wifi", .method = HTTP_GET, .handler = h_setup_page},
         {.uri = "/wifi", .method = HTTP_POST, .handler = h_setup_save},
     };
-    _Static_assert(sizeof uris / sizeof uris[0] <= 40, "raise max_uri_handlers");
+    _Static_assert(sizeof uris / sizeof uris[0] <= 46, "raise max_uri_handlers");
     for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) {
         httpd_uri_t u = uris[i];   // every request goes through marked() for the memory watch
         u.user_ctx = (void *)u.handler;

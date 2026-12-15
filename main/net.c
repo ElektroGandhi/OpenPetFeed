@@ -250,6 +250,9 @@ void net_setup_wait(void)
 }
 
 // ---------------------------------------------------------------- services
+#ifndef OCF_MDNS_VARIANT
+#define OCF_MDNS_VARIANT "milow"   // the light builds set "light-c5" / "light-c6"
+#endif
 static void start_services_once(void)
 {
     static bool done;
@@ -259,6 +262,14 @@ static void start_services_once(void)
     mdns_hostname_set(HOSTNAME);
     mdns_instance_name_set("OpenCatFeed");
     mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0);
+    {   // since 1.12.0: Home Assistant finds the hub by its own service (integration "OpenPetFeed", zeroconf)
+        uint8_t mac[6];
+        char id[8];
+        esp_read_mac(mac, ESP_MAC_WIFI_STA);
+        snprintf(id, sizeof id, "%02x%02x%02x", mac[3], mac[4], mac[5]);
+        mdns_txt_item_t txt[] = {{"id", id}, {"api", "1"}, {"variant", OCF_MDNS_VARIANT}};
+        mdns_service_add(NULL, "_openpetfeed", "_tcp", 80, txt, sizeof txt / sizeof txt[0]);
+    }
 }
 
 // Scan once (station interface must be up), strongest networks first, no duplicates

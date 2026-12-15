@@ -81,6 +81,10 @@ bool settings_med_on(void) { return g_med_on; }
 static int g_mw;
 void memwatch_begin(mw_act_t a, const char *d) { (void)a; (void)d; g_mw++; }
 void memwatch_end(mw_act_t a) { (void)a; g_mw--; }
+static bool g_auth = true;   // since 1.12.0: access token (web_auth_ok) - the test switches it off once
+static int g_401;
+bool web_auth_ok(httpd_req_t *req) { (void)req; return g_auth; }
+esp_err_t web_send_401(httpd_req_t *req) { (void)req; g_401++; return ESP_OK; }
 cJSON *web_read_json(httpd_req_t *req, size_t max) { return req->body && strlen(req->body) < max ? cJSON_Parse(req->body) : NULL; }
 int web_query_int(httpd_req_t *req, const char *key, int def)
 {
@@ -140,7 +144,7 @@ static cJSON *call(httpd_method_t m, const char *uri, const char *query, const c
     g_status = 404; g_chunks = 0; g_done = false; g_blen = 0; g_body[0] = 0;
     for (int i = 0; i < g_nuris; i++) {
         if (g_uris[i].method != m || strcmp(g_uris[i].uri, uri)) continue;
-        httpd_req_t req = {.uri = uri, .user_ctx = g_uris[i].user_ctx, .query = query, .body = body};
+        httpd_req_t req = {.uri = uri, .user_ctx = g_uris[i].user_ctx, .query = query, .body = body, .method = (int)m};
         g_status = 200;
         g_uris[i].handler(&req);
         if (g_status == 200 && g_done) g_ans = cJSON_Parse(g_body);
@@ -575,6 +579,14 @@ int main(int argc, char **argv)
     d0 = a ? elem(a, "days", 0) : NULL;
     CHECK(d0 && count(a, "days") == 1 && !strcmp(str(d0, "day"), "2026-11-20") && num(d0, "weight_g") == 4900 && num(d0, "urine") == 1 &&
           num(d0, "feces") == 1 && num(d0, "secs") == 30 && num(d0, "src") == 1, "web: POST /api/litter mit weight_kg und kind both");
+    {   // since 1.12.0: with the access token on and no token sent, a change is refused (401), reading still works
+        g_auth = false;
+        const int before = g_401;
+        const cJSON *r = call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":0,\"weight_g\":4000}"));
+        const cJSON *g2 = call(HTTP_GET, "/api/litter", "pet=0", NULL);
+        CHECK(!r && g_401 == before + 1 && g2, "Zugangsschutz: POST ohne Schluessel 401, GET geht");
+        g_auth = true;
+    }
     CHECK(g_scale_n == 0, "alter Klo-Besuch (2026-11-20): Gewicht geht nicht ins Profil");
     a = call(HTTP_POST, "/api/litter", NULL, jf("{\"pet\":2,\"t\":%lu,\"weight_g\":4600}", (unsigned long)time(NULL) - 60));
     CHECK(a && g_scale_n == 1 && g_scale_pet == 2 && g_scale_g == 4600, "frischer Klo-Besuch: 4600 g an das Profil von Tier 3 (1.9.0)");

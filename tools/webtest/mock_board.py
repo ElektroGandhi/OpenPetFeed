@@ -101,6 +101,8 @@ def kcal10_at(dev, bowl, t):   # pets_kcal10_at: before the first entry the firs
         else: break
     return k
 FILL = {}   # dev -> {'on', 'can_g'} (nvs2 "fl<dev>", firmware 1.10.0)
+TOKEN = {'t': ''}        # access token (firmware 1.12.0), '' = off
+LEARN = {'until': 0.0}   # chip learning window (firmware 1.12.0)
 def fill_out(dev):   # fill_plan() + /api/fill: one can wet, the rest of the goal dry (kcal_fill_split)
     c = FILL.get(dev, {'on': False, 'can_g': 70})
     r = {'dev': dev, 'on': c['on'], 'can_g': c['can_g'], 'ok': False, 'pet': -1, 'wet_bowl': -1, 'goal': 0}
@@ -234,6 +236,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/api/food': return self.send(200, food(self.dev()))
         if p == '/api/chips': return self.send(200, chips_out())
         if p == '/api/fill': return self.send(200, fill_out(self.dev()))
+        if p == '/api/info': return self.send(200, {'api': 1, 'fw': 'Mock', 'variant': 'milow', 'id': '131415', 'name': 'OpenCatFeed', 'token_on': bool(TOKEN['t'])})
+        if p == '/api/token': return self.send(200, {'on': bool(TOKEN['t']), **({'token': TOKEN['t']} if TOKEN['t'] and self.authed() else {})})
+        if p == '/api/learn': return self.send(200, {'remaining': max(0, int(LEARN['until'] - time.time()))})
         if p == '/api/storage': return self.send(200, {**STORAGE, 'ota_allowed': SETTINGS['ota_allowed'], 'archive_on': SETTINGS['sd_archive']})
         if p == '/api/photo':
             x = PETS.get(self.q('pet', 0))
@@ -260,10 +265,30 @@ class H(http.server.BaseHTTPRequestHandler):
         fp = os.path.join(WEB, p.lstrip('/'))
         if os.path.isfile(fp): return self.send(200, open(fp, 'rb').read(), 'application/octet-stream')
         self.send(404, b'', 'text/plain')
+    def authed(self):   # web_auth_ok: header "Bearer <token>" or cookie ocf_token
+        t = TOKEN['t']
+        if not t: return True
+        if self.headers.get('Authorization', '') == 'Bearer ' + t: return True
+        return ('ocf_token=' + t) in (self.headers.get('Cookie') or '').replace(' ', '').split(';')
     def do_POST(self):
         p, q = (self.path.split('?') + [''])[:2]
         body = self.rfile.read(int(self.headers.get('Content-Length') or 0))
         bad = lambda t=b'Angaben ungueltig': self.send(400, t, 'text/plain')
+        if p.startswith('/api/') and not self.authed():
+            board['log'].append('401'); return self.send(401, b'Zugangsschluessel fehlt oder falsch', 'text/plain')
+        if p == '/api/token':
+            j = json.loads(body or b'{}'); on = j.get('on', bool(TOKEN['t']))
+            if not isinstance(on, bool): return bad()
+            if on and (not TOKEN['t'] or j.get('renew')):
+                import random, string; TOKEN['t'] = ''.join(random.choice(string.ascii_letters + string.digits) for _ in range(32))
+            elif not on: TOKEN['t'] = ''
+            board['log'].append('token'); return self.send(200, {'on': bool(TOKEN['t']), **({'token': TOKEN['t']} if TOKEN['t'] else {})})
+        if p == '/api/learn':
+            j = json.loads(body or b'{}'); sec = j.get('seconds')
+            if not isinstance(sec, int) or not 0 <= sec <= 120: return bad()
+            LEARN['until'] = time.time() + sec if sec else 0; board['log'].append('learn')
+            return self.send(200, {'remaining': max(0, int(LEARN['until'] - time.time()))})
+        if p == '/api/wifi/reset': board['log'].append('wifi_reset'); return self.send(200, {'ok': True})
         if p == '/api/cat':
             j = json.loads(body or b'{}')
             pet = j['pet'] if isinstance(j.get('pet'), int) else self.q('pet', 0)
@@ -449,6 +474,7 @@ class H(http.server.BaseHTTPRequestHandler):
             DEVS[dev]['target_r' if j.get('bowl') else 'target_l'] = j['grams']; return self.send(200, {'ok': True})
         self.send(404, b'', 'text/plain')
     def do_DELETE(self):
+        if not self.authed(): return self.send(401, b'Zugangsschluessel fehlt oder falsch', 'text/plain')
         if self.path.split('?')[0] == '/api/photo':
             x = PETS.get(self.q('pet', 0))
             if x: x['jpg'] = x['thumb'] = b''
