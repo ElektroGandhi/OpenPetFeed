@@ -7,6 +7,9 @@ Stand 15.12.2026, Entwurf zur Freigabe. Entscheidungen von Soeren (15.12.):
 - Einrichtung über **BOOT-Taste und Web-App**.
 - Anbindung an Home Assistant über eine **eigene Integration im Community-Store HACS**. MQTT bleibt als Alternative.
 - **Erst das Konzept, dann bauen.**
+- Nachgeklärt (15.12.): **C6 zuerst** (kein C5-Board da; C5 wird gebaut, aber als ungeprüft gekennzeichnet), Token
+  schützt **nur schreibende** Anfragen, die Integration heißt **OpenPetFeed**, Tiere ohne Namen heißen auch in Light
+  **Milow / Aayla**.
 
 ## 1. Ziel
 
@@ -66,8 +69,8 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
    prüft `api` und meldet eine zu alte Firmware verständlich.
 2. **Zugangsschutz:** Ein Token (32 Zeichen, zufällig) schützt alle **schreibenden** Anfragen, sobald er eingeschaltet
    ist. Ab Werk ist er aus, damit bestehende Installationen weiterlaufen. Die Web-App zeigt ihn unter
-   Einstellungen → Home Assistant; die Integration fragt ihn bei der Einrichtung ab.
-   *Offen:* Sollen auch lesende Anfragen geschützt werden?
+   Einstellungen → Home Assistant; die Integration fragt ihn bei der Einrichtung ab. Lesen bleibt im Heimnetz offen
+   (Entscheidung 15.12.).
 3. **Erkennen im Netz:** mDNS-Dienst `_opencatfeed._tcp` mit `id`, `variant` und `api` im TXT-Eintrag. Home
    Assistant findet den Napf-Hub darüber von selbst (Zeroconf).
 4. **Änderungen ohne ständiges Abfragen:** Die Integration fragt `GET /api/state` alle 10 s und lädt den Rest nur, wenn
@@ -75,15 +78,15 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
    RAM, und RAM ist bei Milow knapp.
 5. **Neu:** `POST /api/learn` (Chip anlernen), `POST /api/wifi/reset` (nur mit Token).
 
-## 5. HACS-Integration `opencatfeed`
+## 5. HACS-Integration „OpenPetFeed“ (`openpetfeed`)
 
-- Eigenes öffentliches Repo auf GitHub (HACS verlangt GitHub), z. B. `ElektroGandhi/hass-opencatfeed`. Gitea spiegelt.
+- Eigenes öffentliches Repo auf GitHub (HACS verlangt GitHub): `ElektroGandhi/hass-openpetfeed`. Gitea spiegelt.
 - Aufbau nach den Regeln von Home Assistant: Einrichtung per Klick (Config Flow), Zeroconf-Erkennung, manuelle IP als
   Ausweg, ein DataUpdateCoordinator, Übersetzungen Deutsch und Englisch, Diagnose-Daten ohne Token.
 - **Geräte und Entitäten** wie heute bei MQTT: je Napf (Gewichte, Ziele, Klappe, Batterie, Kalorien heute) und je
   Tier (Gewicht, Idealgewicht, Tagesziel, Klo, Medikamente, Profil).
-- **Aktionen:** `opencatfeed.tare`, `opencatfeed.set_target`, `opencatfeed.fill_target` (an/aus, Dose),
-  `opencatfeed.med_given`, `opencatfeed.litter_visit`, `opencatfeed.diary_note`.
+- **Aktionen:** `openpetfeed.tare`, `openpetfeed.set_target`, `openpetfeed.fill_target` (an/aus, Dose),
+  `openpetfeed.med_given`, `openpetfeed.litter_visit`, `openpetfeed.diary_note`.
 - **Klo-Anbindung eingebaut:** In den Optionen wählt man je Tier die Entitäten eines Katzenklos („letzte Benutzung“,
   „Gewicht“, optional „Aufenthaltszeit“). Die Integration schickt Besuche und nachgelieferte Gewichte an den Napf-Hub.
   Das ersetzt die Automation, die heute bei Milow läuft, und funktioniert mit jedem Klo, das solche Sensoren hat,
@@ -98,13 +101,10 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
 |---|---|---|
 | 1 | API v1: `/api/info`, Token, mDNS `_opencatfeed._tcp`, `/api/learn`, `/api/wifi/reset` | Firmware 1.12, App 3.7 |
 | 2 | Light C6: `APP_HEADLESS`, BOOT-Taste, LED, Chip anlernen in der App, Speicher messen | erste Light-Firmware |
-| 3 | Light C5: Bau, Funktest am echten Napf (5 GHz WLAN + 802.15.4) | Light C5 |
-| 4 | HACS-Integration: Grundgerüst, Entitäten, Aktionen, Klo-Anbindung, Tests | `hass-opencatfeed` 0.1 |
+| 3 | Light C5: Bau; Funktest am echten Napf (5 GHz WLAN + 802.15.4), sobald ein Board da ist – bis dahin „ungeprüft“ | Light C5 |
+| 4 | HACS-Integration: Grundgerüst, Entitäten, Aktionen, Klo-Anbindung, Tests | `hass-openpetfeed` 0.1 |
 | 5 | README: „Light bauen“ (Board kaufen, flashen, einrichten), HACS-Anleitung | Doku |
 
 ## 7. Offene Fragen
 
-1. Liegt ein ESP32-C5-Board zum Testen vor? Ohne Board bleibt der C5-Bau ungeprüft.
-2. Soll der Token auch lesende Anfragen schützen?
-3. Name der Integration in HACS: „OpenCatFeed“ (wie das Projekt) oder „OpenPetFeed“ (wie der GitHub-Spiegel)?
-4. Bleibt Milow als Bezugstier im Code (Standardname), oder wird Light neutral („Tier 1“)?
+Keine mehr (geklärt am 15.12., siehe oben). Neu entsteht nur: Wann kommt ein ESP32-C5-Board für den Funktest?
