@@ -3,6 +3,16 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.8.0 – 2026-12-15
+Firmware unverändert (1.12.1). **Home-Assistant-Integration „OpenPetFeed“ (HACS)** im selben Repo.
+- `custom_components/openpetfeed` + `hacs.json`: Einrichtung per Klick (DHCP `opencatfeed*` oder IP, Zugangsschlüssel
+  bei aktivem Zugangsschutz), Sensoren je Napf und Tier, Knöpfe *Waage auf null* und *Medikament gegeben*, Aktionen
+  `tare`, `set_target`, `fill_target`, `med_given`, `litter_visit`, Diagnose ohne Schlüssel, Deutsch und Englisch.
+- **Katzenklo-Anbindung als Option** je Tier: Besuch beim Wechsel von „letzte Benutzung“ (mit Dauer und Gewicht, wenn
+  frisch), ein später nachgeliefertes Gewicht als `{"visit": false}` – wie die bisherige Automation, für jedes Klo.
+- Tests gegen Home Assistant (`tools/hass/test.sh`, in `run_tests.sh`, wenn die Testumgebung da ist); GitHub-CI prüft
+  zusätzlich mit hassfest und der HACS-Prüfung.
+
 ## 3.7.1 – 2026-12-15
 Firmware 1.12.1 (per WLAN installierbar).
 - **Traurige/wütende Augen:** „leer“ heißt jetzt **unter 5 g** (an der Schale kleben Reste, ein verschobener Napf zeigt

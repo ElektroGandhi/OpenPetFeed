@@ -6,12 +6,12 @@
 The smart part for the SurePet Feeder Connect – no cloud, no €100 hub, with an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-3.7.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/version-3.8.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/status-prototype%2C%20runs%20for%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/cloud-none-2fa592">
-<img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
+<img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-HACS%20%7C%20MQTT-41BDF5">
 <img alt="3D printing" src="https://img.shields.io/badge/3D%20print-4%20colours%2C%20Bambu%20P1S-7a4a23">
 <img alt="License" src="https://img.shields.io/badge/license-MIT%20%2B%20CC%20BY--SA-blue">
 </p>
@@ -73,7 +73,7 @@ Rendered with the actual firmware code.</sub></p>
 | 📟 **Display without the app** | Grams, target weight, tare, pairing and **learning a chip** all work on the display: the next chip at the feeder belongs to animal 1. Which chips open the lid, the feeder learns itself with its own button. With the "App" switch off, the hub has no Wi-Fi at all. |
 | 🔒 **Display lock** | Children's hands and paws change nothing: the menu opens only after holding 5 s, a countdown shows it. Swiping over the eyes switches the feeder and shows the name. |
 | 🔌 **No cloud** | No account, no original hub, no internet needed. Everything stays in your own Wi-Fi. |
-| 🏠 **Home Assistant** | Optional via MQTT discovery: weights, last meal, meal duration, lid, animal at the bowl, calories, tare, target weight, dose due, litter box visits – one device per feeder and per animal. Home Assistant can send every litter box visit (weight, duration, urine or faeces). |
+| 🏠 **Home Assistant** | Own integration **OpenPetFeed** via HACS (no MQTT broker, litter box forwarding built in, [see below](#home-assistant)) – or via MQTT discovery: weights, last meal, meal duration, lid, animal at the bowl, calories, tare, target weight, dose due, litter box visits – one device per feeder and per animal. Home Assistant can send every litter box visit (weight, duration, urine or faeces). |
 | ⚖️ **Tare & target weight** | On the display or in the app, with a confirmation step – so nobody changes something by accident. |
 | 🌙 **Night mode** | Display off at night, a tap wakes it. Adjustable brightness. |
 | 🐾 **Who was it?** | The feeder reports the microchip. Assign it to your animal in the app – visits of strange animals are then left out. |
@@ -160,6 +160,25 @@ behind the gear. All display pictures come from the simulator running the real U
 - ❓ Target weight and lid close delay are sent (since 1.10.0 also automatically from the daily goal); whether the feeder and its LEDs react has not been tested.
 
 Details (German): [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
+
+## Home Assistant
+
+Two ways, one is enough (both together give doubled devices):
+
+**Integration "OpenPetFeed" (HACS, recommended):** HACS → Integrations → ⋮ → Custom repositories →
+`https://github.com/ElektroGandhi/OpenPetFeed`, type *Integration* → install **OpenPetFeed**, restart Home Assistant.
+The hub shows up as discovered (DHCP), or *Add integration* → OpenPetFeed → IP. If access protection is on in the app,
+enter the key.
+- Per feeder: bowls, target weights, fill target now, battery, lid, connection; button *Tare*.
+- Per animal: weight, ideal weight, eaten today, meals, calories today, daily goal, last meal, next dose, medication
+  due; button *Medication given*.
+- **Litter box:** *Configure* → per animal the entities of your litter box (last use, weight, stay time). Every visit
+  and a weight that arrives later go to the hub. Delete an own automation for this.
+- Actions: `openpetfeed.tare`, `set_target`, `fill_target`, `med_given`, `litter_visit`.
+- Needs firmware 1.12.0 or newer. Code: `custom_components/openpetfeed`, tests: `tools/hass/test.sh`.
+
+**MQTT:** in the app under Settings → Home Assistant (MQTT) enter a broker; the devices appear via MQTT discovery
+(topics in [docs/API.md](docs/API.md)).
 
 ## Flashing the firmware
 

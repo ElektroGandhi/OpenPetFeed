@@ -24,6 +24,11 @@ run "Gesundheit (Klo, Medikamente)" sh tools/test_health.sh
 run "Tagebuch (SD-Karte)"           sh tools/test_diary.sh
 run "Speicherwächter"               sh tools/test_memwatch.sh
 run "MQTT / Home Assistant"          sh tools/test_mqtt_ha.sh
+if "${OCF_HA_PYTHON:-python3}" -c "import pytest_homeassistant_custom_component" 2>/dev/null; then
+    run "HA-Integration OpenPetFeed"     sh tools/hass/test.sh
+else
+    echo "HA-Integration OpenPetFeed        übersprungen (OCF_HA_PYTHON mit pytest-homeassistant-custom-component setzen)"
+fi
 if [ "$1" != schnell ]; then
     if [ -d managed_components/lvgl__lvgl/src ]; then
         run "Display-Simulator"          sh tools/display_sim/run.sh

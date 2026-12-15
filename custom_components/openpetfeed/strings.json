@@ -1,0 +1,188 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "OpenCatFeed",
+        "description": "IP address of the feeder hub. The key only if access protection is on in the app.",
+        "data": {
+          "host": "Host or IP",
+          "token": "Access key (optional)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "New access key",
+        "description": "The hub refuses changes. Enter the current key from the app.",
+        "data": {
+          "token": "Access key"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the feeder hub (check the IP and network)",
+      "too_old": "Firmware too old: OpenCatFeed 1.12.0 or newer needed",
+      "token_needed": "Access protection is on: enter the key (app → Settings → Zugangsschutz)",
+      "invalid_token": "Wrong key"
+    },
+    "abort": {
+      "already_configured": "This feeder hub is already set up",
+      "reauth_successful": "Key saved",
+      "cannot_connect": "Cannot reach the feeder hub (check the IP and network)",
+      "too_old": "Firmware too old: OpenCatFeed 1.12.0 or newer needed",
+      "token_needed": "Access protection is on: enter the key (app → Settings → Zugangsschutz)",
+      "invalid_token": "Wrong key"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Litter box",
+        "description": "Per animal ({pets}) the entities of a litter box: last use (timestamp), weight (kg, attribute end_time) and optionally the stay time (s). Each visit goes to the feeder hub, and so does a weight that arrives later. Remove an own automation for this, else every visit counts twice."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "bowl_left": {
+        "name": "Bowl left"
+      },
+      "bowl_right": {
+        "name": "Bowl right"
+      },
+      "target_left": {
+        "name": "Target left"
+      },
+      "target_right": {
+        "name": "Target right"
+      },
+      "fill_wet_now": {
+        "name": "Fill target wet now"
+      },
+      "fill_dry_now": {
+        "name": "Fill target dry now"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "weight": {
+        "name": "Weight"
+      },
+      "ideal_weight": {
+        "name": "Ideal weight"
+      },
+      "eaten_today": {
+        "name": "Eaten today"
+      },
+      "meals_today": {
+        "name": "Meals today"
+      },
+      "kcal_today": {
+        "name": "Calories today"
+      },
+      "daily_goal": {
+        "name": "Daily goal"
+      },
+      "last_meal": {
+        "name": "Last meal"
+      },
+      "next_dose": {
+        "name": "Next dose"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Feeder connected"
+      },
+      "lid": {
+        "name": "Lid"
+      },
+      "med_due": {
+        "name": "Medication due"
+      }
+    },
+    "button": {
+      "tare": {
+        "name": "Tare"
+      },
+      "med_given": {
+        "name": "Medication given"
+      }
+    }
+  },
+  "services": {
+    "tare": {
+      "name": "Tare",
+      "description": "Zeroes the feeder's scale (empty the bowls first).",
+      "fields": {
+        "device_id": {
+          "name": "Feeder",
+          "description": "The feeder"
+        }
+      }
+    },
+    "set_target": {
+      "name": "Target weight",
+      "description": "Target weight of a bowl (the feeder's LEDs show the fill level against it).",
+      "fields": {
+        "device_id": {
+          "name": "Feeder",
+          "description": "The feeder"
+        },
+        "bowl": {
+          "name": "Bowl",
+          "description": "left / right"
+        },
+        "grams": {
+          "name": "Grams",
+          "description": "0–500 g"
+        }
+      }
+    },
+    "fill_target": {
+      "name": "Fill target from the daily goal",
+      "description": "Switches the fill target on/off or sets the can weight.",
+      "fields": {
+        "device_id": {
+          "name": "Feeder",
+          "description": "The feeder"
+        },
+        "on": {
+          "name": "On",
+          "description": "Fill target on"
+        },
+        "can_g": {
+          "name": "Can (g)",
+          "description": "20–500 g"
+        }
+      }
+    },
+    "med_given": {
+      "name": "Medication given",
+      "description": "Records a dose for the animal.",
+      "fields": {
+        "device_id": {
+          "name": "Animal",
+          "description": "The animal"
+        }
+      }
+    },
+    "litter_visit": {
+      "name": "Litter box visit",
+      "description": "Records a litter box visit (now), optionally with weight and duration.",
+      "fields": {
+        "device_id": {
+          "name": "Animal",
+          "description": "The animal"
+        },
+        "weight_kg": {
+          "name": "Weight (kg)",
+          "description": "0–30 kg"
+        },
+        "secs": {
+          "name": "Duration (s)",
+          "description": "0–3600 s"
+        }
+      }
+    }
+  }
+}

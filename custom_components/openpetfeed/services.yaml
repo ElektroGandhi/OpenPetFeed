@@ -1,0 +1,56 @@
+tare:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: openpetfeed
+set_target:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: openpetfeed
+    bowl:
+      required: true
+      selector:
+        select:
+          options: ["left", "right"]
+    grams:
+      required: true
+      selector:
+        number: { min: 0, max: 500, unit_of_measurement: g }
+fill_target:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: openpetfeed
+    "on":
+      selector:
+        boolean:
+    can_g:
+      selector:
+        number: { min: 20, max: 500, unit_of_measurement: g }
+med_given:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: openpetfeed
+litter_visit:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: openpetfeed
+    weight_kg:
+      selector:
+        number: { min: 0, max: 30, step: 0.01, unit_of_measurement: kg }
+    secs:
+      selector:
+        number: { min: 0, max: 3600, unit_of_measurement: s }

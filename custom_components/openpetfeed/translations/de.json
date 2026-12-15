@@ -1,0 +1,188 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "OpenCatFeed",
+        "description": "IP-Adresse des Napf-Hubs. Den Schlüssel nur, wenn in der App der Zugangsschutz an ist.",
+        "data": {
+          "host": "Host oder IP",
+          "token": "Zugangsschlüssel (optional)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neuer Zugangsschlüssel",
+        "description": "Der Napf-Hub lehnt Änderungen ab. Den aktuellen Schlüssel aus der App eintragen.",
+        "data": {
+          "token": "Zugangsschlüssel"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Napf-Hub nicht erreichbar (IP prüfen, gleiches Netz?)",
+      "too_old": "Firmware zu alt: OpenCatFeed 1.12.0 oder neuer nötig",
+      "token_needed": "Der Zugangsschutz ist an: Schlüssel eintragen (App → Einstellungen → Zugangsschutz)",
+      "invalid_token": "Schlüssel falsch"
+    },
+    "abort": {
+      "already_configured": "Dieser Napf-Hub ist schon eingerichtet",
+      "reauth_successful": "Schlüssel gespeichert",
+      "cannot_connect": "Napf-Hub nicht erreichbar (IP prüfen, gleiches Netz?)",
+      "too_old": "Firmware zu alt: OpenCatFeed 1.12.0 oder neuer nötig",
+      "token_needed": "Der Zugangsschutz ist an: Schlüssel eintragen (App → Einstellungen → Zugangsschutz)",
+      "invalid_token": "Schlüssel falsch"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Katzenklo",
+        "description": "Je Tier ({pets}) die Entitäten eines Katzenklos: „letzte Benutzung“ (Zeitstempel), „Gewicht“ (kg, mit Attribut end_time) und optional „Aufenthaltszeit“ (s). Jeder Besuch geht an den Napf-Hub, ein später nachgeliefertes Gewicht ebenfalls. Eine eigene Automation dafür dann löschen, sonst zählt jeder Besuch doppelt."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "bowl_left": {
+        "name": "Schale links"
+      },
+      "bowl_right": {
+        "name": "Schale rechts"
+      },
+      "target_left": {
+        "name": "Zielgewicht links"
+      },
+      "target_right": {
+        "name": "Zielgewicht rechts"
+      },
+      "fill_wet_now": {
+        "name": "Füllziel nass jetzt"
+      },
+      "fill_dry_now": {
+        "name": "Füllziel trocken jetzt"
+      },
+      "battery": {
+        "name": "Batterie"
+      },
+      "weight": {
+        "name": "Gewicht"
+      },
+      "ideal_weight": {
+        "name": "Idealgewicht"
+      },
+      "eaten_today": {
+        "name": "Heute gefressen"
+      },
+      "meals_today": {
+        "name": "Mahlzeiten heute"
+      },
+      "kcal_today": {
+        "name": "Kalorien heute"
+      },
+      "daily_goal": {
+        "name": "Tagesziel"
+      },
+      "last_meal": {
+        "name": "Letzte Mahlzeit"
+      },
+      "next_dose": {
+        "name": "Nächste Gabe"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Napf verbunden"
+      },
+      "lid": {
+        "name": "Klappe"
+      },
+      "med_due": {
+        "name": "Medikament fällig"
+      }
+    },
+    "button": {
+      "tare": {
+        "name": "Waage auf null"
+      },
+      "med_given": {
+        "name": "Medikament gegeben"
+      }
+    }
+  },
+  "services": {
+    "tare": {
+      "name": "Waage auf null",
+      "description": "Stellt die Waage des Napfs auf null (Schalen vorher leeren).",
+      "fields": {
+        "device_id": {
+          "name": "Napf",
+          "description": "Der Napf"
+        }
+      }
+    },
+    "set_target": {
+      "name": "Zielgewicht",
+      "description": "Zielgewicht einer Schale (die LEDs am Napf zeigen den Füllstand daran).",
+      "fields": {
+        "device_id": {
+          "name": "Napf",
+          "description": "Der Napf"
+        },
+        "bowl": {
+          "name": "Schale",
+          "description": "left / right"
+        },
+        "grams": {
+          "name": "Gramm",
+          "description": "0–500 g"
+        }
+      }
+    },
+    "fill_target": {
+      "name": "Füllziel aus dem Tagesziel",
+      "description": "Schaltet das Füllziel ein/aus oder ändert das Dosengewicht.",
+      "fields": {
+        "device_id": {
+          "name": "Napf",
+          "description": "Der Napf"
+        },
+        "on": {
+          "name": "An",
+          "description": "Füllziel an"
+        },
+        "can_g": {
+          "name": "Dose (g)",
+          "description": "20–500 g"
+        }
+      }
+    },
+    "med_given": {
+      "name": "Medikament gegeben",
+      "description": "Trägt eine Gabe für das Tier ein.",
+      "fields": {
+        "device_id": {
+          "name": "Tier",
+          "description": "Das Tier"
+        }
+      }
+    },
+    "litter_visit": {
+      "name": "Klo-Besuch",
+      "description": "Trägt einen Klo-Besuch ein (jetzt), optional mit Gewicht und Dauer.",
+      "fields": {
+        "device_id": {
+          "name": "Tier",
+          "description": "Das Tier"
+        },
+        "weight_kg": {
+          "name": "Gewicht (kg)",
+          "description": "0–30 kg"
+        },
+        "secs": {
+          "name": "Dauer (s)",
+          "description": "0–3600 s"
+        }
+      }
+    }
+  }
+}

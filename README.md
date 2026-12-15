@@ -6,12 +6,12 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-3.7.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-3.8.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-Prototyp%2C%20l%C3%A4uft%20bei%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
 <img alt="Offline" src="https://img.shields.io/badge/Cloud-keine-2fa592">
-<img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5">
+<img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-HACS%20%7C%20MQTT-41BDF5">
 <img alt="3D-Druck" src="https://img.shields.io/badge/3D--Druck-4%20Farben%2C%20Bambu%20P1S-7a4a23">
 <img alt="Lizenz" src="https://img.shields.io/badge/Lizenz-MIT%20%2B%20CC%20BY--SA-blue">
 </p>
@@ -75,7 +75,7 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 | 📟 **Display auch ohne App** | Grammzahl, Zielgewicht, Tara, Koppeln und **Chip anlernen** gehen am Display: Der nächste Chip am Napf gehört Tier 1. Welche Chips die Klappe öffnen, lernt der Napf selbst mit seiner eigenen Taste. Steht der Schalter „App“ auf aus, hat der Hub gar kein WLAN. |
 | 🔒 **Display-Sperre** | Kinderhände und Pfoten verstellen nichts: Bedienen erst nach 5 s Drücken, ein Countdown zeigt es an. Wischen über die Augen wechselt den Napf und zeigt kurz den Namen. |
 | 🔌 **Keine Cloud** | Kein Konto, kein Original-Hub, kein Internet nötig. Alles bleibt im eigenen WLAN. |
-| 🏠 **Home Assistant** | Auf Wunsch per MQTT: Gewichte, letzte Mahlzeit, Fressdauer, Klappe, Tier am Napf, Kalorien, Tara, Zielgewicht, „Medikament fällig“, Klo-Besuche – je Napf und je Tier ein Gerät. Home Assistant kann jeden Klo-Besuch schicken (Gewicht, Dauer, Urin oder Kot). |
+| 🏠 **Home Assistant** | Eigene Integration **OpenPetFeed** über HACS (ohne MQTT-Broker, Katzenklo-Anbindung eingebaut, [siehe unten](#home-assistant)) – oder per MQTT: Gewichte, letzte Mahlzeit, Fressdauer, Klappe, Tier am Napf, Kalorien, Tara, Zielgewicht, „Medikament fällig“, Klo-Besuche – je Napf und je Tier ein Gerät. Home Assistant kann jeden Klo-Besuch schicken (Gewicht, Dauer, Urin oder Kot). |
 | ⚖️ **Tara & Zielgewicht** | Am Display oder in der App, mit Rückfrage – damit niemand aus Versehen etwas verstellt. |
 | 🌙 **Nachtruhe** | Display nachts aus, Antippen weckt. Helligkeit einstellbar. |
 | 🐾 **Wer war's?** | Der Napf meldet die Chipnummer. Ordne sie in der App deinem Tier zu – Besuche fremder Tiere zählen dann nicht mit. |
@@ -164,6 +164,25 @@ Display-Bilder stammen aus dem Simulator mit der echten Oberfläche.</sub></p>
 - ❓ Zielgewicht und Schließverzögerung werden gesendet (seit 1.10.0 auch automatisch aus dem Tagesziel); ob der Napf und seine LEDs darauf reagieren, ist noch nicht geprüft.
 
 Was wie geprüft ist und was als Nächstes kommt: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
+
+## Home Assistant
+
+Zwei Wege, einer reicht (beide zusammen ergeben doppelte Geräte):
+
+**Integration „OpenPetFeed“ (HACS, empfohlen):** HACS → Integrationen → ⋮ → Benutzerdefinierte Repositories →
+`https://github.com/ElektroGandhi/OpenPetFeed`, Typ *Integration* → **OpenPetFeed** installieren, Home Assistant neu
+starten. Der Napf-Hub erscheint unter Einstellungen → Geräte & Dienste als gefunden (DHCP), sonst *Integration
+hinzufügen* → OpenPetFeed → IP. Ist in der App der Zugangsschutz an, den Schlüssel eintragen.
+- Je Napf: Schalen, Zielgewichte, Füllziel jetzt, Batterie, Klappe, Verbindung; Knopf *Waage auf null*.
+- Je Tier: Gewicht, Idealgewicht, heute gefressen, Mahlzeiten, Kalorien heute, Tagesziel, letzte Mahlzeit, nächste Gabe,
+  Medikament fällig; Knopf *Medikament gegeben*.
+- **Katzenklo:** *Konfigurieren* → je Tier die Entitäten des Katzenklos (letzte Benutzung, Gewicht, Aufenthaltszeit).
+  Jeder Besuch und ein später nachgeliefertes Gewicht gehen an den Napf-Hub. Eine eigene Automation dafür dann löschen.
+- Aktionen: `openpetfeed.tare`, `set_target`, `fill_target`, `med_given`, `litter_visit`.
+- Braucht Firmware 1.12.0 oder neuer. Code: `custom_components/openpetfeed`, Tests: `tools/hass/test.sh`.
+
+**MQTT:** In der App unter Einstellungen → Home Assistant (MQTT) einen Broker eintragen; die Geräte erscheinen per
+MQTT-Discovery (Themen in [docs/API.md](docs/API.md)).
 
 ## Firmware flashen
 

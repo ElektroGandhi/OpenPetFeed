@@ -101,7 +101,8 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
 
 ## 5. HACS-Integration „OpenPetFeed“ (`openpetfeed`)
 
-- Eigenes öffentliches Repo auf GitHub (HACS verlangt GitHub): `ElektroGandhi/hass-openpetfeed`. Gitea spiegelt.
+- **Im selben Repo** wie die Firmware (Soeren, 15.12.): `custom_components/openpetfeed` und `hacs.json`; HACS nutzt den
+  GitHub-Spiegel `ElektroGandhi/OpenPetFeed`.
 - Aufbau nach den Regeln von Home Assistant: Einrichtung per Klick (Config Flow), Zeroconf-Erkennung, manuelle IP als
   Ausweg, ein DataUpdateCoordinator, Übersetzungen Deutsch und Englisch, Diagnose-Daten ohne Token.
 - **Geräte und Entitäten** wie heute bei MQTT: je Napf (Gewichte, Ziele, Klappe, Batterie, Kalorien heute) und je
@@ -123,7 +124,7 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
 | 1 | API v1: `/api/info`, Token, `/api/learn`, `/api/wifi/reset` (mDNS verworfen, DHCP-Erkennung) | Firmware 1.12, App 3.7 |
 | 2 | Light C6 – **offen für Beiträge** (Abschnitt 3.4) | PR von außen |
 | 3 | Light C5 – **offen für Beiträge** (Abschnitt 3.4) | PR von außen |
-| 4 | HACS-Integration: Grundgerüst, Entitäten, Aktionen, Klo-Anbindung, Tests | `hass-openpetfeed` 0.1 |
+| 4 | HACS-Integration: Grundgerüst, Entitäten, Aktionen, Klo-Anbindung, Tests | erledigt: 3.8.0 (15.12.2026) |
 | 5 | README: HACS-Anleitung; Hinweis „Light gesucht“ unter Mitmachen | Doku |
 
 Erledigt: Schritt 1 (3.7.0 / Firmware 1.12.0, 15.12.2026). Chip anlernen aus der App gibt es damit schon für Milow.

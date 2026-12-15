@@ -1,0 +1,19 @@
+{
+  "domain": "openpetfeed",
+  "name": "OpenPetFeed",
+  "codeowners": [
+    "@ElektroGandhi"
+  ],
+  "config_flow": true,
+  "dhcp": [
+    {
+      "hostname": "opencatfeed*"
+    }
+  ],
+  "documentation": "https://github.com/ElektroGandhi/OpenPetFeed#home-assistant",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/ElektroGandhi/OpenPetFeed/issues",
+  "requirements": [],
+  "version": "3.8.0"
+}
