@@ -29,6 +29,7 @@
 #include "esp_random.h"
 #include "ui_hub.h"
 #include "fill.h"
+#include "lang.h"
 #include "store2.h"
 #include "nvs.h"
 void web_health_register(httpd_handle_t srv);
@@ -567,6 +568,7 @@ static esp_err_t send_settings(httpd_req_t *req)
     cJSON_AddBoolToObject(j, "med_on", settings_med_on());   // since 1.7.0 (nvs2)
     cJSON_AddBoolToObject(j, "app_on", net_app_on());
     cJSON_AddBoolToObject(j, "display_flip", ui_hub_flipped());   // since 1.10.1
+    cJSON_AddStringToObject(j, "lang", lang_code());               // since 1.13.0: display + MQTT names
     return send_json(req, j);
 }
 
@@ -590,6 +592,8 @@ static esp_err_t h_settings_set(httpd_req_t *req)
         get_bool(in, "kcal_on", &s.kcal_on);
         cJSON *df = cJSON_GetObjectItem(in, "display_flip");
         if (cJSON_IsBool(df)) ui_hub_set_flipped(cJSON_IsTrue(df));
+        cJSON *lg = cJSON_GetObjectItem(in, "lang");   // since 1.13.0: stored, applied by a restart
+        if (cJSON_IsString(lg) && strcmp(lg->valuestring, lang_code()) && lang_set_code(lg->valuestring)) ota_restart_soon();
         cJSON *mo = cJSON_GetObjectItem(in, "med_on");
         if (cJSON_IsBool(mo)) settings_set_med_on(cJSON_IsTrue(mo));
         settings_set(&s);
@@ -610,7 +614,7 @@ static esp_err_t h_storage(httpd_req_t *req)
     cJSON_AddBoolToObject(j, "sd", si.mounted);
     cJSON_AddNumberToObject(j, "sd_total_mb", (double)(si.total_bytes / (1024 * 1024)));
     cJSON_AddNumberToObject(j, "sd_free_mb", (double)(si.free_bytes / (1024 * 1024)));
-    cJSON_AddStringToObject(j, "sd_error", si.error);
+    cJSON_AddStringToObject(j, "sd_error", T(si.error));
     cJSON_AddBoolToObject(j, "archive_on", si.archive_on);
     cJSON_AddBoolToObject(j, "archive_active", si.archive_active);
     cJSON_AddNumberToObject(j, "archived", si.archived);
@@ -623,11 +627,12 @@ static esp_err_t h_storage(httpd_req_t *req)
     cJSON_AddNumberToObject(j, "heap_min", (double)esp_get_minimum_free_heap_size());
     cJSON_AddNumberToObject(j, "heap_block", (double)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
     {   // why the board started last (since 1.8.0): a hang or crash shows up here after the restart
-        static const char *const R[] = {"unbekannt", "Strom an", "extern", "Software", "Absturz", "Interrupt-Watchdog",
-                                        "Task-Watchdog (Haenger)", "Watchdog", "Tiefschlaf", "Unterspannung", "SDIO"};
+        static const char *const R[] = {N_("unbekannt"), N_("Strom an"), N_("extern"), N_("Software"), N_("Absturz"),
+                                        N_("Interrupt-Watchdog"), N_("Task-Watchdog (Haenger)"), N_("Watchdog"),
+                                        N_("Tiefschlaf"), N_("Unterspannung"), N_("SDIO")};
         const esp_reset_reason_t r = esp_reset_reason();
         const char *g = guard_reset_note();   // since 1.10.0: the guard restarted the board and says why
-        cJSON_AddStringToObject(j, "reset", g[0] ? g : (unsigned)r < sizeof R / sizeof R[0] ? R[r] : "anderer");
+        cJSON_AddStringToObject(j, "reset", g[0] ? g : T((unsigned)r < sizeof R / sizeof R[0] ? R[r] : N_("anderer")));
         cJSON_AddNumberToObject(j, "uptime_s", (double)(esp_timer_get_time() / 1000000));
         {   // since 1.12.0: Wi-Fi link (15.12.2026: connections took 3 s or failed - with 1.11.0 as well)
             int8_t rssi;

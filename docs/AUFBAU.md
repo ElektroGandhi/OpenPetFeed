@@ -16,8 +16,8 @@ Zeitbedarf: ca. 14 h Druck (vier Platten, die längste 10,5 h), 1 h Löten und Z
 
 ## 2. Firmware aufspielen
 Am einfachsten **vor** dem Zusammenbau: Board per USB-C an den Rechner.
-- **Fertige Firmware:** siehe [../README.md](../README.md#firmware-flashen) (eine Datei für die Erstinstallation).
-- **Selbst bauen:** siehe [../README.md](../README.md#für-bastler).
+- **Fertige Firmware:** siehe [../README.de.md](../README.de.md#firmware-flashen) (eine Datei für die Erstinstallation).
+- **Selbst bauen:** siehe [../README.de.md](../README.de.md#für-bastler).
 
 Beim ersten Flashen immer die **Partitionstabelle mitflashen**. Danach gehen Updates ohne Kabel: per WLAN aus der
 Web-App oder als Datei auf der SD-Karte. Kopplung, WLAN und Verlauf bleiben dabei erhalten.

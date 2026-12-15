@@ -3,6 +3,24 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.9.0 – 2026-12-16
+Firmware 1.13.0. **German and English.** From this version on, changelog entries are written in English; older
+entries stay German.
+- **Language switch:** Settings → Language (Sprache) in the app. German stays the default. The app switches at once;
+  the display and the Home Assistant names (MQTT) follow after a restart the hub does by itself (~20 s). Topics and
+  `unique_id`s stay the same, so Home Assistant only renames the entities. API: `lang` in `/api/settings`.
+- **Translations are tables:** web app `I18N` in `web/index.html`, firmware `main/lang_<code>.c`, the German text is
+  the key. More languages are welcome, see CONTRIBUTING → Translations. Checks: `tools/check_i18n.py` (firmware),
+  `tools/check_i18n_web.mjs` (app), an English MQTT run that may only change names, and `test_sprache.mjs`
+  (31 views without German text).
+- **Repo in English:** README (German in `README.de.md`), CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, LICENSES and the
+  case README. `docs/` stay German.
+- **Status corrected:** the feeder LEDs follow the target weight (tested on the real feeder); the integration
+  OpenPetFeed is the third way to Home Assistant, tested on the PC, not yet installed with the real board. SECURITY
+  and README mention the optional access key instead of "no login".
+- Small fixes: "1 Mahlzeit" and "1 Jahr" instead of plurals; the age unit in Home Assistant follows the language.
+  Web app: +18 KB gzipped.
+
 ## 3.8.1 – 2026-12-15
 - `LICENSE` ist jetzt der reine MIT-Text; welcher Teil des Repos unter welcher Lizenz steht, steht in `LICENSES.md`
   (vorher am Ende von `LICENSE`). Damit erkennt GitHub die Lizenz, und die HACS-Prüfung besteht. An der Lizenzierung

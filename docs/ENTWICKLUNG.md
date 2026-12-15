@@ -49,8 +49,9 @@
 > ab und zu, ohne Fahrplan. Das Gehäuse ist ein erster Entwurf: gesteckt, aber die Halterungen passen nicht gut und
 > brechen schnell (mit Kleber hält es); eine Nachentwicklung ist nicht geplant. Die Liste unten sammelt offene Prüfungen und Ideen, sie ist **kein Fahrplan**.
 
-0. Firmware 1.10.0 (3.4.0): Füllziel aus dem Tagesziel (Nass eine Dose, Trocken der Rest), Web-Wächter. Offen: reagiert
-   der Napf (LEDs) auf das Zielgewicht? Web-Wächter am 05.12. am Fehlerfall geprüft (Neustart nach 102 s, Grund in
+0. Firmware 1.10.0 (3.4.0): Füllziel aus dem Tagesziel (Nass eine Dose, Trocken der Rest), Web-Wächter. Die LEDs am Napf
+   folgen dem Zielgewicht (am echten Napf geprüft, Dezember 2026). Offen: die Integration OpenPetFeed (3.8.0) mit dem
+   echten Board installieren und dabei die Klo-Automation ablösen. Web-Wächter am 05.12. am Fehlerfall geprüft (Neustart nach 102 s, Grund in
    `reset`). 1.10.1: Display drehen aus der App.
    Davor 1.9.0 (3.3.0): Tier-Seite zum Anschauen, Einstellungen unter „Bearbeiten“, Gewicht automatisch vom
    Katzenklo (je Tier abschaltbar). Davor 1.8.1 (3.2.0) auf dem Board (04.12.2026, per WLAN, nach 5 min stabil, 50 KB

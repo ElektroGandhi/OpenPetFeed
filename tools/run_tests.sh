@@ -11,6 +11,7 @@ run() {
 }
 run "Funkprotokoll (Sure-Petcare-Napf)" python3 tools/test_surepet.py
 run "Doku (Links, Zahlen, Geheimnisse)" python3 tools/check_docs.py
+run "Übersetzungen Firmware"       python3 tools/check_i18n.py
 if [ "$1" = ci ]; then
     echo "nur lokal (brauchen gcc, ESP-IDF, LVGL, Chromium): Statistik, Kalorien, Name/Foto/Chip-Speicher, Tiere, Gesundheit, Tagebuch, Speicherwächter, MQTT, Display-Simulator, Web-App"
     echo "---"; echo "$n Tests, $fail fehlgeschlagen"

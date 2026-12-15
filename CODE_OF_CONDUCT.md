@@ -1,11 +1,11 @@
-# Verhaltenskodex
+# Code of Conduct
 
-Wir wollen ein freundliches Projekt für Katzenmenschen und Bastler sein.
+We want to be a friendly project for cat people and tinkerers.
 
-- Respektvoll bleiben, auch bei Kritik. Es geht um die Sache.
-- Fragen sind willkommen, auch „dumme“. Niemand wurde mit Löten geboren.
-- Keine Beleidigungen, Belästigung, Hetze oder persönlichen Angriffe.
-- Fremde Daten (Fotos, WLAN-Namen, Chipnummern) nicht ungefragt veröffentlichen.
+- Stay respectful, also when you criticize. Focus on the matter.
+- Questions are welcome, including "stupid" ones. Nobody was born knowing how to solder.
+- No insults, harassment, hate speech or personal attacks.
+- Do not publish other people's data (photos, Wi-Fi names, microchip numbers) without asking.
 
-Verstöße melden an den Betreiber (GitHub-Profil `ElektroGandhi`). Wer sich nicht daran hält, wird aus Diskussionen
-ausgeschlossen. Der Text lehnt sich an den [Contributor Covenant 2.1](https://www.contributor-covenant.org/de/version/2/1/code_of_conduct/) an.
+Report violations to the maintainer (GitHub profile `ElektroGandhi`). Anyone who does not follow these rules will be
+excluded from discussions. This text is based on the [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).

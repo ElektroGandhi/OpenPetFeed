@@ -12,7 +12,8 @@ STATE0 = {'paired': True, 'online': True, 'decoded': True, 'need_restart': False
           'left_g': 32.0, 'right_g': 18.5, 'target_l': 40, 'target_r': 40, 'lid_open': False,
           'close_delay': 'normal', 'tare_acks': 0, 'version': '1.0.0'}
 SETTINGS = {'display_flip': False, 'brightness': 80, 'night_on': False, 'night_from': '22:00', 'night_to': '06:30', 'wet_l': False, 'wet_r': False,
-            'sd_archive': False, 'ota_allowed': True, 'kcal_on': False, 'med_on': False, 'app_on': True}
+            'sd_archive': False, 'ota_allowed': True, 'kcal_on': False, 'med_on': False, 'app_on': True,
+            'lang': 'de'}   # since 1.13: 'de' or 'en' (the real board restarts after a change; the mock does not)
 STORAGE = {'sd': True, 'sd_total_mb': 7600, 'sd_free_mb': 7480, 'sd_error': '', 'archive_on': False, 'archive_active': False,
            'archived': 0, 'pending': 0, 'flash_records': 120, 'flash_capacity': 32640, 'version': '1.2.0', 'build': 'b1'}
 board = {'v': 0, 'log': [], 'down': False, 'pairing': 0, 'forgot': []}
@@ -450,7 +451,10 @@ class H(http.server.BaseHTTPRequestHandler):
             if not SETTINGS['ota_allowed']: return self.send(200, {'ok': False, 'error': 'Updates ueber WLAN sind ausgeschaltet'})
             if len(body) < 1024 or body[0] != 0xE9: return self.send(200, {'ok': False, 'error': 'keine Firmware-Datei'})
             STORAGE['build'] = 'b2'; STORAGE['version'] = '1.2.1'; board['log'].append('update'); return self.send(200, {'ok': True, 'error': ''})
-        if p == '/api/settings': SETTINGS.update(json.loads(body or b'{}')); return self.send(200, SETTINGS)
+        if p == '/api/settings':
+            patch = json.loads(body or b'{}')
+            if 'lang' in patch and patch['lang'] not in ('de', 'en'): return self.send(400, {'error': 'lang'})
+            SETTINGS.update(patch); return self.send(200, SETTINGS)
         if p == '/api/pair': board['pairing'] = 120; board['log'].append('pair'); return self.send(200, {'ok': True, 'pairing': 120})
         if p == '/api/forget':   # unpair: its food goes, animals and history stay
             d = json.loads(body or b'{}').get('dev')

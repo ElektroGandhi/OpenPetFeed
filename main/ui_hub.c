@@ -12,6 +12,7 @@
 #include "fill.h"
 void web_token_clear(void);   // web.c (web_util.h needs cJSON, the display simulator has none)
 #include "pets.h"
+#include "lang.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -32,6 +33,7 @@ void web_token_clear(void);   // web.c (web_util.h needs cJSON, the display simu
 #include "catinfo.h"
 #include "pets.h"
 #include <math.h>
+#include <stdarg.h>
 #include <stdlib.h>
 
 // ---------------------------------------------------------------- palette
@@ -50,9 +52,23 @@ void web_token_clear(void);   // web.c (web_util.h needs cJSON, the display simu
 #define C_LEFT     C_ACCENT
 #define C_RIGHT    C_WARM
 
+// Symbol + translated text for labels and toasts (lv_label_set_text copies, so a rotating buffer is enough)
+static const char *symf(const char *sym, const char *fmt, ...)
+{
+    static char buf[4][160];
+    static int i;
+    char *b = buf[i = (i + 1) & 3];
+    int o = snprintf(b, sizeof buf[0], "%s", sym);
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(b + o, sizeof buf[0] - o, fmt, ap);
+    va_end(ap);
+    return b;
+}
+
 #define TARGET_MAX 500   // grams, same limit as the web API and Home Assistant
-#define TARA_IDLE  LV_SYMBOL_REFRESH "\nTara"
-#define TARA_ASK   "Napf leer?\nNochmal\ntippen"
+#define TARA_IDLE  symf(LV_SYMBOL_REFRESH, "\n%s", T("Tara"))
+#define TARA_ASK   T("Napf leer?\nNochmal\ntippen")
 
 
 #define W 320
@@ -255,10 +271,10 @@ static void fmt_ago(char *buf, size_t n, int64_t t_us)
 {
     if (!t_us) { snprintf(buf, n, "-"); return; }
     int64_t s = (esp_timer_get_time() - t_us) / 1000000;
-    if (s < 60) snprintf(buf, n, "gerade eben");
-    else if (s < 3600) snprintf(buf, n, "vor %d min", (int)(s / 60));
-    else if (s < 48 * 3600) snprintf(buf, n, "vor %d h", (int)(s / 3600));
-    else snprintf(buf, n, "vor %d Tagen", (int)(s / 86400));
+    if (s < 60) snprintf(buf, n, "%s", T("gerade eben"));
+    else if (s < 3600) snprintf(buf, n, T("vor %d min"), (int)(s / 60));
+    else if (s < 48 * 3600) snprintf(buf, n, T("vor %d h"), (int)(s / 3600));
+    else snprintf(buf, n, T("vor %d Tagen"), (int)(s / 86400));
 }
 
 // ---------------------------------------------------------------- events
@@ -268,11 +284,11 @@ static bool commands_ready(void)
 {
     hub_dev_info_t d;
     if (!hub_get_dev(s_sel, &d)) {
-        toast("Kein Napf gekoppelt");
+        toast(T("Kein Napf gekoppelt"));
         return false;
     }
     if (!d.decoded) {
-        toast("Erst Klappe auf/zu");
+        toast(T("Erst Klappe auf/zu"));
         return false;
     }
     return true;
@@ -289,7 +305,7 @@ static void on_tara(lv_event_t *e)
             s_tara_sent_at = now;            // progress shown by refresh_tara()
             s_tara_acked = false;
         } else {
-            toast("Kein Napf gekoppelt");
+            toast(T("Kein Napf gekoppelt"));
             lv_label_set_text(s_lbl_tara, TARA_IDLE);
         }
     } else {                                  // first tap: arm
@@ -347,10 +363,10 @@ static void on_send_target(lv_event_t *e)
     int g = lv_arc_get_value(s_knob);
     if (hub_cmd_target(s_sel, s_target_bowl, (float)g)) {
         char b[40];
-        snprintf(b, sizeof b, "Ziel %s: %d g", s_target_bowl ? "rechts" : "links", g);
+        snprintf(b, sizeof b, T("Ziel %s: %d g"), s_target_bowl ? T("rechts") : T("links"), g);
         toast(b);
     } else {
-        toast("Kein Napf gekoppelt");
+        toast(T("Kein Napf gekoppelt"));
     }
 }
 
@@ -365,18 +381,18 @@ static void on_no_target(lv_event_t *e)
     int64_t now = esp_timer_get_time();
     if (now < s_notarget_armed_until) {
         s_notarget_armed_until = 0;
-        lv_label_set_text(s_lbl_notarget, "Ohne Ziel");
+        lv_label_set_text(s_lbl_notarget, T("Ohne Ziel"));
         lv_obj_set_style_bg_color(s_btn_notarget, lv_color_hex(C_BTN), 0);
         lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_TEXT), 0);
         lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_TEXT), 0);
         if (hub_cmd_target(s_sel, s_target_bowl, 0)) {
-            toast(s_target_bowl ? "Ziel rechts entfernt" : "Ziel links entfernt");
+            toast(s_target_bowl ? T("Ziel rechts entfernt") : T("Ziel links entfernt"));
             seg_update();
         }
-        else toast("Kein Napf gekoppelt");
+        else toast(T("Kein Napf gekoppelt"));
     } else {
         s_notarget_armed_until = now + 3000000;
-        lv_label_set_text(s_lbl_notarget, "Sicher?");
+        lv_label_set_text(s_lbl_notarget, T("Sicher?"));
         lv_obj_set_style_bg_color(s_btn_notarget, lv_color_hex(C_WARN), 0);
         lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_BG), 0);
     }
@@ -387,12 +403,12 @@ static void on_pair(lv_event_t *e) { hub_pairing_open(120); }
 static void on_forget(lv_event_t *e)
 {
     if (lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED) {   // protect against an accidental tap
-        toast("Zum Entkoppeln\nlange druecken");
+        toast(T("Zum Entkoppeln\nlange druecken"));
         return;
     }
     hub_forget(s_sel);   // only the shown feeder; its history and the animals stay
     pets_food_clear(s_sel);
-    toast("Napf entkoppelt");
+    toast(T("Napf entkoppelt"));
 }
 
 static int current_tile(void);
@@ -450,8 +466,8 @@ static lv_obj_t *bowl_card(lv_obj_t *p, int x, const char *name, uint32_t color,
 
 static void build_page_bowl(lv_obj_t *p)
 {
-    s_card_l = bowl_card(p, 6, "Links", C_LEFT, &s_lbl_l, &s_lbl_tl, &s_bar_l, &s_cap_l);
-    s_card_r = bowl_card(p, 163, "Rechts", C_RIGHT, &s_lbl_r, &s_lbl_tr, &s_bar_r, NULL);
+    s_card_l = bowl_card(p, 6, T(T("Links")), C_LEFT, &s_lbl_l, &s_lbl_tl, &s_bar_l, &s_cap_l);
+    s_card_r = bowl_card(p, 163, T("Rechts"), C_RIGHT, &s_lbl_r, &s_lbl_tr, &s_bar_r, NULL);
 
     s_chip_lid = lv_obj_create(p);
     lv_obj_set_pos(s_chip_lid, 6, 102);
@@ -460,7 +476,7 @@ static void build_page_bowl(lv_obj_t *p)
     lv_obj_set_style_border_width(s_chip_lid, 0, 0);
     lv_obj_set_style_pad_all(s_chip_lid, 0, 0);
     lv_obj_clear_flag(s_chip_lid, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
-    s_lbl_lid = label(s_chip_lid, &lv_font_montserrat_20, C_TEXT, "Kein Napf");
+    s_lbl_lid = label(s_chip_lid, &lv_font_montserrat_20, C_TEXT, T("Kein Napf"));
     lv_obj_center(s_lbl_lid);
 }
 
@@ -474,9 +490,9 @@ static void build_page_target(lv_obj_t *p)
     lv_obj_center(s_lbl_tara);
     lv_obj_add_event_cb(s_btn_tara, on_tara, LV_EVENT_CLICKED, NULL);
 
-    s_seg_l = button(p, 116, 0, 97, 34, C_LEFT, "Links", NULL);
+    s_seg_l = button(p, 116, 0, 97, 34, C_LEFT, T(T("Links")), NULL);
     lv_obj_add_event_cb(s_seg_l, on_seg, LV_EVENT_CLICKED, (void *)0);
-    s_seg_r = button(p, 217, 0, 97, 34, C_BTN, "Rechts", NULL);
+    s_seg_r = button(p, 217, 0, 97, 34, C_BTN, T("Rechts"), NULL);
     lv_obj_add_event_cb(s_seg_r, on_seg, LV_EVENT_CLICKED, (void *)1);
 
     // Value only changes via -/+ (a draggable control changed by accident while swiping).
@@ -501,15 +517,15 @@ static void build_page_target(lv_obj_t *p)
     lv_obj_set_width(s_lbl_knob, 102);
     lv_obj_set_style_text_align(s_lbl_knob, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(s_lbl_knob, 164, 40);
-    lv_obj_t *unit = label(p, &lv_font_montserrat_14, C_MUTED, "Gramm");
+    lv_obj_t *unit = label(p, &lv_font_montserrat_14, C_MUTED, T("Gramm"));
     lv_obj_set_width(unit, 102);
     lv_obj_set_style_text_align(unit, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(unit, 164, 80);
 
-    s_btn_send = button(p, 116, 98, 124, 36, C_LEFT, LV_SYMBOL_UPLOAD " Senden", NULL);
+    s_btn_send = button(p, 116, 98, 124, 36, C_LEFT, symf(LV_SYMBOL_UPLOAD, " %s", T("Senden")), NULL);
     lv_obj_add_event_cb(s_btn_send, on_send_target, LV_EVENT_CLICKED, NULL);
 
-    s_btn_notarget = button(p, 244, 98, 70, 36, C_BTN, "Ohne Ziel", &s_lbl_notarget);   // see on_no_target
+    s_btn_notarget = button(p, 244, 98, 70, 36, C_BTN, T("Ohne Ziel"), &s_lbl_notarget);   // see on_no_target
     lv_obj_set_style_text_font(s_lbl_notarget, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(s_lbl_notarget, lv_color_hex(C_TEXT), 0);
     lv_obj_add_event_cb(s_btn_notarget, on_no_target, LV_EVENT_CLICKED, NULL);
@@ -584,15 +600,15 @@ static const char *fw_version(void) { return esp_app_get_description()->version;
 static void on_wifi_setup(lv_event_t *e)
 {
     if (!net_app_on()) {
-        toast("Erst App einschalten");
+        toast(T("Erst App einschalten"));
         return;
     }
     if (net_setup_active()) {
-        toast("WLAN-Setup beendet");
+        toast(T("WLAN-Setup beendet"));
         net_setup_end();
         return;
     }
-    toast("WLAN-Setup startet ...");
+    toast(T("WLAN-Setup startet ..."));
     web_token_clear();   // since 1.12.0: a lost access token is reset at the device itself
     lv_refr_now(NULL);
     net_open_setup_and_restart();
@@ -638,9 +654,9 @@ static void on_learn(lv_event_t *e)
     if (hub_learn_remaining() > 0) {   // second tap: stop
         hub_learn_start(0);
         s_learning = false;
-        toast("Anlernen gestoppt");
+        toast(T("Anlernen gestoppt"));
     } else if (!hub_dev_count()) {
-        toast("Kein Napf gekoppelt");
+        toast(T("Kein Napf gekoppelt"));
         return;
     } else {
         learn_begin();
@@ -668,19 +684,19 @@ static void refresh_learn(void)
         if (evt || fresh) {             // the event also covers the same chip learned again
             s_learning = false;
             s_learned_until = now + (int64_t)LEARNED_MS * 1000;
-            if (current_tile() != HUB_TILE) toast(LV_SYMBOL_OK " Chip gelernt");
+            if (current_tile() != HUB_TILE) toast(symf(LV_SYMBOL_OK, " %s", T("Chip gelernt")));
         } else if (!rem) {
             s_learning = false;
-            toast("Kein Chip erkannt");
+            toast(T("Kein Chip erkannt"));
         }
     }
     // 0 idle, 1 learning, 2 learned, 3 idle without a feeder (looks disabled, like the tara)
     const int state = s_learning ? 1 : now < s_learned_until ? 2 : hub_dev_count() > 0 ? 0 : 3;
-    if (state == 1) lv_label_set_text_fmt(s_lbl_learn, "Anlernen: %d s", rem);
+    if (state == 1) lv_label_set_text_fmt(s_lbl_learn, T("Anlernen: %d s"), rem);
     if (state == s_learn_shown) return;
     s_learn_shown = state;
     if (state == 0 || state == 3) {
-        lv_label_set_text(s_lbl_learn, "Chip anlernen");
+        lv_label_set_text(s_lbl_learn, T("Chip anlernen"));
         lv_obj_set_style_bg_color(s_btn_learn, lv_color_hex(state == 0 ? C_BTN : C_LINE), 0);
         lv_obj_set_style_text_color(s_lbl_learn, lv_color_hex(state == 0 ? C_TEXT : C_MUTED), 0);
         lv_obj_add_flag(s_card_learn, LV_OBJ_FLAG_HIDDEN);
@@ -693,14 +709,14 @@ static void refresh_learn(void)
     lv_obj_set_style_text_color(s_lbl_learn, lv_color_hex(C_BG), 0);
     lv_obj_set_style_border_color(s_card_learn, lv_color_hex(col), 0);
     if (state == 1) {
-        lv_label_set_text_fmt(s_lbl_learn_info, "Tier an den Napf lassen: der Chip gehoert dann %s.", name);
+        lv_label_set_text_fmt(s_lbl_learn_info, T("Tier an den Napf lassen: der Chip gehoert dann %s."), name);
         lv_obj_set_style_text_color(s_lbl_learn_info, lv_color_hex(C_TEXT), 0);
-        lv_label_set_text(s_lbl_learn_hint, "Nochmal tippen: abbrechen");
+        lv_label_set_text(s_lbl_learn_hint, T("Nochmal tippen: abbrechen"));
     } else {
-        lv_label_set_text(s_lbl_learn, LV_SYMBOL_OK " Gelernt");
-        lv_label_set_text_fmt(s_lbl_learn_info, "Chip gelernt: gehoert %s", name);
+        lv_label_set_text(s_lbl_learn, symf(LV_SYMBOL_OK, " %s", T("Gelernt")));
+        lv_label_set_text_fmt(s_lbl_learn_info, T("Chip gelernt: gehoert %s"), name);
         lv_obj_set_style_text_color(s_lbl_learn_info, lv_color_hex(C_OK), 0);
-        lv_label_set_text(s_lbl_learn_hint, "Klappe freigeben: Taste am Napf");
+        lv_label_set_text(s_lbl_learn_hint, T("Klappe freigeben: Taste am Napf"));
     }
     lv_obj_clear_flag(s_card_learn, LV_OBJ_FLAG_HIDDEN);
 }
@@ -720,7 +736,7 @@ static void refresh_app(void)
     const int state = ask ? 2 : net_app_on();
     if (state == shown) return;
     shown = state;
-    lv_label_set_text(s_lbl_app, ask ? "Nochmal tippen: Neustart" : net_app_on() ? LV_SYMBOL_POWER " App: an" : LV_SYMBOL_POWER " App: aus");
+    lv_label_set_text(s_lbl_app, ask ? T("Nochmal tippen: Neustart") : symf(LV_SYMBOL_POWER, " %s", net_app_on() ? T("App: an") : T("App: aus")));
     lv_obj_set_style_bg_color(s_btn_app, lv_color_hex(ask ? C_WARN : C_BTN), 0);
     lv_obj_set_style_text_color(s_lbl_app, lv_color_hex(ask ? C_BG : C_TEXT), 0);
 }
@@ -731,7 +747,7 @@ static void on_app(lv_event_t *e)
     if (s_app_armed_until && now < s_app_armed_until) {
         s_app_armed_until = 0;
         const bool on = !net_app_on();
-        toast(on ? "App an: Neustart ..." : "App aus: Neustart ...");
+        toast(on ? T("App an: Neustart ...") : T("App aus: Neustart ..."));
         lv_refr_now(NULL);
         net_app_set_and_restart(on);
     } else {
@@ -783,9 +799,9 @@ static void build_page_hub(lv_obj_t *p)
     s_lbl_setup_ip = wrap_label(s_card_setup, C_TEXT);
 
     lv_obj_t *row = btn_row(p);
-    s_btn_pair = button(row, 0, 0, 151, 34, C_ACCENT, LV_SYMBOL_WIFI " Koppeln", &s_lbl_pair);
+    s_btn_pair = button(row, 0, 0, 151, 34, C_ACCENT, symf(LV_SYMBOL_WIFI, " %s", T("Koppeln")), &s_lbl_pair);
     lv_obj_add_event_cb(s_btn_pair, on_pair, LV_EVENT_CLICKED, NULL);
-    s_btn_learn = button(row, 157, 0, 151, 34, C_BTN, "Chip anlernen", &s_lbl_learn);   // see on_learn
+    s_btn_learn = button(row, 157, 0, 151, 34, C_BTN, T("Chip anlernen"), &s_lbl_learn);   // see on_learn
     lv_obj_add_event_cb(s_btn_learn, on_learn, LV_EVENT_CLICKED, NULL);
 
     s_card_learn = card(p, 0, 0, W - 12, LV_SIZE_CONTENT);
@@ -813,7 +829,7 @@ static void build_page_hub(lv_obj_t *p)
     s_lbl_devs = wrap_label(c, C_TEXT);
     s_lbl_radio = label(c, &lv_font_unscii_8, C_MUTED, "");
 
-    lv_obj_t *f = button(p, 0, 0, W - 12, 34, C_BTN, "Napf entkoppeln (lange druecken)", NULL);   // see on_forget
+    lv_obj_t *f = button(p, 0, 0, W - 12, 34, C_BTN, T("Napf entkoppeln (lange druecken)"), NULL);   // see on_forget
     lv_obj_set_style_text_color(lv_obj_get_child(f, 0), lv_color_hex(C_MUTED), 0);
     lv_obj_add_event_cb(f, on_forget, LV_EVENT_LONG_PRESSED, NULL);
     lv_obj_add_event_cb(f, on_forget, LV_EVENT_SHORT_CLICKED, NULL);
@@ -1097,7 +1113,7 @@ static void pet_label(int dev, char *out, size_t n)
         size_t l = strlen(out);
         if (a[0]) snprintf(out + l, n - l, "%s%s", l ? " & " : "", a);
     }
-    if (!out[0]) snprintf(out, n, "Napf %d", dev + 1);
+    if (!out[0]) snprintf(out, n, T("Napf %d"), dev + 1);
 }
 
 static bool lock_wanted(void) { return hub_dev_count() > 0 && !net_setup_active(); }
@@ -1152,9 +1168,9 @@ static void on_lock(lv_event_t *e)
             lock_apply(false);
             s_peek = true;           // straight into the normal view of the selected feeder
             show_numbers(true);
-            toast(LV_SYMBOL_OK " Bedienung offen");
+            toast(symf(LV_SYMBOL_OK, " %s", T("Bedienung offen")));
         } else if (ms >= LOCK_SHOW_MS) {
-            lv_label_set_text_fmt(s_lock_lbl, "Halten  %d", (int)((LOCK_HOLD_MS - ms + 999) / 1000));
+            lv_label_set_text_fmt(s_lock_lbl, T("Halten  %d"), (int)((LOCK_HOLD_MS - ms + 999) / 1000));
             lv_obj_clear_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
             lv_obj_center(s_lock_lbl);
         }
@@ -1164,13 +1180,13 @@ static void on_lock(lv_event_t *e)
             int dx = p.x - s_press_pt.x, dy = p.y - s_press_pt.y;
             if (abs(dx) >= SWIPE_MIN_PX && abs(dx) > abs(dy)) {
                 if (hub_dev_count() > 1) select_feeder(dx < 0 ? 1 : -1);
-                else toast("Nur ein Napf");
+                else toast(T("Nur ein Napf"));
             }
         } else if (s_press_at && (now - s_press_at) / 1000 < LOCK_SHOW_MS) {
             char name[CATINFO_NAME_MAX + 32];
             pet_label(s_sel, name, sizeof name);
-            if (hub_dev_count() > 1) strncat(name, "\nWischen: anderer Napf", sizeof name - strlen(name) - 1);
-            else snprintf(name, sizeof name, "Zum Bedienen\n5 s gedrueckt halten");
+            if (hub_dev_count() > 1) strncat(name, T("\nWischen: anderer Napf"), sizeof name - strlen(name) - 1);
+            else snprintf(name, sizeof name, "%s", T("Zum Bedienen\n5 s gedrueckt halten"));
             toast(name);
         }
         s_press_at = 0;
@@ -1191,7 +1207,7 @@ static void build_lock(lv_obj_t *scr)
     lv_obj_add_event_cb(s_lock_ov, on_lock, LV_EVENT_PRESSING, NULL);
     lv_obj_add_event_cb(s_lock_ov, on_lock, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s_lock_ov, on_lock, LV_EVENT_PRESS_LOST, NULL);
-    s_lock_lbl = label(s_lock_ov, &lv_font_montserrat_40, C_BG, "Halten  5");   // countdown
+    s_lock_lbl = label(s_lock_ov, &lv_font_montserrat_40, C_BG, "");   // countdown
     lv_obj_set_style_bg_color(s_lock_lbl, lv_color_hex(C_WARN), 0);
     lv_obj_set_style_bg_opa(s_lock_lbl, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(s_lock_lbl, 24, 0);
@@ -1246,7 +1262,7 @@ static void refresh_bowl(const hub_dev_info_t *d, bool have)
 {
     if (!have) {
         lv_obj_set_style_bg_color(s_dot_status, lv_color_hex(C_MUTED), 0);
-        set_lid("Nicht gekoppelt", C_LINE);
+        set_lid(T("Nicht gekoppelt"), C_LINE);
         return;
     }
     lv_obj_set_style_bg_color(s_dot_status, lv_color_hex(d->online ? C_OK : C_BAD), 0);
@@ -1258,7 +1274,7 @@ static void refresh_bowl(const hub_dev_info_t *d, bool have)
     }
     if (s_notarget_armed_until && esp_timer_get_time() > s_notarget_armed_until) {
         s_notarget_armed_until = 0;
-        lv_label_set_text(s_lbl_notarget, "Ohne Ziel");
+        lv_label_set_text(s_lbl_notarget, T("Ohne Ziel"));
         lv_obj_set_style_bg_color(s_btn_notarget, lv_color_hex(C_BTN), 0);
     }
     if (s_tara_armed_until && esp_timer_get_time() > s_tara_armed_until) {
@@ -1269,15 +1285,15 @@ static void refresh_bowl(const hub_dev_info_t *d, bool have)
     if (d->bowls == 1) {   // one big bowl: no right card, target only for "left" (the one bowl)
         lv_obj_add_flag(s_card_r, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(s_seg_r, LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(lv_obj_get_child(s_seg_l, 0), "Schale");
-        lv_label_set_text(s_cap_l, "Schale");
+        lv_label_set_text(lv_obj_get_child(s_seg_l, 0), T("Schale"));
+        lv_label_set_text(s_cap_l, T("Schale"));
         lv_obj_set_width(s_card_l, W - 12);
         if (s_target_bowl) { s_target_bowl = 0; seg_update(); }
     } else {
         lv_obj_clear_flag(s_card_r, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(s_seg_r, LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(lv_obj_get_child(s_seg_l, 0), "Links");
-        lv_label_set_text(s_cap_l, "Links");
+        lv_label_set_text(lv_obj_get_child(s_seg_l, 0), T("Links"));
+        lv_label_set_text(s_cap_l, T("Links"));
         lv_obj_set_width(s_card_l, 151);
     }
 
@@ -1286,9 +1302,9 @@ static void refresh_bowl(const hub_dev_info_t *d, bool have)
         lv_label_set_text(s_lbl_r, "--");
         lv_bar_set_value(s_bar_l, 0, LV_ANIM_OFF);
         lv_bar_set_value(s_bar_r, 0, LV_ANIM_OFF);
-        if (!d->online) set_lid("Napf offline", C_LINE);
-        else if (d->need_restart) set_lid("Batterien kurz raus", 0x3a2a12);
-        else set_lid("Klappe auf/zu", C_LINE);
+        if (!d->online) set_lid(T("Napf offline"), C_LINE);
+        else if (d->need_restart) set_lid(T("Batterien kurz raus"), 0x3a2a12);
+        else set_lid(T("Klappe auf/zu"), C_LINE);
         return;
     }
 
@@ -1311,9 +1327,9 @@ static void refresh_bowl(const hub_dev_info_t *d, bool have)
     if (sr > 0) lv_label_set_text_fmt(s_lbl_tr, "/ %.0f", sr);
     else lv_label_set_text(s_lbl_tr, "");
 
-    if (!d->online) set_lid("Napf offline", C_LINE);
-    else if (d->lid_open) set_lid("Klappe offen", 0x3a2a12);
-    else set_lid("Klappe zu", 0x123a33);
+    if (!d->online) set_lid(T("Napf offline"), C_LINE);
+    else if (d->lid_open) set_lid(T("Klappe offen"), 0x3a2a12);
+    else set_lid(T("Klappe zu"), 0x123a33);
 }
 
 static void fmt_secs(char *b, size_t n, unsigned s)
@@ -1328,7 +1344,7 @@ static void refresh_history(void)
     int meals;
     hub_totals(s_sel, &total, &meals);
     lv_label_set_text_fmt(s_lbl_total, "%.0f g", total < 0 ? 0 : total);
-    lv_label_set_text_fmt(s_lbl_total_cap, "gefuttert in %d %s", meals, meals == 1 ? "Mahlzeit" : "Mahlzeiten");
+    lv_label_set_text_fmt(s_lbl_total_cap, T("gefuttert in %d %s"), meals, meals == 1 ? T("Mahlzeit") : T("Mahlzeiten"));
 
     static hub_feed_t all[24];
     hub_feed_t f[12];
@@ -1346,7 +1362,7 @@ static void refresh_history(void)
     s_hist_shown = n;
     lv_obj_clean(s_list_hist);
     if (n == 0) {
-        label(s_list_hist, &lv_font_montserrat_14, C_MUTED, "Noch keine Mahlzeiten");
+        label(s_list_hist, &lv_font_montserrat_14, C_MUTED, T("Noch keine Mahlzeiten"));
         return;
     }
     for (int i = 0; i < n; i++) {
@@ -1361,18 +1377,18 @@ static void refresh_history(void)
         uint32_t col = C_TEXT;
         if (manual) {
             col = C_MUTED;
-            if (added >= 1) snprintf(what, sizeof what, LV_SYMBOL_EDIT " Von Hand: %.0f g nachgefuellt", added);
-            else snprintf(what, sizeof what, LV_SYMBOL_EDIT " Klappe von Hand");
+            if (added >= 1) snprintf(what, sizeof what, "%s %s", LV_SYMBOL_EDIT, symf("", T("Von Hand: %.0f g nachgefuellt"), added));
+            else snprintf(what, sizeof what, "%s %s", LV_SYMBOL_EDIT, T("Klappe von Hand"));
         } else if (eaten >= 1) {
-            snprintf(what, sizeof what, LV_SYMBOL_OK " %.0f g gefuttert", eaten);
+            snprintf(what, sizeof what, "%s %s", LV_SYMBOL_OK, symf("", T("%.0f g gefuttert"), eaten));
         } else {
             col = C_MUTED;
-            snprintf(what, sizeof what, "Nur geschnuppert");
+            snprintf(what, sizeof what, "%s", T("Nur geschnuppert"));
         }
         lv_obj_t *l1 = label(row, &lv_font_montserrat_14, col, what);
         lv_obj_align(l1, LV_ALIGN_LEFT_MID, 0, -8);
         lv_obj_t *l2 = label(row, &lv_font_montserrat_14, C_MUTED, "");
-        lv_label_set_text_fmt(l2, "%s, Klappe %s offen", ago, dur);
+        lv_label_set_text_fmt(l2, T("%s, Klappe %s offen"), ago, dur);
         lv_obj_align(l2, LV_ALIGN_LEFT_MID, 0, 9);
     }
 }
@@ -1381,19 +1397,19 @@ static void refresh_hub_page(const hub_dev_info_t *d, bool have)
 {
     uint32_t rem = hub_pairing_remaining();
     if (rem) {
-        lv_label_set_text_fmt(s_lbl_pair, "Koppeln: %lu s", (unsigned long)rem);
+        lv_label_set_text_fmt(s_lbl_pair, T("Koppeln: %lu s"), (unsigned long)rem);
         lv_obj_set_style_bg_color(s_btn_pair, lv_color_hex(C_WARN), 0);
     } else {
-        lv_label_set_text(s_lbl_pair, LV_SYMBOL_WIFI " Koppeln");
+        lv_label_set_text(s_lbl_pair, symf(LV_SYMBOL_WIFI, " %s", T("Koppeln")));
         lv_obj_set_style_bg_color(s_btn_pair, lv_color_hex(C_ACCENT), 0);
     }
 
     bool setup = net_setup_active();   // setup network open: how to get in, large and on top
     if (setup) {
-        lv_label_set_text_fmt(s_lbl_devs_setup, "WLAN einrichten: Handy mit dem WLAN %s verbinden, Passwort:", net_setup_ssid());
+        lv_label_set_text_fmt(s_lbl_devs_setup, T("WLAN einrichten: Handy mit dem WLAN %s verbinden, Passwort:"), net_setup_ssid());
         lv_label_set_text(s_lbl_setup_pw, net_setup_pass());
         uint32_t rest = net_setup_remaining();
-        lv_label_set_text_fmt(s_lbl_setup_ip, "dann im Browser: 192.168.4.1\nNoch %lu:%02lu min, Napf-Funk ruht so lange.",
+        lv_label_set_text_fmt(s_lbl_setup_ip, T("dann im Browser: 192.168.4.1\nNoch %lu:%02lu min, Napf-Funk ruht so lange."),
                               (unsigned long)(rest / 60), (unsigned long)(rest % 60));
         lv_obj_clear_flag(s_card_setup, LV_OBJ_FLAG_HIDDEN);
     } else {
@@ -1402,48 +1418,48 @@ static void refresh_hub_page(const hub_dev_info_t *d, bool have)
     if (have) {
         char ago[24];
         fmt_ago(ago, sizeof ago, d->last_seen_us);
-        lv_label_set_text_fmt(s_lbl_devs, "Napf %d von %d: ..%02x%02x %s, %d dBm\nzuletzt gehoert: %s\nDaten %lu (%s)",
+        lv_label_set_text_fmt(s_lbl_devs, T("Napf %d von %d: ..%02x%02x %s, %d dBm\nzuletzt gehoert: %s\nDaten %lu (%s)"),
                               s_sel + 1, hub_dev_count(), d->ext[1], d->ext[0], d->online ? "online" : "offline", d->rssi, ago,
-                              (unsigned long)d->data_rx, d->decoded ? "lesbar" : "verschluesselt");
+                              (unsigned long)d->data_rx, d->decoded ? T("lesbar") : T("verschluesselt"));
         if (d->fw) {
             char fwb[32];
             snprintf(fwb, sizeof fwb, "\nHardware %u, Firmware %u", d->hw, d->fw);
             lv_label_ins_text(s_lbl_devs, LV_LABEL_POS_LAST, fwb);
         }
     } else {
-        lv_label_set_text(s_lbl_devs, "Kein Napf gekoppelt: \"Koppeln\" tippen,\ndann am Napf die Connect-Taste.");
+        lv_label_set_text(s_lbl_devs, T("Kein Napf gekoppelt: \"Koppeln\" tippen,\ndann am Napf die Connect-Taste."));
     }
     if (hub_dev_count() && hub_dev_count() < HUB_MAX_DEVS) {   // hint: a further feeder can be paired the same way
         char hint[48];
-        snprintf(hint, sizeof hint, "\nWeiterer Napf: Koppeln tippen (max. %d)", HUB_MAX_DEVS);
+        snprintf(hint, sizeof hint, T("\nWeiterer Napf: Koppeln tippen (max. %d)"), HUB_MAX_DEVS);
         lv_label_ins_text(s_lbl_devs, LV_LABEL_POS_LAST, hint);
     }
     uint32_t rx, tx, txf;
     radio_stats(&rx, &tx, &txf);
-    lv_label_set_text_fmt(s_lbl_radio, "OpenCatFeed %s\nFunk: Kanal %u, PAN %04X\nrx %lu  tx %lu  Fehler %lu", fw_version(),
+    lv_label_set_text_fmt(s_lbl_radio, T("OpenCatFeed %s\nFunk: Kanal %u, PAN %04X\nrx %lu  tx %lu  Fehler %lu"), fw_version(),
                           radio_get_channel(), radio_get_pan(), (unsigned long)rx, (unsigned long)tx, (unsigned long)txf);
 
     refresh_learn();
     refresh_app();
     if (!net_app_on()) {   // no Wi-Fi at all (net_state() is NET_OFF), the board works with feeder and display
-        lv_label_set_text(s_lbl_net, LV_SYMBOL_WIFI " Kein WLAN: App ist aus\nNapf und Display laufen weiter.");
+        lv_label_set_text(s_lbl_net, symf(LV_SYMBOL_WIFI, " %s", T("Kein WLAN: App ist aus\nNapf und Display laufen weiter.")));
         return;
     }
     switch (net_state()) {
     case NET_SETUP:
-        lv_label_set_text(s_lbl_net, LV_SYMBOL_WIFI " Setup-WLAN offen\nLang druecken: beenden");
+        lv_label_set_text(s_lbl_net, symf(LV_SYMBOL_WIFI, " %s", T("Setup-WLAN offen\nLang druecken: beenden")));
         break;
     case NET_CONNECTING:
         if (net_failed_attempts() >= 3)
-            lv_label_set_text_fmt(s_lbl_net, LV_SYMBOL_WARNING " WLAN \"%s\" nicht erreichbar\nLang druecken: WLAN neu einrichten", net_ssid());
+            lv_label_set_text(s_lbl_net, symf(LV_SYMBOL_WARNING, T(" WLAN \"%s\" nicht erreichbar\nLang druecken: WLAN neu einrichten"), net_ssid()));
         else
-            lv_label_set_text_fmt(s_lbl_net, LV_SYMBOL_WIFI " Verbinde mit \"%s\" ...", net_ssid());
+            lv_label_set_text(s_lbl_net, symf(LV_SYMBOL_WIFI, T(" Verbinde mit \"%s\" ..."), net_ssid()));
         break;
     case NET_CONNECTED:
-        lv_label_set_text_fmt(s_lbl_net, LV_SYMBOL_WIFI " %s\nopencatfeed.local  (%s)\nLang druecken: WLAN neu einrichten", net_ssid(), net_ip());
+        lv_label_set_text(s_lbl_net, symf(LV_SYMBOL_WIFI, T(" %s\nopencatfeed.local  (%s)\nLang druecken: WLAN neu einrichten"), net_ssid(), net_ip()));
         break;
     default:
-        lv_label_set_text(s_lbl_net, LV_SYMBOL_WIFI " Ohne WLAN\nLang druecken: WLAN einrichten");
+        lv_label_set_text(s_lbl_net, symf(LV_SYMBOL_WIFI, " %s", T("Ohne WLAN\nLang druecken: WLAN einrichten")));
     }
 }
 
@@ -1459,15 +1475,15 @@ static void refresh_tara(void)
     taskEXIT_CRITICAL(&s_lock);
     if (acked) {
         s_tara_sent_at = 0;
-        toast(LV_SYMBOL_OK " Tara ok");
+        toast(symf(LV_SYMBOL_OK, " %s", T("Tara ok")));
         lv_label_set_text(s_lbl_tara, TARA_IDLE);   // colours: refresh_bowl()
     } else if (el >= 20) {
         s_tara_sent_at = 0;
-        toast("Napf antwortet nicht");
+        toast(T("Napf antwortet nicht"));
         lv_label_set_text(s_lbl_tara, TARA_IDLE);
     } else {
-        if (el < 5) lv_label_set_text_fmt(s_lbl_tara, "Tara\n%d", (int)(5 - el));
-        else lv_label_set_text(s_lbl_tara, "Warte auf\nden Napf");
+        if (el < 5) lv_label_set_text_fmt(s_lbl_tara, T("Tara\n%d"), (int)(5 - el));
+        else lv_label_set_text(s_lbl_tara, T("Warte auf\nden Napf"));
         lv_obj_set_style_bg_color(s_btn_tara, lv_color_hex(C_WARN), 0);
         lv_obj_set_style_text_color(s_lbl_tara, lv_color_hex(C_BG), 0);
     }
@@ -1524,8 +1540,8 @@ void ui_hub_event(const char *line)
     if (s_ev_count < EVLINES) s_ev_count++;
     const char *t = NULL;
     if (strstr(line, "bestaetigt Befehl 0d")) s_tara_acked = true;   // toast via refresh_tara()
-    else if (strstr(line, "bestaetigt Befehl 09") && !s_fill_auto) t = LV_SYMBOL_OK " Ziel ok";   // not for automatic fill targets
-    else if (strstr(line, "Gekoppelt")) t = LV_SYMBOL_OK " Gekoppelt";
+    else if (strstr(line, "bestaetigt Befehl 09") && !s_fill_auto) t = symf(LV_SYMBOL_OK, " %s", T("Ziel ok"));   // not for automatic fill targets
+    else if (strstr(line, "Gekoppelt")) t = symf(LV_SYMBOL_OK, " %s", T("Gekoppelt"));
     else if (strstr(line, "Chip angelernt")) s_learn_evt = true;     // shown by refresh_learn()
     if (t) {
         strncpy(s_toast, t, sizeof s_toast - 1);

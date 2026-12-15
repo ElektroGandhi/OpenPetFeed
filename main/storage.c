@@ -1,4 +1,5 @@
 #include "storage.h"
+#include "lang.h"
 #include "ff.h"
 #include "diskio_sdmmc.h"
 #include "memwatch.h"
@@ -69,7 +70,7 @@ static bool mount(void)
         // keep the card deselected while the display uses the bus
         gpio_set_direction(BOARD_PIN_SD_CS, GPIO_MODE_OUTPUT);
         gpio_set_level(BOARD_PIN_SD_CS, 1);
-        set_err(r == ESP_FAIL ? "Karte nicht lesbar (FAT32 formatieren)" : "keine SD-Karte");
+        set_err(r == ESP_FAIL ? N_("Karte nicht lesbar (FAT32 formatieren)") : N_("keine SD-Karte"));
         return false;
     }
     s_mounted = true;
@@ -134,7 +135,7 @@ static bool archive_open_check(void)
     mkdir(DIR_PATH, 0775);
     FILE *f = fopen(HIST_PATH, "rb");
     if (!f) f = fopen(HIST_PATH, "w+b");
-    if (!f) { set_err("Archiv nicht anlegbar"); return false; }
+    if (!f) { set_err(N_("Archiv nicht anlegbar")); return false; }
     fseek(f, 0, SEEK_END);
     long size = ftell(f);
     uint32_t n = size > 0 ? (uint32_t)(size / REC) : 0;
@@ -179,8 +180,8 @@ static bool archive_sync_(void)
     if (!archive_open_check()) return false;
     if (catlog_newest_seq() <= s_last_seq) return true;
     FILE *f = fopen(HIST_PATH, "r+b");
-    if (!f) { unmount("SD-Karte entfernt?"); return false; }
-    if (fseek(f, (long)s_archived * REC, SEEK_SET) != 0) { fclose(f); unmount("SD-Karte Fehler"); return false; }
+    if (!f) { unmount(N_("SD-Karte entfernt?")); return false; }
+    if (fseek(f, (long)s_archived * REC, SEEK_SET) != 0) { fclose(f); unmount(N_("SD-Karte Fehler")); return false; }
     uint32_t copied = 0;
     bool ok = true;
     for (;;) {
@@ -193,7 +194,7 @@ static bool archive_sync_(void)
     }
     if (ok && (fflush(f) != 0 || fsync(fileno(f)) != 0)) ok = false;
     fclose(f);
-    if (!ok) { unmount("SD-Karte voll oder entfernt"); s_archive_ok = false; return false; }
+    if (!ok) { unmount(N_("SD-Karte voll oder entfernt")); s_archive_ok = false; return false; }
     if (copied > 1) ESP_LOGI(TAG, "%lu records copied to the card", (unsigned long)copied);
     return true;
 }
@@ -318,7 +319,7 @@ const char *storage_card_take(int timeout_ms)
     if (!s_lock || xSemaphoreTake(s_lock, pdMS_TO_TICKS(timeout_ms)) != pdTRUE) return NULL;
     if (!s_mounted) { xSemaphoreGive(s_lock); return NULL; }
     // a card pulled while the archive is off would stay "mounted": ask the card itself (one SPI command)
-    if (sdmmc_get_status(s_card) != ESP_OK) { unmount("SD-Karte entfernt?"); xSemaphoreGive(s_lock); return NULL; }
+    if (sdmmc_get_status(s_card) != ESP_OK) { unmount(N_("SD-Karte entfernt?")); xSemaphoreGive(s_lock); return NULL; }
     mkdir(DIR_PATH, 0775);   // exists already when the archive or an update used the card
     return DIR_PATH;
 }
@@ -360,9 +361,9 @@ bool storage_format(char *err, size_t n)
         set_err("");
         ESP_LOGI(TAG, "SD card formatted (OPENCATFEED)");
     } else {
-        snprintf(err, n, "%s", s_mounted ? "Formatieren fehlgeschlagen" : "keine SD-Karte");
+        snprintf(err, n, "%s", s_mounted ? N_("Formatieren fehlgeschlagen") : N_("keine SD-Karte"));
         ESP_LOGE(TAG, "format: %s", esp_err_to_name(r));
-        if (s_mounted) unmount("Formatieren fehlgeschlagen");   // the FAT may be gone: mount again in the next round
+        if (s_mounted) unmount(N_("Formatieren fehlgeschlagen"));   // the FAT may be gone: mount again in the next round
     }
     xSemaphoreGive(s_lock);
     storage_settings_changed();   // archive and statistics start over

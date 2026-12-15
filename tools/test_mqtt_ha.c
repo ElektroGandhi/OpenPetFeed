@@ -24,6 +24,17 @@
 static time_t g_now = 1796340600;
 static time_t test_time(time_t *p) { if (p) *p = g_now; return g_now; }
 #define time(p) test_time(p)
+// Language (since 1.13.0): OCF_LANG=en renders/publishes the English texts
+bool store2_get_u8(const char *k, uint8_t *v)
+{
+    if (strcmp(k, "lang")) return false;
+    const char *e = getenv("OCF_LANG");
+    *v = e && !strcmp(e, "en");
+    return true;
+}
+bool store2_set_u8(const char *k, uint8_t v) { (void)k; (void)v; return true; }
+#include "../main/lang.c"
+#include "../main/lang_en.c"
 #include "../main/mqtt_ha.c"   // include the source: the test drives the static tick()/state_json()
 #undef time
 void memwatch_begin(mw_act_t a, const char *d) { (void)a; (void)d; }   // memory watch: tested in test_memwatch.c

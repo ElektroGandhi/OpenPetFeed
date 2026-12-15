@@ -97,6 +97,17 @@ void pets_summary(pets_summary_t *o) {
     o->dev[1].pets = 2; }
 
 // ---------------------------------------------------------------- the real UI
+// Language (since 1.13.0): OCF_LANG=en renders/publishes the English texts
+bool store2_get_u8(const char *k, uint8_t *v)
+{
+    if (strcmp(k, "lang")) return false;
+    const char *e = getenv("OCF_LANG");
+    *v = e && !strcmp(e, "en");
+    return true;
+}
+bool store2_set_u8(const char *k, uint8_t v) { (void)k; (void)v; return true; }
+#include "../../main/lang.c"
+#include "../../main/lang_en.c"
 #include "../../main/ui_hub.c"
 
 // what hub.c + pets_learn_chip do when a chip is learned: animal 1 (created as "Milow"), event line to the UI
@@ -455,7 +466,7 @@ int main(int argc, char **argv)
     // since 1.4.0: lock with countdown, a second feeder (dog)
     s_rot = 0; apply_rotation();
     lock_apply(true);                                       // 15 s without touch: locked again
-    lv_label_set_text(s_lock_lbl, "Halten  3");          // finger held for about 2 s
+    lv_label_set_text_fmt(s_lock_lbl, T("Halten  %d"), 3);          // finger held for about 2 s
     lv_obj_clear_flag(s_lock_lbl, LV_OBJ_FLAG_HIDDEN);
     lv_obj_center(s_lock_lbl);
     scene("21_sperre_countdown", 0, true);

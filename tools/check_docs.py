@@ -19,12 +19,12 @@ for f in md:
         if not os.path.exists(os.path.normpath(os.path.join(os.path.dirname(f), t))):
             err.append(f'toter Link in {f}: {t}')
 
-# 2. Versionsnummer: CMakeLists = README-Abzeichen = README.en = oberster CHANGELOG-Eintrag
+# 2. Versionsnummer: CMakeLists = README-Abzeichen = README.de = oberster CHANGELOG-Eintrag
 ver = re.search(r'PROJECT_VER\s+"([^"]+)"', open('CMakeLists.txt').read())
 fw = ver.group(1) if ver else None
-badge = [re.search(r'(?i)version-([0-9.]+)-', open(f).read()) for f in ('README.md', 'README.en.md')]
+badge = [re.search(r'(?i)version-([0-9.]+)-', open(f).read()) for f in ('README.md', 'README.de.md')]
 if not all(badge) or badge[0].group(1) != badge[1].group(1):
-    err.append('Versions-Abzeichen in README.md und README.en.md fehlen oder weichen ab')
+    err.append('Versions-Abzeichen in README.md und README.de.md fehlen oder weichen ab')
 top = re.search(r'^## \[?v?([0-9]+\.[0-9]+\.[0-9]+)', open('CHANGELOG.md', encoding='utf-8').read(), re.M)
 if badge[0] and top and badge[0].group(1) != top.group(1):
     err.append(f'README zeigt {badge[0].group(1)}, CHANGELOG beginnt mit {top.group(1)}')

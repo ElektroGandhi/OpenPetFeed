@@ -1,5 +1,6 @@
 #include "memwatch.h"
 #include "mqtt_ha.h"
+#include "lang.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -154,7 +155,7 @@ static void disco_(esp_mqtt_client_handle_t c, char *topic, size_t tsz, const ch
     cJSON *j = cJSON_CreateObject();
     char uid[80];
     snprintf(uid, sizeof uid, "%s_%s", id, obj);
-    cJSON_AddStringToObject(j, "name", name);
+    cJSON_AddStringToObject(j, "name", T(name));   // names are marked N_() at the call sites
     cJSON_AddStringToObject(j, "unique_id", uid);
     char avt[64];
     snprintf(avt, sizeof avt, "%s/status", s_base);
@@ -164,7 +165,7 @@ static void disco_(esp_mqtt_client_handle_t c, char *topic, size_t tsz, const ch
     cJSON_AddItemToArray(ids, cJSON_CreateString(id));
     cJSON_AddStringToObject(dv, "name", devname);
     cJSON_AddStringToObject(dv, "manufacturer", "OpenCatFeed");
-    cJSON_AddStringToObject(dv, "model", dev >= PET_UNIT ? "Tier (OpenCatFeed)" : "Hub für Feeder Connect (ESP32-C6)");
+    cJSON_AddStringToObject(dv, "model", dev >= PET_UNIT ? T("Tier (OpenCatFeed)") : T("Hub für Feeder Connect (ESP32-C6)"));
     cJSON_AddStringToObject(dv, "configuration_url", "http://opencatfeed.local/");
     p = cJSON_PrintUnformatted(j);
     cJSON_Delete(j);
@@ -199,32 +200,32 @@ static void publish_discovery(esp_mqtt_client_handle_t c, int dev, bool gone)
     const bool kon = kcal_on();
     if (dev == 0 && !name[0]) snprintf(dn, sizeof dn, "OpenCatFeed");
     else if (dev == 0) snprintf(dn, sizeof dn, "OpenCatFeed %s", name);
-    else snprintf(dn, sizeof dn, "OpenCatFeed Napf %d%s%s", dev + 1, name[0] ? " " : "", name);
+    else snprintf(dn, sizeof dn, T("OpenCatFeed Napf %d%s%s"), dev + 1, name[0] ? " " : "", name);
     const char *DN = gone ? NULL : dn;
     const char *s_base = b;   // the command topics below belong to this feeder
 #define disco(c, comp, obj, nm, extra) disco(c, dev, DN, comp, obj, nm, extra)
 #define S(fmt, ...) (snprintf(x, sizeof x, fmt, __VA_ARGS__), x)
-    disco(c, "sensor", "weight_l", "Napf links",
+    disco(c, "sensor", "weight_l", N_("Napf links"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.left_g }}\",\"unit_of_measurement\":\"g\","
             "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"mdi:bowl\"", st));
-    disco(c, "sensor", "weight_r", "Napf rechts",
+    disco(c, "sensor", "weight_r", N_("Napf rechts"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.right_g }}\",\"unit_of_measurement\":\"g\","
             "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"mdi:bowl\"", st));
-    disco(c, "sensor", "battery", "Batterie",
+    disco(c, "sensor", "battery", N_("Batterie"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.battery_v }}\",\"unit_of_measurement\":\"V\","
             "\"device_class\":\"voltage\",\"state_class\":\"measurement\",\"entity_category\":\"diagnostic\"", st));
     // the last_meal_* keys are missing until the first meal: then the entities are "unknown"
-    disco(c, "sensor", "last_meal", "Letzte Mahlzeit",
+    disco(c, "sensor", "last_meal", N_("Letzte Mahlzeit"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.last_meal_g | default(none) }}\",\"unit_of_measurement\":\"g\","
             "\"device_class\":\"weight\",\"icon\":\"mdi:food-drumstick\"", st));
-    disco(c, "sensor", "last_meal_secs", "Fressdauer",
+    disco(c, "sensor", "last_meal_secs", N_("Fressdauer"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.last_meal_secs | default(none) }}\",\"unit_of_measurement\":\"s\","
             "\"device_class\":\"duration\",\"icon\":\"mdi:timer-outline\"", st));
-    disco(c, "sensor", "last_meal_time", "Zeit der letzten Mahlzeit",
+    disco(c, "sensor", "last_meal_time", N_("Zeit der letzten Mahlzeit"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.last_meal_iso | default(none) }}\",\"device_class\":\"timestamp\"", st));
-    disco(c, "binary_sensor", "lid", "Klappe",
+    disco(c, "binary_sensor", "lid", N_("Klappe"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ 'ON' if value_json.lid_open else 'OFF' }}\",\"device_class\":\"opening\"", st));
-    disco(c, "binary_sensor", "cat", dog ? "Hund am Napf" : "Katze am Napf",
+    disco(c, "binary_sensor", "cat", dog ? N_("Hund am Napf") : N_("Katze am Napf"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ 'ON' if value_json.cat_present else 'OFF' }}\",\"device_class\":\"occupancy\",\"icon\":\"%s\"",
             st, dog ? "mdi:dog" : "mdi:cat"));
     // calories (only with calorie tracking on): all own animals at this feeder together; the goal is per animal
@@ -232,10 +233,10 @@ static void publish_discovery(esp_mqtt_client_handle_t c, int dev, bool gone)
         const char *KN = kon ? DN : NULL;
 #undef disco
 #define disco(c, comp, obj, nm, extra) disco(c, dev, KN, comp, obj, nm, extra)
-        disco(c, "sensor", "kcal_today", "Kalorien heute",
+        disco(c, "sensor", "kcal_today", N_("Kalorien heute"),
               S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_today | default(none) }}\",\"unit_of_measurement\":\"kcal\","
                 "\"state_class\":\"measurement\",\"icon\":\"mdi:fire\"", st));
-        disco(c, "sensor", "last_meal_kcal", "Kalorien letzte Mahlzeit",
+        disco(c, "sensor", "last_meal_kcal", N_("Kalorien letzte Mahlzeit"),
               S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.last_meal_kcal | default(none) }}\",\"unit_of_measurement\":\"kcal\","
                 "\"icon\":\"mdi:food\"", st));
 #undef disco
@@ -244,15 +245,15 @@ static void publish_discovery(esp_mqtt_client_handle_t c, int dev, bool gone)
 #undef disco
     disco(c, dev, NULL, "sensor", "kcal_goal_pct", "", "");   // 1.4.x: goal per feeder, now per animal
 #define disco(c, comp, obj, nm, extra) disco(c, dev, DN, comp, obj, nm, extra)
-    disco(c, "binary_sensor", "online", "Napf verbunden",
+    disco(c, "binary_sensor", "online", N_("Napf verbunden"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ 'ON' if value_json.online else 'OFF' }}\",\"device_class\":\"connectivity\","
             "\"entity_category\":\"diagnostic\"", st));
-    disco(c, "button", "tare", "Tara",
+    disco(c, "button", "tare", N_("Tara"),
           S("\"command_topic\":\"%s/cmd/tare\",\"payload_press\":\"PRESS\",\"icon\":\"mdi:scale-balance\"", s_base));
-    disco(c, "number", "target_l", "Zielgewicht links",
+    disco(c, "number", "target_l", N_("Zielgewicht links"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.target_l }}\",\"command_topic\":\"%s/cmd/target_l\","
             "\"min\":0,\"max\":%d,\"step\":1,\"mode\":\"box\",\"unit_of_measurement\":\"g\"", st, s_base, MQTT_HA_TARGET_MAX));
-    disco(c, "number", "target_r", "Zielgewicht rechts",
+    disco(c, "number", "target_r", N_("Zielgewicht rechts"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.target_r }}\",\"command_topic\":\"%s/cmd/target_r\","
             "\"min\":0,\"max\":%d,\"step\":1,\"mode\":\"box\",\"unit_of_measurement\":\"g\"", st, s_base, MQTT_HA_TARGET_MAX));
 #undef S
@@ -272,60 +273,60 @@ static void publish_discovery_pet(esp_mqtt_client_handle_t c, int pet, bool gone
     const bool dog = pt.species == PET_DOG;
     const char *DN = gone ? NULL : name, *KN = gone || !kcal_on() ? NULL : name, *MN = gone || !settings_med_on() ? NULL : name;
 #define S(fmt, ...) (snprintf(x, sizeof x, fmt, __VA_ARGS__), x)
-    disco(c, u, DN, "sensor", "g_today", "Gefressen heute",
+    disco(c, u, DN, "sensor", "g_today", N_("Gefressen heute"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.g_today }}\",\"unit_of_measurement\":\"g\","
             "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"%s\"", st, dog ? "mdi:dog" : "mdi:cat"));
-    disco(c, u, DN, "sensor", "meals_today", "Mahlzeiten heute",
+    disco(c, u, DN, "sensor", "meals_today", N_("Mahlzeiten heute"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.meals_today }}\",\"state_class\":\"measurement\","
             "\"icon\":\"mdi:counter\"", st));
-    disco(c, u, DN, "sensor", "last_meal_time", "Letzte Mahlzeit",
+    disco(c, u, DN, "sensor", "last_meal_time", N_("Letzte Mahlzeit"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.last_meal_iso | default(none) }}\",\"device_class\":\"timestamp\"", st));
-    disco(c, u, DN, "sensor", "last_feeder", "Letzter Napf",
+    disco(c, u, DN, "sensor", "last_feeder", N_("Letzter Napf"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.last_feeder | default(none) }}\",\"icon\":\"mdi:bowl\"", st));
-    disco(c, u, KN, "sensor", "kcal_today", "Kalorien heute",
+    disco(c, u, KN, "sensor", "kcal_today", N_("Kalorien heute"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_today | default(none) }}\",\"unit_of_measurement\":\"kcal\","
             "\"state_class\":\"measurement\",\"icon\":\"mdi:fire\"", st));
-    disco(c, u, KN, "sensor", "kcal_goal", "Tagesziel",
+    disco(c, u, KN, "sensor", "kcal_goal", N_("Tagesziel"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_goal | default(none) }}\",\"unit_of_measurement\":\"kcal\","
             "\"icon\":\"mdi:target\"", st));
-    disco(c, u, KN, "sensor", "kcal_goal_pct", "Kalorienziel erreicht",
+    disco(c, u, KN, "sensor", "kcal_goal_pct", N_("Kalorienziel erreicht"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.kcal_goal_pct | default(none) }}\",\"unit_of_measurement\":\"%%\","
             "\"state_class\":\"measurement\",\"icon\":\"mdi:target\"", st));
     // health (since 1.7.0): medication only with the medication switch on, litter box always
-    disco(c, u, MN, "binary_sensor", "med_due", "Medikament fällig",
+    disco(c, u, MN, "binary_sensor", "med_due", N_("Medikament fällig"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ 'ON' if value_json.med_due else 'OFF' }}\",\"device_class\":\"problem\","
             "\"icon\":\"mdi:pill\"", st));
-    disco(c, u, MN, "sensor", "med_next", "Nächste Gabe",
+    disco(c, u, MN, "sensor", "med_next", N_("Nächste Gabe"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.med_next_iso | default(none) }}\",\"device_class\":\"timestamp\","
             "\"icon\":\"mdi:pill\"", st));
-    disco(c, u, DN, "sensor", "litter_weight", "Gewicht (Klo)",
+    disco(c, u, DN, "sensor", "litter_weight", N_("Gewicht (Klo)"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.litter_weight_g | default(none) }}\",\"unit_of_measurement\":\"g\","
             "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"mdi:scale-bathroom\"", st));
     // since 1.8.0: body weight (profile) and the ideal weight (body condition score or feline BMI)
-    disco(c, u, DN, "sensor", "weight", "Gewicht",
+    disco(c, u, DN, "sensor", "weight", N_("Gewicht"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.weight_g | default(none) }}\",\"unit_of_measurement\":\"g\","
             "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"mdi:weight\"", st));
-    disco(c, u, DN, "sensor", "ideal_weight", "Idealgewicht",
+    disco(c, u, DN, "sensor", "ideal_weight", N_("Idealgewicht"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.ideal_g | default(none) }}\",\"unit_of_measurement\":\"g\","
             "\"device_class\":\"weight\",\"state_class\":\"measurement\",\"icon\":\"mdi:target\"", st));
     // profile, conditions, age, body condition, body fat (1.8.0)
-    disco(c, u, DN, "sensor", "profile", "Profil",
+    disco(c, u, DN, "sensor", "profile", N_("Profil"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.profile | default(none) }}\",\"icon\":\"mdi:card-account-details\"", st));
-    disco(c, u, DN, "sensor", "conditions", "Erkrankungen",
+    disco(c, u, DN, "sensor", "conditions", N_("Erkrankungen"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.conditions | default(none) }}\",\"icon\":\"mdi:medical-bag\"", st));
-    disco(c, u, DN, "sensor", "age", "Alter",
-          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.age_y | default(none) }}\",\"unit_of_measurement\":\"Jahre\","
-            "\"icon\":\"mdi:cake-variant\"", st));
-    disco(c, u, DN, "sensor", "bcs", "Körperzustand",
+    disco(c, u, DN, "sensor", "age", N_("Alter"),
+          S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.age_y | default(none) }}\",\"unit_of_measurement\":\"%s\","
+            "\"icon\":\"mdi:cake-variant\"", st, T("Jahre")));
+    disco(c, u, DN, "sensor", "bcs", N_("Körperzustand"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.bcs | default(none) }}\",\"state_class\":\"measurement\","
             "\"icon\":\"mdi:human-handsdown\"", st));
-    disco(c, u, DN, "sensor", "body_fat", "Körperfett",
+    disco(c, u, DN, "sensor", "body_fat", N_("Körperfett"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.fat_pct | default(none) }}\",\"unit_of_measurement\":\"%%\","
             "\"state_class\":\"measurement\",\"icon\":\"mdi:scale-balance\"", st));
-    disco(c, u, MN, "sensor", "med_last", "Letzte Gabe",
+    disco(c, u, MN, "sensor", "med_last", N_("Letzte Gabe"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.med_last_iso | default(none) }}\",\"device_class\":\"timestamp\","
             "\"icon\":\"mdi:needle\"", st));
-    disco(c, u, DN, "sensor", "litter_visits_today", "Klo-Besuche heute",
+    disco(c, u, DN, "sensor", "litter_visits_today", N_("Klo-Besuche heute"),
           S("\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.litter_visits_today | default(none) }}\",\"state_class\":\"measurement\","
             "\"icon\":\"mdi:toilet\"", st));
 #undef S
@@ -498,9 +499,9 @@ static char *pet_state_json(int pet)
             const bool dog = pp.species == PET_DOG;
             char pr[96];
             snprintf(pr, sizeof pr, "%s%s%s%s%s",
-                     x.sex == 1 ? (dog ? "Rüde" : "Kater") : x.sex == 2 ? (dog ? "Hündin" : "Katze") : (dog ? "Hund" : "Katze"),
-                     x.neutered == 1 ? ", kastriert" : x.neutered == 0 ? ", nicht kastriert" : "",
-                     x.activity == 0 ? ", träge" : x.activity == 2 ? ", aktiv" : "", x.outdoor ? ", Freigänger" : "", "");
+                     x.sex == 1 ? (dog ? T("Rüde") : T("Kater")) : x.sex == 2 ? (dog ? T("Hündin") : T("Katze")) : (dog ? T("Hund") : T("Katze")),
+                     x.neutered == 1 ? T(", kastriert") : x.neutered == 0 ? T(", nicht kastriert") : "",
+                     x.activity == 0 ? T(", träge") : x.activity == 2 ? T(", aktiv") : "", x.outdoor ? T(", Freigänger") : "", "");
             cJSON_AddStringToObject(j, "profile", pr);
             kcal_profile_t k;
             pets_profile_of(pet, &k);
@@ -509,7 +510,7 @@ static char *pet_state_json(int pet)
             const int f10 = pp.species == PET_CAT ? kcal_fat10(x.rib_mm, x.leg_mm) : -1;
             if (f10 >= 0) cJSON_AddNumberToObject(j, "fat_pct", f10 / 10.0);
         }
-        cJSON_AddStringToObject(j, "conditions", x.cond[0] ? x.cond : "keine");
+        cJSON_AddStringToObject(j, "conditions", x.cond[0] ? x.cond : T("keine"));
         if (settings_med_on()) add_iso(j, "med_last_iso", health_med_given_last(pet));
     }
     add_iso(j, "last_meal_iso", pd->last_t);

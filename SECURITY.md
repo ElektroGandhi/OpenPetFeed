@@ -1,24 +1,26 @@
-# Sicherheit
+# Security
 
-OpenCatFeed läuft im Heimnetz und spricht nur lokal: WLAN, MQTT zum eigenen Broker, Funk zum Napf. Es gibt keine Cloud.
+OpenCatFeed runs in your home network and only talks locally: Wi-Fi, MQTT to your own broker, radio to the feeder.
+There is no cloud.
 
-## Schwachstelle melden
+## Reporting a vulnerability
 
-Bitte **nicht** öffentlich als Issue, wenn andere dadurch angreifbar werden. Schreib stattdessen eine private
-Nachricht an den Betreiber des Repos auf GitHub (Profil `ElektroGandhi`) oder eröffne ein Issue mit dem Hinweis „Sicherheit“
-ohne Einzelheiten, dann nehmen wir den privaten Weg.
+Please do **not** open a public issue if that would expose other users to attacks. Instead, send a private message to
+the repo maintainer on GitHub (profile `ElektroGandhi`), or open an issue titled "Security" without any details, and we
+will move to a private channel.
 
-## Was wir schon so machen
+## What we already do
 
-- Das Setup-WLAN hat ein **eigenes, zufälliges Passwort je Gerät**; es steht nur auf dem Display.
-- Zugangsdaten (WLAN, MQTT) liegen im Flash des Boards, nie im Code oder im Repo.
-- Updates über WLAN lassen sich in der Web-App ausschalten (Haken „Updates über WLAN“).
-- `tools/check_docs.py` sucht im Repo nach Passwörtern, privaten Schlüsseln, Heimnetz-Adressen und Mailadressen.
+- The setup Wi-Fi has its **own random password per device**. It is only shown on the display.
+- Credentials (Wi-Fi, MQTT) are stored in the board's flash, never in the code or the repo.
+- Updates over Wi-Fi can be switched off in the web app (switch in Settings → Firmware).
+- `tools/check_docs.py` searches the repo for passwords, private keys, home network addresses and e-mail addresses.
 
-## Bekannte Grenzen
+## Known limits
 
-- Die Web-App und `/api/*` sind im Heimnetz **nicht angemeldet**. Wer im WLAN ist, kann Einstellungen ändern.
-  Das Board gehört nicht ins Internet, keine Portfreigabe einrichten.
-- Der Funk zum Napf nutzt das Protokoll des Herstellers; Schlüssel-Bytes sind teilweise unbekannt
-  ([docs/PROTOKOLL.md](docs/PROTOKOLL.md)).
-- Ein vollständiges Flash-Backup eines Boards enthält dessen WLAN-Zugangsdaten. Nie veröffentlichen.
+- By default the web app and `/api/*` have **no login** in the home network: anyone on the Wi-Fi can change settings.
+  An optional access key (Settings → Access protection, since firmware 1.12.0) protects all writing requests; reading
+  stays open. The board does not belong on the internet; do not set up port forwarding.
+- The radio link to the feeder uses the manufacturer's protocol; some key bytes are still unknown
+  ([docs/PROTOKOLL.md](docs/PROTOKOLL.md), German).
+- A full flash backup of a board contains its Wi-Fi credentials. Never publish one.

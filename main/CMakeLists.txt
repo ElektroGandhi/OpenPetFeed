@@ -1,4 +1,4 @@
-idf_component_register(SRCS "main.c" "board.c" "radio.c" "surepet_proto.c" "hub.c" "ui_hub.c" "ui_sniffer.c"
+idf_component_register(SRCS "main.c" "board.c" "lang.c" "lang_en.c" "radio.c" "surepet_proto.c" "hub.c" "ui_hub.c" "ui_sniffer.c"
                             "net.c" "web.c" "catlog.c" "settings.c" "console.c" "eye_draw.c" "catinfo.c" "catstats.c" "mqtt_ha.c" "storage.c" "ota.c" "pets.c" "kcal.c" "memwatch.c" "store2.c" "health.c" "diary.c" "web_health.c" "web_diary.c" "fill.c" "guard.c"
                        INCLUDE_DIRS "."
                        REQUIRES spi_flash esp_lcd driver esp_timer nvs_flash ieee802154 esp_hw_support
