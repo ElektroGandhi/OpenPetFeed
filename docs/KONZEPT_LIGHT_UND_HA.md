@@ -1,0 +1,110 @@
+# Konzept: OpenCatFeed Light und Home-Assistant-Integration (HACS)
+
+Stand 15.12.2026, Entwurf zur Freigabe. Entscheidungen von Soeren (15.12.):
+
+- Light-Variante für **ESP32-C5 und ESP32-C6**, jeweils als nacktes Entwicklerboard, **ohne Display**. Ein Gehäuse
+  baut man sich selbst.
+- Einrichtung über **BOOT-Taste und Web-App**.
+- Anbindung an Home Assistant über eine **eigene Integration im Community-Store HACS**. MQTT bleibt als Alternative.
+- **Erst das Konzept, dann bauen.**
+
+## 1. Ziel
+
+Wer nur die Software will, flasht ein günstiges Entwicklerboard, stellt es in die Nähe des Napfs und hat Web-App,
+Kalorien, Füllziel, Gesundheit und Home Assistant, ohne 3D-Druck und Display. Die Vollversion „Milow“ mit Display
+und Augen bleibt, wie sie ist.
+
+## 2. Was es schon gibt
+
+| Teil | Stand | Light braucht |
+|---|---|---|
+| Funk zum Napf (802.15.4), Koppeln, Tara, Ziele | läuft ohne Display | nichts |
+| Web-App (im Board eingebettet) | läuft ohne Display | nichts |
+| MQTT-Discovery für Home Assistant | läuft | nichts |
+| Kalorien, Füllziel, Gesundheit, Klo, Tagebuch (SD) | läuft | nichts |
+| Web-Wächter, Update per WLAN mit Rückfall | läuft | nichts |
+| WLAN einrichten | langes Drücken am Display | BOOT-Taste |
+| Napf koppeln | Display oder BOOT kurz | BOOT kurz (gibt es schon) |
+| Chip anlernen | **nur am Display** | neue Schnittstelle, Knopf in der App |
+| App an/aus, Display drehen | nur Display | entfällt |
+| Augen, Display | Display | entfällt, dafür Status-LED |
+
+Die Firmware hängt nur an drei Stellen am Display: `main.c` (LVGL, Touch), `ui_hub.c` und `board.c`.
+
+## 3. Light-Firmware
+
+### 3.1 Bau
+
+- Neue Kconfig-Option `APP_HEADLESS`. Damit fallen LVGL, Display, Touch, Augen und die Display-Oberfläche weg.
+- Je Board eine eigene Vorgabe: `sdkconfig.defaults.light_c6`, `sdkconfig.defaults.light_c5`.
+- Zielboards: **ESP32-C6-DevKitC-1 (8 MB)** und **ESP32-C5-DevKitC-1 (8 MB)**. Mit 8 MB Flash bleibt die
+  Partitionstabelle gleich, Update und Rückfall funktionieren wie bei Milow.
+- Erwartung: Ohne LVGL und Display-Puffer sind etwa **100 KB RAM mehr frei** und die Firmware ist rund 0,7 MB kleiner.
+  Das wird nach dem ersten Bau gemessen, nicht geschätzt.
+- Release-Dateien: `opencatfeed-light-c6-X.Y.Z-komplett.bin` und `opencatfeed-light-c5-X.Y.Z-komplett.bin`.
+
+### 3.2 Bedienung ohne Display
+
+| Aktion | Light |
+|---|---|
+| Erster Start ohne WLAN | Einrichtungs-WLAN wie heute, Einrichtungsseite im Browser |
+| BOOT kurz | Napf koppeln (120 s) |
+| BOOT 5 s gedrückt | WLAN-Daten vergessen, Einrichtungs-WLAN startet |
+| Chip anlernen | Web-App → Tier → „Chip anlernen“ (neu: `POST /api/learn`) |
+| Status | Board-LED: blau = Einrichtung, grün = verbunden, gelb blinkend = Napf koppeln, rot = Napf offline |
+
+### 3.3 Gehäuse
+
+Kein eigenes Gehäuse. Die README nennt nur die Anforderungen: Abstand zum Napf höchstens 3–5 m, kein Metallgehäuse,
+USB-Netzteil 5 V / 1 A, BOOT-Taste erreichbar.
+
+## 4. Schnittstelle für eine Integration (API v1)
+
+Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für Milow **und** Light.
+
+1. **Version:** `GET /api/info` → `{api: 1, fw, variant: "milow" | "light-c5" | "light-c6", id, name}`. Die Integration
+   prüft `api` und meldet eine zu alte Firmware verständlich.
+2. **Zugangsschutz:** Ein Token (32 Zeichen, zufällig) schützt alle **schreibenden** Anfragen, sobald er eingeschaltet
+   ist. Ab Werk ist er aus, damit bestehende Installationen weiterlaufen. Die Web-App zeigt ihn unter
+   Einstellungen → Home Assistant; die Integration fragt ihn bei der Einrichtung ab.
+   *Offen:* Sollen auch lesende Anfragen geschützt werden?
+3. **Erkennen im Netz:** mDNS-Dienst `_opencatfeed._tcp` mit `id`, `variant` und `api` im TXT-Eintrag. Home
+   Assistant findet den Napf-Hub darüber von selbst (Zeroconf).
+4. **Änderungen ohne ständiges Abfragen:** Die Integration fragt `GET /api/state` alle 10 s und lädt den Rest nur, wenn
+   sich `v` geändert hat. Ein Ereignis-Strom (Server-Sent Events) kommt erst, wenn das Abfragen nicht reicht. Er kostet
+   RAM, und RAM ist bei Milow knapp.
+5. **Neu:** `POST /api/learn` (Chip anlernen), `POST /api/wifi/reset` (nur mit Token).
+
+## 5. HACS-Integration `opencatfeed`
+
+- Eigenes öffentliches Repo auf GitHub (HACS verlangt GitHub), z. B. `ElektroGandhi/hass-opencatfeed`. Gitea spiegelt.
+- Aufbau nach den Regeln von Home Assistant: Einrichtung per Klick (Config Flow), Zeroconf-Erkennung, manuelle IP als
+  Ausweg, ein DataUpdateCoordinator, Übersetzungen Deutsch und Englisch, Diagnose-Daten ohne Token.
+- **Geräte und Entitäten** wie heute bei MQTT: je Napf (Gewichte, Ziele, Klappe, Batterie, Kalorien heute) und je
+  Tier (Gewicht, Idealgewicht, Tagesziel, Klo, Medikamente, Profil).
+- **Aktionen:** `opencatfeed.tare`, `opencatfeed.set_target`, `opencatfeed.fill_target` (an/aus, Dose),
+  `opencatfeed.med_given`, `opencatfeed.litter_visit`, `opencatfeed.diary_note`.
+- **Klo-Anbindung eingebaut:** In den Optionen wählt man je Tier die Entitäten eines Katzenklos („letzte Benutzung“,
+  „Gewicht“, optional „Aufenthaltszeit“). Die Integration schickt Besuche und nachgelieferte Gewichte an den Napf-Hub.
+  Das ersetzt die Automation, die heute bei Milow läuft, und funktioniert mit jedem Klo, das solche Sensoren hat,
+  nicht nur mit Neakasa.
+- **Doppelte Geräte vermeiden:** Ist die Integration eingerichtet, schaltet der Napf-Hub die MQTT-Discovery auf Wunsch ab.
+- **Prüfung:** `hassfest` und die HACS-Prüfung als GitHub-Action; Tests mit `pytest-homeassistant-custom-component`
+  gegen den Board-Mock (`tools/webtest/mock_board.py`).
+
+## 6. Reihenfolge
+
+| Schritt | Inhalt | Ergebnis |
+|---|---|---|
+| 1 | API v1: `/api/info`, Token, mDNS `_opencatfeed._tcp`, `/api/learn`, `/api/wifi/reset` | Firmware 1.12, App 3.7 |
+| 2 | Light C6: `APP_HEADLESS`, BOOT-Taste, LED, Chip anlernen in der App, Speicher messen | erste Light-Firmware |
+| 3 | Light C5: Bau, Funktest am echten Napf (5 GHz WLAN + 802.15.4) | Light C5 |
+| 4 | HACS-Integration: Grundgerüst, Entitäten, Aktionen, Klo-Anbindung, Tests | `hass-opencatfeed` 0.1 |
+| 5 | README: „Light bauen“ (Board kaufen, flashen, einrichten), HACS-Anleitung | Doku |
+
+## 7. Offene Fragen
+
+1. Liegt ein ESP32-C5-Board zum Testen vor? Ohne Board bleibt der C5-Bau ungeprüft.
+2. Soll der Token auch lesende Anfragen schützen?
+3. Name der Integration in HACS: „OpenCatFeed“ (wie das Projekt) oder „OpenPetFeed“ (wie der GitHub-Spiegel)?
+4. Bleibt Milow als Bezugstier im Code (Standardname), oder wird Light neutral („Tier 1“)?
