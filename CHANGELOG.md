@@ -3,6 +3,13 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.9.1 – 2026-12-16
+Firmware 1.13.1.
+- **Sad and angry eyes only at the bowl:** the mood no longer stays on the display between visits. It replaces the
+  big fidgety pupils only while Milow is at empty bowls (below 5 g): sad from the first visit in vain (pupils search
+  the bowl slowly, the eyes droop), angry from the tenth (narrow slits, trembling). Without a cat the eyes look as
+  usual; a refill (10 g or more) resets the count. Display simulator checks all steps.
+
 ## 3.9.0 – 2026-12-16
 Firmware 1.13.0. **German and English.** From this version on, changelog entries are written in English; older
 entries stay German.

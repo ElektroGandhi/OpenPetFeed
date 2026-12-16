@@ -422,33 +422,50 @@ int main(int argc, char **argv)
     g_dev.left_g = 1234; g_dev.target_l = 200;
     g_dev.bowls = 2; g_dev.left_g = 0; g_dev.right_g = 52;
     scene("16_augen_links_leer", 0, true);
-    {   // since 1.10.7: Milow only sniffs at empty bowls - sad, after 10 times angry, a refill makes it good again
+    {   // since 1.10.7: Milow only sniffs at empty bowls - sad, after 10 times angry, a refill makes it good again.
+        // Since 1.13.1 the mood shows only while he is at the bowl (instead of the excited big pupils).
         g_dev.left_g = 3.1f; g_dev.right_g = 1.6f; g_dev.target_l = 70; g_dev.target_r = 45; g_dev.fill_l = g_dev.fill_r = 0;   // 4.7 g: leftovers count as empty (1.12.1)
         s_peek = false;
         run_ms(600);
-        check(s_mood == 0 && s_empty_sniffs == 0, "leere Schalen ohne Besuch: noch keine Stimmung");
+        check(s_mood == 0 && s_empty_sniffs == 0, "leere Schalen ohne Besuch: keine Stimmung");
         for (int v = 1; v <= 10; v++) {
             g_dev.lid_open = true; g_dev.lid_animal = true; run_ms(1500);   // a visit lasts seconds (refresh: once a second)
-            g_dev.lid_open = false; g_dev.lid_animal = false; run_ms(1500);
             if (v == 1) {
-                check(s_mood == -1 && s_empty_sniffs == 1, "ein Besuch an leeren Schalen: traurige Augen");
+                check(s_mood == -1 && !s_excited, "erster Besuch an leeren Schalen: traurig statt zappelig");
                 run_ms(800);
                 check(s_eye[0].brow == BROW_SAD && s_eye[1].brow == BROW_SAD && s_eye[0].pw == 14, "traurig: Oberlid faellt nach aussen, grosse Pupillen");
+                int p0 = s_eye[0].pdx; run_ms(1400);
+                check(s_eye[0].pdx != p0 || s_eye[0].eoy != 3, "traurig ist eine Animation (Pupillen suchen, Augen sinken)");
                 scene("20_augen_traurig", 0, true);
             }
+            if (v == 9) check(s_mood == -1, "neunter Besuch: noch traurig");
+            if (v == 10) {
+                check(s_mood == 1 && !s_excited, "zehnter Besuch an leeren Schalen: wuetend statt zappelig");
+                run_ms(800);
+                check(s_eye[0].brow == BROW_ANGRY && s_eye[0].pw == 4, "wuetend: Oberlid faellt zur Nase, schmale Schlitze");
+                scene("20b_augen_wuetend", 0, true);
+            }
+            g_dev.lid_open = false; g_dev.lid_animal = false; run_ms(1500);
+            check(s_mood == 0 && s_empty_sniffs == v, "nach dem Besuch: keine Stimmung mehr, Zaehler zaehlt");
         }
-        check(s_mood == 1 && s_empty_sniffs == 10, "zehn Besuche an leeren Schalen: wuetende Augen");
         run_ms(800);
-        check(s_eye[0].brow == BROW_ANGRY && s_eye[0].pw == 4, "wuetend: Oberlid faellt zur Nase, schmale Schlitze");
-        scene("20b_augen_wuetend", 0, true);
-        g_dev.right_g = 6.5f; run_ms(1200);   // 9.6 g in total: not yet a refill (gap against flickering around 5 g)
-        check(s_mood == 0 && s_empty_sniffs == 10, "9,6 g: nicht leer, aber noch nicht nachgefuellt - keine Stimmung, Zaehler bleibt");
+        check(s_eye[0].brow == 0 && s_eye[0].goal < 0.2f, "ohne Katze: Oberlid gerade, fast leere Schale = schmaler Schlitz wie immer");
+        g_dev.right_g = 6.5f; run_ms(1200);   // 9.6 g in total: not empty, not yet a refill (gap against flickering around 5 g)
+        g_dev.lid_open = true; g_dev.lid_animal = true; run_ms(1500);
+        check(s_mood == 0 && s_excited, "9,6 g: Besuch mit Futter - zappelige Pupillen wie immer");
+        g_dev.lid_open = false; g_dev.lid_animal = false; run_ms(1500);
+        check(s_empty_sniffs == 10, "9,6 g: Zaehler bleibt");
         g_dev.right_g = 1.0f; run_ms(1200);
-        check(s_mood == 1, "wieder unter 5 g: gleich wieder wuetend (Zaehler war noch da)");
+        g_dev.lid_open = true; g_dev.lid_animal = true; run_ms(1500);
+        check(s_mood == 1, "wieder unter 5 g: beim naechsten Besuch gleich wuetend (Zaehler war noch da)");
+        g_dev.lid_open = false; g_dev.lid_animal = false; run_ms(1500);
         g_dev.right_g = 44; run_ms(600);
         check(s_mood == 0 && s_empty_sniffs == 0, "nachgefuellt (ab 10 g): Stimmung vergessen");
+        g_dev.lid_open = true; g_dev.lid_animal = true; run_ms(1500);
+        check(s_mood == 0 && s_excited, "nach dem Nachfuellen: Besuch wieder mit zappeligen Pupillen");
+        g_dev.lid_open = false; g_dev.lid_animal = false; run_ms(1500);
         run_ms(800);
-        check(s_eye[0].brow == 0 && s_eye[1].brow == 0, "nachgefuellt: Oberlid wieder gerade");
+        check(s_eye[0].brow == 0 && s_eye[1].brow == 0, "Oberlid wieder gerade");
         g_dev.left_g = 0; g_dev.right_g = 52; g_dev.target_l = 40; g_dev.target_r = 0;
     }
     g_dev.online = false; g_dev.decoded = false;

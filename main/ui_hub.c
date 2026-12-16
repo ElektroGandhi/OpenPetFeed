@@ -141,8 +141,9 @@ static int64_t s_blink_at, s_blink_end;
 static int64_t s_happy_until;     // content "^ ^" after a meal
 static bool s_was_cat_in;
 static float s_meal_start_g;
-// since 1.10.7: visits that found the bowls empty (only sniffing). 1 or more: sad eyes, 10 or more: angry eyes -
-// as long as the bowls stay empty. Since 1.12.1 "empty" is below 5 g (leftovers stick to the bowl, a bowl that was
+// since 1.10.7: visits that found the bowls empty (only sniffing). Since 1.13.1 the mood shows only while the cat is
+// at the bowl and replaces the excited big pupils: a visit to empty bowls looks sad, the 10th and every further one
+// angry - until a refill. Without a cat the eyes look as usual. Since 1.12.1 "empty" is below 5 g (leftovers stick to the bowl, a bowl that was
 // pushed a little reads a few grams); a refill is 10 g or more - the gap keeps the mood from flickering around 5 g.
 #define MOOD_EMPTY_G 5.0f
 #define MOOD_REFILL_G 10.0f
@@ -150,7 +151,8 @@ static float s_meal_start_g;
 #define BROW_SAD (-210)
 #define BROW_ANGRY 230
 static uint8_t s_empty_sniffs;
-static int8_t s_mood;              // 0 none, -1 sad, +1 angry
+static int8_t s_mood;              // 0 none, -1 sad, +1 angry (only while the cat is at the bowl)
+static int8_t s_visit_mood;        // mood of the current visit, fixed when the cat arrives
 static bool s_scrolling;
 static volatile bool s_fill_auto;   // since 1.10.6: a fill target is on (no "Ziel ok" toast for its automatic updates)
 static uint8_t s_rot;            // 0 = 90 degrees, 1 = 270 degrees (case mounted the other way)
@@ -962,15 +964,19 @@ static void eyes_anim(lv_timer_t *t)
             pw = 19; phh = 33;
             pdx = (int)lroundf(8 * sinf(ph * 5.0f + i * 0.4f));
             eoy = (int)lroundf(2 * sinf(ph * 11.0f));
-        } else if (s_mood > 0) {    // angry: narrow slits
-            pw = 4; phh = 38; pdx = 0; eoy = 0;
-        } else if (s_mood < 0) {    // sad: big dark pupils
-            pw = 14; phh = 30; pdx = 0; eoy = 0;
+        } else if (s_mood > 0) {    // angry: narrow slits, the eyes tremble
+            pw = 4; phh = 38;
+            pdx = (int)lroundf(2 * sinf(ph * 31.0f + i * 1.3f));
+            eoy = (int)lroundf(1 * sinf(ph * 23.0f));
+        } else if (s_mood < 0) {    // sad: big dark pupils search the bowl slowly, the eyes droop and sigh
+            pw = 14; phh = 30 + (int)lroundf(2 * sinf(ph * 2.2f));
+            pdx = (int)lroundf(6 * sinf(ph * 1.1f));
+            eoy = 3 + (int)lroundf(2 * sinf(ph * 0.7f));
         } else {
             pw = 6 + (int)((1 - c) * 8);   // the emptier, the wider (begging look)
             phh = 38; pdx = 0; eoy = 0;
         }
-            e->anim |= s_excited && (tick & 1);   // ~12 fps while fidgeting
+        e->anim |= (s_excited || s_mood) && (tick & 1);   // ~12 fps while fidgeting or in a mood
         if (c != e->cur || tint != e->tint || pw != e->pw || phh != e->ph || hp != e->happy || pdx != e->pdx || eoy != e->eoy ||
             brow != e->brow) {
             e->cur = c; e->tint = tint; e->pw = pw; e->ph = phh; e->pdx = pdx; e->eoy = eoy; e->happy = hp; e->brow = brow;
@@ -1051,18 +1057,21 @@ static void refresh_eyes(const hub_dev_info_t *d, bool have)
         if (copy[1]) g[1] = g[0];
         // the cat leaves after eating (weight went down): content "^ ^" for a moment
         float tot = two ? lg + rg : lg;   // big bowl: lg is already the sum
-        if (cat_in && !s_was_cat_in) s_meal_start_g = tot;
+        if (cat_in && !s_was_cat_in) {   // the cat arrives: empty bowls make this visit sad, from the 10th time angry
+            s_meal_start_g = tot;
+            s_visit_mood = tot < MOOD_EMPTY_G ? (s_empty_sniffs + 1 >= MOOD_ANGRY_N ? 1 : -1) : 0;
+        }
         if (!cat_in && s_was_cat_in && s_meal_start_g - tot >= 1.0f)
             s_happy_until = esp_timer_get_time() + (int64_t)HAPPY_MS * 1000;
         // the cat leaves an empty bowl without eating: it only sniffed
         if (!cat_in && s_was_cat_in && s_meal_start_g - tot < 1.0f && tot < MOOD_EMPTY_G && s_empty_sniffs < 255) s_empty_sniffs++;
         if (tot >= MOOD_REFILL_G) s_empty_sniffs = 0;
-        s_mood = tot < MOOD_EMPTY_G && s_empty_sniffs ? (s_empty_sniffs >= MOOD_ANGRY_N ? 1 : -1) : 0;
+        s_mood = cat_in ? s_visit_mood : 0;   // only the moment at the bowl changes
         s_was_cat_in = cat_in;
-        s_excited = cat_in;
+        s_excited = cat_in && !s_mood;
         for (int i = 0; i < 2; i++) {
             eye_t *e = &s_eye[i];
-            e->goal = cat_in || s_mood ? 1 : g[i];   // a mood needs open eyes: the slanted lid makes the face
+            e->goal = cat_in ? 1 : g[i];   // at the bowl the eyes are open: big pupils or the mood face
             e->tint_goal = cat_in ? TINT_EXCITED : TINT_NORMAL;
             const eye_pal_t *b = copy[i] ? &s_eye[1 - i].pal : NULL;
             if (e->borrow != b) { e->borrow = b; e->dirty = true; }

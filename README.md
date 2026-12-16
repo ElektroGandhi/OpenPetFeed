@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect. No cloud, no €100 hub, and an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-3.9.0-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-3.9.1-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-Prototype%2C%20runs%20at%20Milow%27s-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -62,7 +62,7 @@ Rendered with the actual firmware code.</sub></p>
 
 | | |
 |---|---|
-| 👀 **Eyes instead of numbers** | Each eye is as open as its bowl is full: left green, right amber. Empty means the eyelid is closed. While Milow eats, the pupils get big and fidgety; afterwards a content "^ ^". Sniffing at empty bowls (below 5 g) makes him look sad. After ten visits in vain he looks angry until the bowls are refilled. |
+| 👀 **Eyes instead of numbers** | Each eye is as open as its bowl is full: left green, right amber. Empty means the eyelid is closed. While Milow eats, the pupils get big and fidgety; afterwards a content "^ ^". If he finds the bowls empty (below 5 g), that moment looks sad instead; from the tenth visit in vain it looks angry, until the bowls are refilled. |
 | 📱 **Home-screen app** | Today, history, insights, animal and feeder, with your cat's name and photo. Every phone shows the same cat. Light and dark, small screens too. If the hub cannot be reached, you get a cheeky saying instead of an error message. |
 | 🐶 **Cat, dog or both** | Up to 4 animals and 4 feeders on one hub. An animal may use several feeders and several animals one feeder: every meal counts for the animal whose microchip the feeder read. The app looks like a cat app, a dog app, or neutral when both live with you. |
 | 👥 **Shared page** | From two animals on, "Heute" (today) switches to "Alle Tiere" (all animals) at the top: who ate how much today, who was at which feeder when, and who eats more or less than recommended on average. |
@@ -197,12 +197,12 @@ enter the key.
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.13.0** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.13.1** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.13.0-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.13.1-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history
