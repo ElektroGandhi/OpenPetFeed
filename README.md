@@ -6,7 +6,7 @@
 The smart part for the SurePet Feeder Connect. No cloud, no €100 hub, and an app on your home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-3.9.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-3.10.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-Prototype%2C%20runs%20at%20Milow%27s-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -67,7 +67,7 @@ Rendered with the actual firmware code.</sub></p>
 | 🐶 **Cat, dog or both** | Up to 4 animals and 4 feeders on one hub. An animal may use several feeders and several animals one feeder: every meal counts for the animal whose microchip the feeder read. The app looks like a cat app, a dog app, or neutral when both live with you. |
 | 👥 **Shared page** | From two animals on, "Heute" (today) switches to "Alle Tiere" (all animals) at the top: who ate how much today, who was at which feeder when, and who eats more or less than recommended on average. |
 | 🔥 **Calories and nutrition** (switch, off by default) | Food per bowl: enter your own sorts once from the pack (kcal, constituents and up to 4 additives such as taurine), after that one tap is enough; mixes of up to 4 sorts in percent; without a pack a guide value for dry or wet food. With a history: a food change can be added later, every meal is counted with the food of its time. Compared with the daily goal from the body weight. |
-| 🩺 **Animal and health** | The "Tier" (animal) tab: body weight (entered or from the litter box) with its history. Nutrients of the last 7 days, compared with the FEDIAF minimum values, with a traffic light. It is a hint, not a diagnosis. Extras such as joint powder. Litter box visits via Home Assistant. Medication with a plan; Home Assistant reports "Medikament fällig" (dose due). A diary for anything unusual, with photos (needs an SD card). |
+| 🩺 **Animal and health** | The "Tier" (animal) tab: body weight (entered or from the litter box). **History** over up to 6 months: weight with a trend line and the ideal weight ("losing weight as planned?"), calories per day against the daily goal, litter box visits per day. Tap a point for its date and value. Nutrients of the last 7 days, compared with the FEDIAF minimum values, with a traffic light. It is a hint, not a diagnosis. Extras such as joint powder. Litter box visits via Home Assistant. Medication with a plan; Home Assistant reports "Medikament fällig" (dose due). A diary for anything unusual, with photos (needs an SD card). |
 | ⚖️ **Ideal weight** | Profile with sex, neutering, age, activity and outdoor access; body condition score 1–9 or, for cats, measured (feline BMI). This gives the ideal weight and a fitting calorie goal, with a gentle weight-loss goal when overweight. Outdoor cats: the app says that food eaten outside is missing. |
 | ⚙️ **Settings behind the gear** | Wi-Fi, Home Assistant, feeders, chips, display, night mode, storage and firmware are behind the gear at the top right. The tabs at the bottom stay for everyday use. |
 | 📟 **Display without the app** | Grams, target weight, tare, pairing and **learning a chip** all work on the display: the next chip at the feeder belongs to animal 1. Which chips open the lid, the feeder learns itself with its own button. With the "App" switch off, the hub has no Wi-Fi at all. |
@@ -197,12 +197,12 @@ enter the key.
 
 ## Flashing the firmware
 
-`firmware/` contains the ready-made firmware **1.13.1** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
+`firmware/` contains the ready-made firmware **1.13.2** (checksums in `SHA256SUMS`). Tool: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port on Windows e.g. `COM5`, on macOS `/dev/cu.usbmodem…`.
 
 **First installation** (single file, resets all settings):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.13.1-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.13.2-komplett.bin
 ```
 
 **From 1.0.0 / 1.1.0 to 1.2.x, once over USB** (new flash layout with two app slots; pairing, Wi-Fi, tare, history

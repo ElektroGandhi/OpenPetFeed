@@ -352,6 +352,43 @@ const I18N = {
     'Heute': 'Today',
     'Verlauf': 'History',
     'Einblicke': 'Insights',
+    '1× Klo': '1× litter box',
+    '{n}× Klo': '{n}× litter box',
+    'am {d}': 'on {d}',
+    'Klo-Besuche/Tag': 'Litter visits/day',
+    'Ø Zeit pro Klo-Besuch': 'Ø time per litter visit',
+    'Verlauf seit': 'History since',
+    '{n} Tage': '{n} days',
+    'Klo-Besuche pro Tag': 'Litter box visits per day',
+    '1 Besuch': '1 visit',
+    '{n} Besuche': '{n} visits',
+    'Kein Gewicht in diesem Zeitraum. Es kommt vom Katzenklo oder von Hand (Bearbeiten).': 'No weight in this period. It comes from the litter box or by hand (Edit).',
+    '{name} nimmt schneller ab als empfohlen (höchstens etwa 2 % pro Woche) – mit der Tierarztpraxis absprechen': '{name} is losing weight faster than recommended (at most about 2 % per week) – talk to your vet',
+    '{name} nimmt ab wie geplant (Ziel etwa 1 % pro Woche)': '{name} is losing weight as planned (target about 1 % per week)',
+    'Idealgewicht bei diesem Tempo in etwa {n} Wochen': 'Ideal weight in about {n} weeks at this pace',
+    '{name} nimmt zu, soll aber abnehmen': '{name} is gaining weight but should lose some',
+    '{name} hält das Gewicht – das Abnehmziel wirkt noch nicht': '{name} keeps the weight – the weight-loss goal has no effect yet',
+    '{name} nimmt ab, ohne es zu müssen – im Auge behalten': '{name} is losing weight without needing to – keep an eye on it',
+    '{name} nimmt zu': '{name} is gaining weight',
+    'Gewicht stabil': 'Weight stable',
+    '2 Wochen': '2 weeks',
+    '3 Mon.': '3 mo.',
+    'Trend': 'Trend',
+    '{g} g pro Woche ({p} %)': '{g} g per week ({p} %)',
+    'Für einen Trend braucht es mindestens 3 Werte über eine Woche.': 'A trend needs at least 3 values spread over a week.',
+    'Das Klo wiegt mit: Einzelwerte schwanken um einige 100 g. Aussagekräftig ist der Trend.': 'The litter box scale is rough: single values vary by a few 100 g. The trend is what counts.',
+    'Kalorien pro Tag': 'Calories per day',
+    'Ziel {k}': 'goal {k}',
+    'Futter teils unbekannt': 'food partly unknown',
+    'Tage im Ziel (±10 %)': 'Days on target (±10 %)',
+    '{n} von {m}': '{n} of {m}',
+    'Blasse Balken: Futter einer Mahlzeit unbekannt, die Kalorien sind zu niedrig.': 'Pale bars: the food of a meal is unknown, so the calories are too low.',
+    'Die gestrichelte Linie ist das heutige Tagesziel.': 'The dashed line is today\'s daily goal.',
+    'Noch keine Mahlzeiten in diesem Zeitraum.': 'No meals in this period yet.',
+    'Klo-Besuche': 'Litter box visits',
+    'Ø {d}': 'Ø {d}',
+    'Ø pro Tag (ohne heute)': 'Ø per day (without today)',
+    'Ø Zeit pro Besuch': 'Ø time per visit',
     'Tier': 'Pet',
     'Napf': 'Feeder',
     'Zugangsschlüssel': 'Access key',
@@ -1240,6 +1277,7 @@ async function loadOnce() {
     if (tab === 'settings') try { storage = await api('/api/storage'); } catch (e) { }
     if (tab === 'settings' && !demo) try { tokenInfo = await api('/api/token'); } catch (e) { }
     if (tab === 'tier') await loadHealth();
+    if (tab === 'insights' || tab === 'timeline') await loadLitter();
   } catch (e) {
     if (DEMO_OK && (demoD || !state)) {
       if (!demoD) {
@@ -1719,7 +1757,12 @@ function viewTimeline() {
   let cur = null;
   for (const e of list) {
     const d0 = startOfDay(e.t);
-    if (d0 !== cur) { if (cur !== null) html += '</section>'; cur = d0; html += `<div class="day">${dayLabel(d0)}</div><section class="card" style="padding:4px 18px">`; }
+    if (d0 !== cur) {
+      if (cur !== null) html += '</section>';
+      cur = d0;
+      const k = anyLitter() ? kloOnDay(dayOf(d0)) : 0;
+      html += `<div class="day">${dayLabel(d0)}${k ? ` <span style="font-weight:600">· ${k === 1 ? t('1× Klo') : t('{n}× Klo', { n: k })}</span>` : ''}</div><section class="card" style="padding:4px 18px">`;
+    }
     html += eventRow(e);
   }
   return html + '</section>';
@@ -1753,6 +1796,12 @@ function viewInsights() {
   const fav = state.bowls === 1 ? t('Eine') : fv.bowl < 0 ? '–'
     : fv.avg ? `${side}<small>${t('leer in Ø {span}', { span: fmtSpan(fv.avg) })}</small>`
     : `${side}<small>${t('{p} % der Menge', { p: Math.round(100 * (fv.bowl ? sumR : sumL) / (total || 1)) })}</small>`;
+  // since 3.10: the record tiles say when; the litter box joins in
+  const pick = (f, better) => allMeals.reduce((m, e) => !m || better(f(e), f(m)) ? e : m, null);
+  const big = pick(eaten, (a, b) => a > b), small = pick(eaten, (a, b) => a < b), long = pick(e => e.secs, (a, b) => a > b);
+  const when = e => e && e.t > 1.6e9 ? `<small>${t('am {d}', { d: dayStr(dayOf(e.t)) })}</small>` : '';
+  const first = events.reduce((m, e) => e.t > 1.6e9 && e.t < m ? e.t : m, Infinity);
+  const kDays = dayList(range), kL = litterVisits(hereLitter(), kDays), kTot = kL.reduce((a, x) => a + x.v, 0), kSecs = kL.reduce((a, x) => a + x.s, 0);
   let kSum = 0, kKnown = true;
   if (kcalOn()) for (const e of eatenRange) { const k = mealKcal(e); if (k === null) kKnown = false; else kSum += k; }
   const tiles = [
@@ -1760,15 +1809,17 @@ function viewInsights() {
     ...(kcalOn() ? [[t('Ø Kalorien pro Tag'), kKnown || kSum ? kc(kSum / range) + (kKnown ? '' : '<small>' + t('Futter fehlt teils') + '</small>') : '–']] : []),
     [t('Lieblingsschale'), fav],
     [t('Ø pro Mahlzeit'), amounts.length ? g(amounts.reduce((a, b) => a + b, 0) / amounts.length) : '–'],
-    [t('Größte Mahlzeit'), amounts.length ? g(Math.max(...amounts)) : '–'],
-    [t('Kleinste Mahlzeit'), amounts.length ? g(Math.min(...amounts)) : '–'],
+    [t('Größte Mahlzeit'), big ? g(eaten(big)) + when(big) : '–'],
+    [t('Kleinste Mahlzeit'), small ? g(eaten(small)) + when(small) : '–'],
     [t('Besuche mit Futtern'), allMeals.length],
     [t('Nur geschnuppert'), all.length - allMeals.length],
     [t('Gesamt gefuttert'), total >= 1000 ? (total / 1000).toLocaleString(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg' : g(total)],
     [t('Klappe auf/zu'), lidCycles],
     [t('Ø Futterzeit'), fmtDur(Math.round(avgDur))],
-    [t('Längstes Festmahl'), fmtDur(longest)],
-    [t('Mahlzeiten/Tag'), (eatenRange.length / range).toLocaleString(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 })]
+    [t('Längstes Festmahl'), long ? fmtDur(longest) + when(long) : fmtDur(0)],
+    [t('Mahlzeiten/Tag'), (eatenRange.length / range).toLocaleString(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 })],
+    ...(anyLitter() ? [[t('Klo-Besuche/Tag'), num1(kTot / range)], [t('Ø Zeit pro Klo-Besuch'), kTot ? fmtDur(Math.round(kSecs / kTot)) : '–']] : []),
+    ...(first < Infinity ? [[t('Verlauf seit'), dayStr(dayOf(first)) + `<small>${t('{n} Tage', { n: Math.round((today0() - startOfDay(first)) / 86400) + 1 })}</small>`]] : [])
   ];
   const two = state.bowls !== 1;
   const legend = two ? `<div class="legend"><span><i style="background:var(--left)"></i>${t('Links')}</span><span><i style="background:var(--right)"></i>${t('Rechts')}</span></div>` : '';
@@ -1777,6 +1828,8 @@ function viewInsights() {
     .map(([v, l]) => `<button class="${range === v ? 'on' : ''}" data-range="${v}">${l}</button>`).join('')}</div>
   <h2>${range === 1 ? t('Heute gefuttert') : t('Futter pro Tag')}</h2>
   <section class="card">${range === 1 ? `<div class="big">${g(days[0])}</div><div class="muted">${eatenRange.length === 1 ? t('1 Mahlzeit') : t('{n} Mahlzeiten', { n: eatenRange.length })}${two ? ` · ${t('links {l} · rechts {r}', { l: g(daysL[0]), r: g(daysR[0]) })}` : ''}${kSum ? ' · ' + kc(kSum) : ''}</div>` : bars(daysL, daysR, range) + legend}</section>
+  ${anyLitter() && range > 1 ? `<h2>${t('Klo-Besuche pro Tag')}</h2><section class="card">${dayBars(kDays, kL.map(x => x.v), { label: t('Klo-Besuche pro Tag'), color: 'var(--right)', max: 4, h: 110,
+    tip: i => `${dayStr(kDays[i])}: ${kL[i].v === 1 ? t('1 Besuch') : t('{n} Besuche', { n: kL[i].v })}` })}</section>` : ''}
   <h2>${t('Wann knurrt der Magen?')}</h2>
   <section class="card">${hourChart(hoursL, hoursR)}${legend}</section>
   <h2>${WORD.nerds()}</h2>
@@ -2102,6 +2155,7 @@ function viewTier() {
   ${kcalOn() ? viewNutrition(p) : ''}
   ${settings.med_on ? viewMeds(p) : ''}
   ${viewLitter(p)}
+  ${viewHistory(p)}
   ${viewDiary(p)}`;
 }
 // sex and neutering as signs, age with its stage, birthday month
@@ -2135,6 +2189,167 @@ function tierHead(p) {
     </div>
   </section></div>`;
 }
+// ---- since 3.10: history of one animal - weight with trend, calories per day against the goal, litter box visits.
+// Only data the board already keeps: /api/litter (up to 180 days) and /api/events (meals of all feeders).
+// The lanes share width and padding, so the same day sits at the same x in each of them. Tap a point or bar: toast.
+let hRange = store.get('hrange', 30);
+const HW = 340, HPL = 34, HPR = 8;
+const dayList = n => Array.from({ length: n }, (_, i) => isoDay(new Date((today0() - (n - 1 - i) * 86400 + 43200) * 1000)));
+const dayOf = ts => isoDay(new Date(ts * 1000));
+const kg1 = gr => (gr / 1000).toLocaleString(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const laneX = n => { const bw = (HW - HPL - HPR) / n; return { bw, x: i => HPL + (i + .5) * bw }; };
+const tipG = (txt, inner) => `<g data-act="tip" data-tip="${esc(txt)}" style="cursor:pointer"><title>${esc(txt)}</title>${inner}</g>`;
+function dayTicks(days, H) {   // first, middle and last day below a lane
+  const { x } = laneX(days.length), last = days.length - 1;
+  return [[0, 'start'], [Math.round(last / 2), 'middle'], [last, 'end']].filter(([i], k, a) => k === 0 || i !== a[k - 1][0])
+    .map(([i, a]) => `<text x="${x(i)}" y="${H - 2}" font-size="10" fill="var(--muted)" text-anchor="${a}">${dayStr(days[i])}</text>`).join('');
+}
+function hGrid(H, top, bot, vals, fmt) {   // horizontal guide lines with labels on the left
+  return vals.map(([v, y]) => `<line x1="${HPL}" x2="${HW - HPR}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="0" y="${y + 4}" font-size="10" fill="var(--muted)">${fmt(v)}</text>`).join('');
+}
+// daily bars; vals[i] = null: no data that day (no bar). opts: {max, goal, color, tip(i), faint(i)}
+function dayBars(days, vals, o) {
+  const H = o.h || 110, top = 10, bot = 16, ph = H - top - bot, { bw, x } = laneX(days.length);
+  const max = Math.max(o.max || 1, ...vals.map(v => v || 0), o.goal ? o.goal * 1.15 : 0);
+  const y = v => top + ph - v * ph / max;
+  let s = `<svg class="chart" style="height:${H}px" viewBox="0 0 ${HW} ${H}" role="img" aria-label="${esc(o.label)}">`;
+  s += hGrid(H, top, bot, [[0, y(0)], [Math.round(max / 2), y(max / 2)]], o.fmt || (v => v));
+  vals.forEach((v, i) => {
+    if (v === null) return;
+    const h = Math.max(v > 0 ? 2 : 1, v * ph / max), w = Math.max(2, bw * .7);
+    s += tipG(o.tip(i), `<rect x="${x(i) - bw / 2}" y="${top}" width="${bw}" height="${ph}" fill="transparent"/><rect x="${x(i) - w / 2}" y="${top + ph - h}" width="${w}" height="${h}" rx="${Math.min(3, w / 3)}" fill="${o.color}"${o.faint && o.faint(i) ? ' opacity=".4"' : ''}/>`);
+  });
+  if (o.goal) s += `<line x1="${HPL}" x2="${HW - HPR}" y1="${y(o.goal)}" y2="${y(o.goal)}" stroke="var(--text)" stroke-dasharray="5 4" opacity=".7"/>`;
+  return s + dayTicks(days, H) + '</svg>';
+}
+// least squares over the days: grams per day; null with fewer than 3 values or less than a week between them
+function weightTrend(pts) {
+  if (pts.length < 3 || pts[pts.length - 1].i - pts[0].i < 6) return null;
+  const n = pts.length, mx = pts.reduce((s, p) => s + p.i, 0) / n, my = pts.reduce((s, p) => s + p.w, 0) / n;
+  let sxy = 0, sxx = 0;
+  pts.forEach(p => { sxy += (p.i - mx) * (p.w - my); sxx += (p.i - mx) ** 2; });
+  const b = sxx ? sxy / sxx : 0;
+  return { b, a: my - b * mx, mean: my };
+}
+function weightLane(p, days) {
+  const idx = new Map(days.map((d, i) => [d, i]));
+  const pts = (hOf(p).litter || []).filter(d => d.weight_g > 0 && idx.has(d.day))
+    .map(d => ({ i: idx.get(d.day), w: d.weight_g, day: d.day, hand: !!(d.src & 2) })).sort((a, b) => a.i - b.i);
+  if (!pts.length) return { svg: `<div class="muted">${t('Kein Gewicht in diesem Zeitraum. Es kommt vom Katzenklo oder von Hand (Bearbeiten).')}</div>`, tr: null, pts };
+  const id = p.ideal_g || 0, ws = pts.map(q => q.w), tr = weightTrend(pts);
+  let lo = Math.min(...ws), hi = Math.max(...ws);
+  if (id && id > lo * .8 && id < hi * 1.25) { lo = Math.min(lo, id); hi = Math.max(hi, id); }
+  const span = Math.max(300, hi - lo); lo -= span * .12; hi += span * .12;
+  const H = 170, top = 10, bot = 16, ph = H - top - bot, { x } = laneX(days.length), y = w => top + ph - (w - lo) * ph / (hi - lo);
+  let s = `<svg class="chart" style="height:${H}px" viewBox="0 0 ${HW} ${H}" role="img" aria-label="${t('Gewicht')}">`;
+  s += hGrid(H, top, bot, [lo + span * .12, (lo + hi) / 2, hi - span * .12].map(v => [v, y(v)]), kg1);
+  if (id && id > lo && id < hi) s += `<line x1="${HPL}" x2="${HW - HPR}" y1="${y(id)}" y2="${y(id)}" stroke="var(--ok)" stroke-dasharray="5 4"/><text x="${HW - HPR}" y="${y(id) - 4}" font-size="10" fill="var(--ok)" text-anchor="end">${t('ideal {w}', { w: kgStr(id) })}</text>`;
+  if (pts.length > 1) s += `<polyline points="${pts.map(q => x(q.i) + ',' + y(q.w)).join(' ')}" fill="none" stroke="var(--line)" stroke-width="1.5"/>`;
+  if (tr) { const i0 = pts[0].i, i1 = pts[pts.length - 1].i;
+    s += `<line x1="${x(i0)}" y1="${y(tr.a + tr.b * i0)}" x2="${x(i1)}" y2="${y(tr.a + tr.b * i1)}" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" opacity=".85"/>`; }
+  pts.forEach(q => {
+    const txt = `${dayStr(q.day)}: ${kgStr(q.w)} (${q.hand ? t('von Hand') : t('Katzenklo')})`;
+    s += tipG(txt, `<circle cx="${x(q.i)}" cy="${y(q.w)}" r="11" fill="transparent"/>` + (q.hand
+      ? `<rect x="${x(q.i) - 4}" y="${y(q.w) - 4}" width="8" height="8" rx="1.5" fill="var(--right)"/>`
+      : `<circle cx="${x(q.i)}" cy="${y(q.w)}" r="3.5" fill="var(--left)"/>`));
+  });
+  return { svg: s + dayTicks(days, H) + '</svg>', tr, pts };
+}
+// verdict of the trend: [pill class, text, extra line]
+function trendVerdict(p, tr, last) {
+  const wk = tr.b * 7, pct = wk * 100 / tr.mean, id = p.ideal_g || 0, name = esc(p.name);
+  if (id && tr.mean > id * 1.05) {
+    if (pct <= -2) return ['bad', t('{name} nimmt schneller ab als empfohlen (höchstens etwa 2 % pro Woche) – mit der Tierarztpraxis absprechen', { name }), ''];
+    if (pct <= -.5) { const wks = Math.ceil((last - id) / -wk);
+      return ['ok', t('{name} nimmt ab wie geplant (Ziel etwa 1 % pro Woche)', { name }), wks > 0 && wks < 200 ? t('Idealgewicht bei diesem Tempo in etwa {n} Wochen', { n: wks }) : '']; }
+    return ['warm', pct >= .5 ? t('{name} nimmt zu, soll aber abnehmen', { name }) : t('{name} hält das Gewicht – das Abnehmziel wirkt noch nicht', { name }), ''];
+  }
+  if (pct <= -1) return ['bad', t('{name} nimmt ab, ohne es zu müssen – im Auge behalten', { name }), ''];
+  if (pct >= 1) return ['warm', t('{name} nimmt zu', { name }), ''];
+  return ['ok', t('Gewicht stabil'), ''];
+}
+// calories per day of one animal from the meals of all feeders: [{k, g, unk, n}] per day, null before the first record
+function kcalDays(p, days) {
+  const idx = new Map(days.map((d, i) => [d, i])), out = days.map(() => ({ k: 0, g: 0, unk: 0, n: 0 }));
+  let first = Infinity;
+  for (const e of allEvents) {
+    if (e.t > 1.6e9) first = Math.min(first, e.t);
+    if (petOf(e) !== p.pet || (e.action !== ACT.ANIMAL_CLOSED && e.action !== ACT.INTRUDER) || !isMeal(e)) continue;
+    const i = idx.get(dayOf(e.t));
+    if (i === undefined) continue;
+    const x = out[i], k = mealKcal(e);
+    x.n++; x.g += eaten(e);
+    if (k === null) x.unk++; else x.k += k;
+  }
+  const d0 = first < Infinity ? dayOf(first) : '9999';
+  return out.map((x, i) => days[i] < d0 ? null : x);
+}
+function litterVisits(lit, days) {   // visits and seconds per day from the litter days of one or more animals
+  const m = new Map();
+  lit.forEach(d => { const o = m.get(d.day) || { v: 0, s: 0 }; o.v += d.visits; o.s += d.secs || 0; m.set(d.day, o); });
+  return days.map(d => m.get(d) || { v: 0, s: 0 });
+}
+const avgOf = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const num1 = v => v.toLocaleString(LOC, { maximumFractionDigits: 1 });
+function viewHistory(p) {
+  const days = dayList(hRange), lit = hOf(p).litter || [];
+  const W = weightLane(p, days), goal = petGoal(p);
+  let html = `<h2>${t('Verlauf')}</h2>
+  <section class="card" data-history="${p.pet}">
+    <div class="seg">${[[14, t('2 Wochen')], [30, t('Monat')], [90, t('3 Mon.')], [180, t('6 Mon.')]]
+      .map(([v, l]) => `<button class="${hRange === v ? 'on' : ''}" data-hrange="${v}">${l}</button>`).join('')}</div>
+    <div class="row" style="margin-top:14px"><b class="grow">${t('Gewicht')}</b>${W.pts.length ? `<span class="muted">${kgStr(W.pts[W.pts.length - 1].w)}</span>` : ''}</div>
+    ${W.svg}`;
+  if (W.tr) {
+    const wk = W.tr.b * 7, pct = wk * 100 / W.tr.mean, last = W.tr.a + W.tr.b * W.pts[W.pts.length - 1].i, [c, tx, extra] = trendVerdict(p, W.tr, last);
+    const sign = v => (v < 0 ? '−' : '+') + num1(Math.abs(v));
+    html += `<div class="kv"><span>${t('Trend')}</span><b>${t('{g} g pro Woche ({p} %)', { g: sign(Math.round(wk)), p: sign(Math.round(pct * 10) / 10) })}</b></div>
+    <div class="verdict"><span class="pill ${c}">${tx}</span></div>${extra ? `<div class="muted" style="margin-top:6px">${extra}</div>` : ''}`;
+  } else if (W.pts.length) html += `<div class="muted">${t('Für einen Trend braucht es mindestens 3 Werte über eine Woche.')}</div>`;
+  if (W.pts.length) html += `<div class="legend"><span><i style="background:var(--left);border-radius:50%"></i>${t('Katzenklo')}</span><span><i style="background:var(--right)"></i>${t('von Hand')}</span><span><i style="background:var(--accent);height:4px;vertical-align:3px"></i>${t('Trend')}</span></div>
+    <div class="muted" style="margin-top:6px">${t('Das Klo wiegt mit: Einzelwerte schwanken um einige 100 g. Aussagekräftig ist der Trend.')}</div>`;
+  if (kcalOn()) {
+    // average and "on target" over finished days only: today is not over yet
+    const K = kcalDays(p, days), seen = K.filter(Boolean), withK = K.slice(0, -1).filter(x => x && x.k > 0);
+    const inGoal = goal ? withK.filter(x => !x.unk && Math.abs(x.k - goal) <= goal * .1).length : 0;
+    html += `<div class="row" style="margin-top:18px"><b class="grow">${t('Kalorien pro Tag')}</b>${goal ? `<span class="muted">${t('Ziel {k}', { k: kc(goal) })}</span>` : ''}</div>`;
+    html += seen.length ? dayBars(days, K.map(x => x ? Math.round(x.k) : null), { label: t('Kalorien pro Tag'), color: 'var(--accent)', goal, h: 130,
+      faint: i => K[i] && K[i].unk > 0,
+      tip: i => `${dayStr(days[i])}: ${kc(K[i].k)} · ${g(K[i].g)}${goal ? ' · ' + pctOf(K[i].k, goal) + ' %' : ''}${K[i].unk ? ' · ' + t('Futter teils unbekannt') : ''}` })
+      + `<div class="kv"><span>${t('Ø pro Tag (ohne heute)')}</span><b>${withK.length ? kc(avgOf(withK.map(x => x.k))) : '–'}</b></div>`
+      + (goal ? `<div class="kv"><span>${t('Tage im Ziel (±10 %)')}</span><b>${t('{n} von {m}', { n: inGoal, m: withK.length })}</b></div>` : '')
+      + (seen.some(x => x.unk) ? `<div class="muted">${t('Blasse Balken: Futter einer Mahlzeit unbekannt, die Kalorien sind zu niedrig.')}</div>` : '')
+      + (goal ? `<div class="muted">${t('Die gestrichelte Linie ist das heutige Tagesziel.')}</div>` : '')
+      : `<div class="muted">${t('Noch keine Mahlzeiten in diesem Zeitraum.')}</div>`;
+  }
+  if (lit.length) {
+    const L = litterVisits(lit, days), vs = L.map(x => x.v), tot = L.reduce((a, x) => a + x.v, 0), secs = L.reduce((a, x) => a + x.s, 0);
+    html += `<div class="row" style="margin-top:18px"><b class="grow">${t('Klo-Besuche')}</b></div>`
+      + dayBars(days, vs, { label: t('Klo-Besuche pro Tag'), color: 'var(--right)', max: 4, h: 100,
+        tip: i => `${dayStr(days[i])}: ${L[i].v === 1 ? t('1 Besuch') : t('{n} Besuche', { n: L[i].v })}${L[i].v ? ' · ' + t('Ø {d}', { d: fmtDur(Math.round(L[i].s / L[i].v)) }) : ''}` })
+      + `<div class="kv"><span>${t('Ø am Tag')}</span><b>${num1(tot / days.length)}</b></div>`
+      + (tot ? `<div class="kv"><span>${t('Ø Zeit pro Besuch')}</span><b>${fmtDur(Math.round(secs / tot))}</b></div>` : '');
+  }
+  return html + '</section>';
+}
+// litter days of all animals (Einblicke, Verlauf): once per change on the board
+async function loadLitter() {
+  if (demo) { pets.forEach(p => { const h = hOf(p); if (!h.demo) demoHealth(p, h); }); return; }
+  for (const p of pets) {
+    const h = hOf(p);
+    if (h.litV === state.v) continue;
+    try { h.litter = (await api('/api/litter?pet=' + p.pet)).days || []; h.litV = state.v; } catch (e) { }
+  }
+}
+// litter visits of the animals at the shown feeder (all animals without that information) on one day
+function herePets() {
+  const dv = devs.find(d => d.dev === curDev), here = dv && dv.pets && dv.pets.length ? dv.pets : pets.map(p => p.pet);
+  return pets.filter(p => here.includes(p.pet));
+}
+const hereLitter = () => herePets().flatMap(p => hOf(p).litter || []);
+const kloOnDay = day => hereLitter().filter(d => d.day === day).reduce((a, d) => a + d.visits, 0);
+const anyLitter = () => hereLitter().length > 0;
+
 // edit page: all settings of one animal, one tab per animal
 function viewTierEdit(p) {
   const n = p.pet, sp = speciesOf(p), dog = sp === 'dog', auto = !p.goal_set, wauto = p.weight_auto !== false;
@@ -3087,7 +3302,7 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('button, [data-act]');
   if (!el) return;
   const d = el.dataset;
-  if (d.tab) { tierEdit = false; tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); if (tab === 'feeder' || tab === 'tier') load(); return; }
+  if (d.tab) { tierEdit = false; tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); if (tab === 'feeder' || tab === 'tier' || tab === 'insights' || tab === 'timeline') load(); return; }
   if (d.home) { homeMode = d.home; render(); return; }
   if (d.dev !== undefined && el.closest('.devsel')) {   // other feeder
     curDev = +d.dev; store.set('dev', curDev); editVal = null;
@@ -3153,6 +3368,8 @@ document.addEventListener('click', ev => {
   if (d.chipdel) { saveChip(d.chipdel, -1).then(() => { toast(t('✓ Chip entfernt')); render(); }).catch(() => toast(t('Senden fehlgeschlagen'))); return; }
   if (d.filter) { tlFilter = d.filter; render(); return; }
   if (d.range) { range = +d.range; render(); return; }
+  if (d.hrange) { hRange = +d.hrange; store.set('hrange', hRange); render(); return; }
+  if (d.act === 'tip') { toast(d.tip, 4000); return; }
   if (d.bowl) { editBowl = d.bowl; editVal = null; render(); return; }
   if (d.fillon !== undefined) { const f = fillOf(+d.fillon); saveFill(+d.fillon, { on: !(f && f.on) }); return; }
   if (d.step) {

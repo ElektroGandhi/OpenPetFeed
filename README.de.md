@@ -6,7 +6,7 @@
 Der smarte Teil für den SurePet Feeder Connect – ohne Cloud, ohne 100-€-Hub, mit App auf dem Homescreen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/Version-3.9.1-e8873a">
+<img alt="Version" src="https://img.shields.io/badge/Version-3.10.0-e8873a">
 <img alt="Status" src="https://img.shields.io/badge/Status-Prototyp%2C%20l%C3%A4uft%20bei%20Milow-c77d1f">
 <a href="https://github.com/ElektroGandhi/OpenPetFeed/actions"><img alt="Tests" src="https://github.com/ElektroGandhi/OpenPetFeed/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="ESP32-C6" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%205.5-E7352C">
@@ -69,7 +69,7 @@ nachgefüllt. Gerendert mit dem echten Code aus der Firmware.</sub></p>
 | 🐶 **Katze, Hund oder beides** | Bis zu 4 Tiere und 4 Näpfe an einem Hub. Ein Tier darf mehrere Näpfe haben, mehrere Tiere einen Napf: jede Mahlzeit zählt für das Tier, dessen Chip der Napf gelesen hat. Die App sieht katzig, hundig oder – bei beiden im Haus – neutral aus. |
 | 👥 **Gemeinsame Seite** | Ab zwei Tieren schaltet „Heute“ oben auf „Alle Tiere“ um: wer heute wie viel gefressen hat, wer wann an welchem Napf war und wer im Schnitt mehr oder weniger als empfohlen frisst. |
 | 🔥 **Kalorien und Ernährung** (Schalter, ab Werk aus) | Futter je Schale: eigene Sorten einmal von der Packung eintragen (kcal, Bestandteile und bis zu 4 Zusatzstoffe wie Taurin), danach reicht einmal Antippen; Mischungen aus bis zu 4 Sorten (Anteile in Prozent); ohne Packung ein Richtwert für Trocken- oder Nassfutter. Mit Verlauf: Ein Futterwechsel lässt sich nachtragen, jede Mahlzeit rechnet mit dem Futter von damals. Der Napf vergleicht mit dem Tagesziel aus dem Gewicht. |
-| 🩺 **Tier und Gesundheit** | Der Reiter „Tier“: Gewicht (von Hand oder vom Katzenklo) mit Verlauf. Nährwerte der letzten 7 Tage, verglichen mit den Mindestwerten der FEDIAF, mit Ampel – ein Hinweis, keine Diagnose. Zusätze extra wie Gelenkpulver. Katzenklo-Besuche über Home Assistant. Medikamente mit Plan; Home Assistant meldet „Medikament fällig“. Ein Tagebuch für Auffälligkeiten mit Fotos – das Tagebuch nur mit SD-Karte. |
+| 🩺 **Tier und Gesundheit** | Der Reiter „Tier“: Gewicht (von Hand oder vom Katzenklo). **Verläufe** über bis zu 6 Monate: Gewicht mit Trendlinie und Idealgewicht („nimmt ab wie geplant?“), Kalorien pro Tag gegen das Tagesziel, Klo-Besuche pro Tag – Punkt antippen zeigt Datum und Wert. Nährwerte der letzten 7 Tage, verglichen mit den Mindestwerten der FEDIAF, mit Ampel – ein Hinweis, keine Diagnose. Zusätze extra wie Gelenkpulver. Katzenklo-Besuche über Home Assistant. Medikamente mit Plan; Home Assistant meldet „Medikament fällig“. Ein Tagebuch für Auffälligkeiten mit Fotos – das Tagebuch nur mit SD-Karte. |
 | ⚖️ **Idealgewicht** | Profil mit Geschlecht, Kastration, Alter, Aktivität und Freigang; Körperzustand 1–9 oder bei Katzen gemessen (Feline BMI). Daraus Idealgewicht und ein passendes Kalorienziel, bei Übergewicht ein sanftes Abnehmziel. Freigänger: Die App sagt, dass draußen Gefressenes fehlt. |
 | ⚙️ **Einstellungen hinter dem Zahnrad** | WLAN, Home Assistant, Näpfe, Chips, Display, Nachtruhe, Speicher und Firmware liegen oben rechts hinter dem Zahnrad. Die Reiter unten bleiben für den Alltag. |
 | 📟 **Display auch ohne App** | Grammzahl, Zielgewicht, Tara, Koppeln und **Chip anlernen** gehen am Display: Der nächste Chip am Napf gehört Tier 1. Welche Chips die Klappe öffnen, lernt der Napf selbst mit seiner eigenen Taste. Steht der Schalter „App“ auf aus, hat der Hub gar kein WLAN. |
@@ -199,12 +199,12 @@ MQTT-Discovery (Themen in [docs/API.md](docs/API.md)).
 
 ## Firmware flashen
 
-`firmware/` enthält die fertige Firmware **1.13.1** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
+`firmware/` enthält die fertige Firmware **1.13.2** (Prüfsummen in `SHA256SUMS`). Werkzeug: [esptool](https://github.com/espressif/esptool)
 (`pip install esptool`). Port unter Windows z. B. `COM5`, unter macOS `/dev/cu.usbmodem…`.
 
 **Erstinstallation** (eine Datei, setzt alle Einstellungen zurück):
 ```sh
-esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.13.1-komplett.bin
+esptool --chip esp32c6 --port /dev/ttyACM0 -b 921600 write_flash 0x0 firmware/opencatfeed-1.13.2-komplett.bin
 ```
 
 **Von 1.0.0 / 1.1.0 auf 1.2.x, einmalig per USB** (neue Speicheraufteilung mit zwei Programmbereichen; Kopplung, WLAN,

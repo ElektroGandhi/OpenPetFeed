@@ -3,6 +3,22 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.10.0 – 2026-12-18
+Firmware 1.13.2 (the app is built into the firmware; nothing else changed on the board). **History.**
+- **Animal page → History:** 2 weeks, a month, 3 or 6 months. Three lanes on the same day axis:
+  - **Weight** from the litter box (dots) and by hand (squares), the ideal weight as a dashed line, a trend line
+    (least squares, at least 3 values over a week) with grams and percent per week and a verdict: losing weight as
+    planned (about 1 % per week, with the weeks left to the ideal weight), too fast (more than about 2 %, ask your vet),
+    keeps the weight, gains; for animals that need not lose weight: stable, losing, gaining.
+  - **Calories per day** of this animal from the meals of all feeders, against today's daily goal; average and days on
+    target (±10 %) count finished days only; pale bars: the food of a meal is unknown.
+  - **Litter box visits per day** with the average time per visit.
+  Tap a point or a bar for its date and value. Only data the board already keeps (`/api/litter`, `/api/events`).
+- **Insights:** biggest and smallest meal and the longest feast say on which day; new tiles "History since",
+  litter visits per day and time per visit, and a bar chart of litter visits per day.
+- **History tab:** the day line says how often the animals of this feeder used the litter box (e.g. "Heute · 3× Klo").
+- Test: `tools/webtest/test_verlauf.mjs` (30 days of litter data, all three lanes, tapping, English).
+
 ## 3.9.1 – 2026-12-16
 Firmware 1.13.1.
 - **Sad and angry eyes only at the bowl:** the mood no longer stays on the display between visits. It replaces the
