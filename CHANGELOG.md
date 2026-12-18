@@ -3,6 +3,13 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.10.1 – 2026-12-18
+Firmware 1.13.3 (app only).
+- **The app waits longer before it says "not connected":** the hint comes only after 3 failed loads in a row and
+  30 s without an answer; each request may take 20 s (before: one failed load and 8 s). Until then the last values
+  stay on screen. Measured on the real board (Wi-Fi −80 dBm, channel 1, antenna shared with the feeder radio):
+  accepting a connection took 0.04 to 25 s, the answer itself milliseconds. Nothing changed on the radio.
+
 ## 3.10.0 – 2026-12-18
 Firmware 1.13.2 (the app is built into the firmware; nothing else changed on the board). **History.**
 - **Animal page → History:** 2 weeks, a month, 3 or 6 months. Three lanes on the same day axis:

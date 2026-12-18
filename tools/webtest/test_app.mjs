@@ -70,9 +70,12 @@ for (const scheme of ['light', 'dark']) for (const width of [320, 390]) {
   const s2 = await (await fetch(base + '/api/state')).json();
   check(s2.target_r === 43, `Zielgewicht rechts gesendet (${s2.target_r} g)`);
   // Board fällt aus: letzte Werte bleiben, Hinweis mit Stand, keine Demo-Daten
+  // since 3.10.1: one load without an answer is no reason for the hint yet (weak signal: slow connections are normal)
   await fetch(base + '/__down');
   await pg.evaluate(() => load()); await pg.waitForTimeout(500);
-  check(await pg.isVisible('.offline') && !(await pg.isVisible('#demo')), 'Board weg: Hinweis „Keine Verbindung“, keine Demo-Daten');
+  check(!(await pg.isVisible('.offline')), 'Board kurz weg (ein Fehlversuch): noch kein Hinweis, letzte Werte bleiben');
+  await pg.evaluate(async () => { await load(); lastOk = Date.now() - 31000; await load(); }); await pg.waitForTimeout(500);
+  check(await pg.isVisible('.offline') && !(await pg.isVisible('#demo')), 'Board weg (3 Fehlversuche, 30 s ohne Antwort): Hinweis „Keine Verbindung“, keine Demo-Daten');
   await fetch(base + '/__up');
   await pg.click('[data-act="retry"]'); await pg.waitForTimeout(600);
   check(!(await pg.isVisible('.offline')), '„Nochmal versuchen“: Hinweis verschwindet, wenn das Board wieder da ist');

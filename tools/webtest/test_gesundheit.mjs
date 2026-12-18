@@ -245,7 +245,7 @@ check(!/Pläne bearbeiten/.test(await main()), 'Medikamente aus: Abschnitt weg')
 
 // ohne Verbindung: ein Spruch mit dem Namen des Tiers statt einer Fehlermeldung
 await fetch(base + '/__down');
-await pg.evaluate(() => load()); await pg.waitForTimeout(1500);
+await pg.evaluate(async () => { await load(); await load(); lastOk = Date.now() - 31000; await load(); }); await pg.waitForTimeout(1500);
 check(/Mimi/.test(await pg.textContent('.offline')), `ohne Verbindung: Spruch mit „Mimi“ (${(await pg.textContent('.offline')).slice(0, 90)})`);
 await fetch(base + '/__up');
 

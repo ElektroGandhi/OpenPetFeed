@@ -1064,7 +1064,7 @@ setLang(store.get('lang', 'de'));   // until the board's settings arrive: the la
 
 let demo = false;
 const DEMO_OK = location.protocol === 'file:' || /[?&]demo\b/.test(location.search);
-let offline = false, lastOk = 0;                            // board not reachable / last successful load
+let offline = false, lastOk = 0, failN = 0;                 // board not reachable / last successful load / failed loads in a row
 let curDev = store.get('dev', 0);   // shown feeder (up to 4 feeders)
 let devs = [];                      // paired feeders [{dev, online, pets: [animals that ate there in the last 14 days]}]
 let pets = [];                      // all animals (since 1.5.0 independent of the feeders): state.pets + profile from /api/cat
@@ -1192,7 +1192,7 @@ function demoRefresh() {
   pets.forEach(p => { p.g_today = Math.round(p.g_today * 10) / 10; p.kcal_goal = p.goal; });
 }
 
-// since 3.4.2: every request has a time limit (8 s, writes 20 s). Without one a request that never got an answer kept
+// since 3.4.2: every request has a time limit (since 3.10.1 20 s; before, reading 8 s). Without one a request that never got an answer kept
 // the start screen white, and the next loads piled up behind it on a board that answers one request at a time.
 // since 3.7 (board 1.12.0): access token for changes. Kept in this browser (and as cookie for the board's own pages).
 function setToken(tok) {
@@ -1208,7 +1208,9 @@ function tokenSheet() {
     <button class="btn" data-act="token-save">${t('Speichern')}</button><button class="btn ghost" data-act="close">${t('Abbrechen')}</button>`);
 }
 async function api(path, body) {
-  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), body ? 20000 : 8000);
+  // since 3.10.1 20 s for reading too: with a weak signal the hub sometimes needs 10-25 s just to accept a connection
+  // (Wi-Fi shares the antenna with the feeder radio); once connected it answers in milliseconds
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 20000);
   const tok = store.get('token', ''), auth = tok ? { Authorization: 'Bearer ' + tok } : {};   // since 3.7: access token
   const opt = body ? { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth), body: JSON.stringify(body) } : { headers: auth };
   try {
@@ -1243,7 +1245,7 @@ async function loadOnce() {
     }
     allEvents.sort((a, b) => b.t - a.t);   // entries from before the first NTP sync can be out of order
     events = allEvents.filter(e => (e.dev || 0) === curDev);
-    demo = false; offline = false; lastOk = Date.now();
+    demo = false; offline = false; lastOk = Date.now(); failN = 0;
     try {
       const s = await api('/api/settings');
       settings = Object.assign({}, settings, s);
@@ -1290,7 +1292,9 @@ async function loadOnce() {
       state = Object.assign(demoD.states[curDev], { devs, pets, kcal_on: settings.kcal_on });
       events = allEvents.filter(e => (e.dev || 0) === curDev);
     }
-    else if (!state || Date.now() > langNote) offline = true;   // keep showing the last values, with a hint (not while the board restarts for a new language)
+    // keep showing the last values; the hint only after 3 failed loads in a row and 30 s without an answer (since 3.10.1:
+    // a single slow connection is normal with a weak signal), never while the board restarts for a new language
+    else if (++failN >= 3 && Date.now() - lastOk > 30000 && Date.now() > langNote || !state) offline = true;
   }
   if (demo && !storage) storage = { sd: true, sd_total_mb: 15193, sd_free_mb: 15104, sd_error: '', archive_on: false,
     archive_active: false, archived: 0, pending: 0, flash_records: allEvents.length, flash_capacity: 32640, version: 'Demo', ota_allowed: true };
