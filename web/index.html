@@ -214,7 +214,9 @@ a.kv b { color: var(--ink); }
 /* product */
 .kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; min-height: 44px; border-bottom: 1px solid var(--line); }
 .fillbox { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
+.fillbox:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
 .ptiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 12px; }
+.ptiles.n4 { grid-template-columns: repeat(2, 1fr); }   /* since 3.10.2: 2 x 2 instead of 3 + 1 */
 .ptile { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; text-align: left; color: var(--text); min-height: 44px; }
 .ptile span { display: block; font-size: .78rem; color: var(--muted); font-weight: 600; }
 .ptile b { display: block; font-size: 1.15rem; }
@@ -1843,26 +1845,29 @@ function viewInsights() {
 // stacked bars: left bowl at the bottom (teal), right bowl on top (orange)
 function bars(valsL, valsR, n) {
   const vals = valsL.map((v, i) => v + valsR[i]);
-  const W = 340, H = 190, pad = 22, max = Math.max(10, ...vals) * 1.1;
-  const bw = (W - pad) / vals.length;
+  const W = 340, H = 190, pad = 22, side = 8, max = Math.max(10, ...vals) * 1.1;   // since 3.10.2 symmetric: `side` left and right
+  const bw = (W - 2 * side) / vals.length;
+  const marks = n <= 7 ? null : new Set(Array.from({ length: 6 }, (_, k) => Math.round(k * (n - 1) / 5)));   // first and last day included
   const t0 = today0() - (n - 1) * 86400;
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('Gramm pro Tag')}">`;
+  let lbl = '';
   [0, .5, 1].forEach(f => {
     const y = H - pad - f * (H - pad - 10);
-    s += `<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="0" y="${y + 4}" font-size="10" fill="var(--muted)">${Math.round(max * f)}</text>`;
+    s += `<line x1="${side}" x2="${W - side}" y1="${y}" y2="${y}" stroke="var(--line)"/>`;
+    lbl += `<text x="${side + 2}" y="${f === 1 ? y + 12 : y - 4}" font-size="10" fill="var(--muted)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${Math.round(max * f)}</text>`;
   });
   vals.forEach((v, i) => {
-    const k = (H - pad - 10) / max, hl = valsL[i] * k, hr = valsR[i] * k, x = pad + i * bw + bw * .15;
+    const k = (H - pad - 10) / max, hl = valsL[i] * k, hr = valsR[i] * k, x = side + i * bw + bw * .15;
     const tip = `<title>${t('{v} (links {l}, rechts {r})', { v: g(v), l: g(valsL[i]), r: g(valsR[i]) })}</title>`;
     s += `<rect x="${x}" y="${H - pad - Math.max(hl, 1)}" width="${bw * .7}" height="${Math.max(hl, 1)}" rx="${Math.min(3, bw * .2)}" fill="var(--left)">${tip}</rect>`;
     if (hr > .5) s += `<rect x="${x}" y="${H - pad - hl - hr}" width="${bw * .7}" height="${hr}" rx="${Math.min(3, bw * .2)}" fill="var(--right)">${tip}</rect>`;
-    if (n <= 7 || i % Math.ceil(n / 6) === 0) {
+    if (!marks || marks.has(i)) {
       const d = new Date((t0 + i * 86400) * 1000);
-      const lbl = n <= 7 ? d.toLocaleDateString(LOC, { weekday: 'short' }) : LANG === 'de' ? d.getDate() + '.' + (d.getMonth() + 1) + '.' : d.toLocaleDateString(LOC, { day: 'numeric', month: 'numeric' });
-      s += `<text x="${x + bw * .35}" y="${H - 4}" font-size="11" text-anchor="middle" fill="var(--muted)">${lbl}</text>`;
+      const dl = n <= 7 ? d.toLocaleDateString(LOC, { weekday: 'short' }) : LANG === 'de' ? d.getDate() + '.' + (d.getMonth() + 1) + '.' : d.toLocaleDateString(LOC, { day: 'numeric', month: 'numeric' });
+      s += `<text x="${x + bw * .35}" y="${H - 4}" font-size="11" text-anchor="${!marks ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}" fill="var(--muted)">${dl}</text>`;
     }
   });
-  return s + '</svg>';
+  return s + lbl + '</svg>';
 }
 
 function hourChart(hoursL, hoursR) {
@@ -2184,7 +2189,7 @@ function tierHead(p) {
       <div class="grow">${f.signs ? `<div><b>${f.signs}</b></div>` : ''}<div>${[f.age, f.stage].filter(Boolean).join(' · ') || t('Alter unbekannt')}</div>
         ${f.bday ? `<div class="muted">${f.bday}</div>` : ''}<div class="muted">${at.length ? t('frisst an: {list}', { list: at.join(', ') }) : t('noch an keinem Napf gesehen')}</div></div></div>
     ${conds.length ? `<div style="margin-top:10px"><span class="muted">${t('Erkrankungen:')}</span> ${conds.map(esc).join(' · ')}</div>` : ''}
-    <div class="ptiles">
+    <div class="ptiles${2 + (kcalOn() && petGoal(p) ? 1 : 0) + (lit.length ? 1 : 0) === 4 ? ' n4' : ''}">
       ${tile(t('Gewicht'), w ? kgStr(w) : '–', lastW && lastW.src & 1 && lastW.weight_g === w ? t('vom Katzenklo {day}', { day: dayStr(lastW.day) }) : w ? t('von Hand') : t('unter Bearbeiten'))}
       ${judged ? tile(t('Körper'), `${p.bcs ? p.bcs + '/9' : p.fat_pct.toLocaleString(LOC) + ' %'}`, `${t('ideal {w}', { w: kgStr(id) })}${Math.abs(diff) >= 5 ? ` · ${diff > 0 ? '+' : '−'}${Math.abs(diff)} %` : ''}`, `data-ideal="${n}"`)
         : `<button class="ptile" data-act="body" data-p="${n}"><span>${t('Körper')}</span><b>Check</b><small>${t('Rippen tasten')}</small></button>`}
@@ -2197,7 +2202,7 @@ function tierHead(p) {
 // Only data the board already keeps: /api/litter (up to 180 days) and /api/events (meals of all feeders).
 // The lanes share width and padding, so the same day sits at the same x in each of them. Tap a point or bar: toast.
 let hRange = store.get('hrange', 30);
-const HW = 340, HPL = 34, HPR = 8;
+const HW = 340, HPL = 8, HPR = 8;   // since 3.10.2 the same margin on both sides; axis labels sit inside the plot
 const dayList = n => Array.from({ length: n }, (_, i) => isoDay(new Date((today0() - (n - 1 - i) * 86400 + 43200) * 1000)));
 const dayOf = ts => isoDay(new Date(ts * 1000));
 const kg1 = gr => (gr / 1000).toLocaleString(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -2208,23 +2213,24 @@ function dayTicks(days, H) {   // first, middle and last day below a lane
   return [[0, 'start'], [Math.round(last / 2), 'middle'], [last, 'end']].filter(([i], k, a) => k === 0 || i !== a[k - 1][0])
     .map(([i, a]) => `<text x="${x(i)}" y="${H - 2}" font-size="10" fill="var(--muted)" text-anchor="${a}">${dayStr(days[i])}</text>`).join('');
 }
-function hGrid(H, top, bot, vals, fmt) {   // horizontal guide lines with labels on the left
-  return vals.map(([v, y]) => `<line x1="${HPL}" x2="${HW - HPR}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="0" y="${y + 4}" font-size="10" fill="var(--muted)">${fmt(v)}</text>`).join('');
-}
+const hGrid = vals => vals.map(([, y]) => `<line x1="${HPL}" x2="${HW - HPR}" y1="${y}" y2="${y}" stroke="var(--line)"/>`).join('');
+// labels of the guide lines: inside the plot, just above their line, with a halo in the card colour (drawn after the marks)
+const hLabels = (vals, fmt) => vals.map(([v, y]) => `<text x="${HPL + 2}" y="${y - 4}" font-size="10" fill="var(--muted)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${fmt(v)}</text>`).join('');
 // daily bars; vals[i] = null: no data that day (no bar). opts: {max, goal, color, tip(i), faint(i)}
 function dayBars(days, vals, o) {
   const H = o.h || 110, top = 10, bot = 16, ph = H - top - bot, { bw, x } = laneX(days.length);
   const max = Math.max(o.max || 1, ...vals.map(v => v || 0), o.goal ? o.goal * 1.15 : 0);
   const y = v => top + ph - v * ph / max;
   let s = `<svg class="chart" style="height:${H}px" viewBox="0 0 ${HW} ${H}" role="img" aria-label="${esc(o.label)}">`;
-  s += hGrid(H, top, bot, [[0, y(0)], [Math.round(max / 2), y(max / 2)]], o.fmt || (v => v));
+  const grid = [[0, y(0)], [Math.round(max / 2), y(max / 2)]];
+  s += hGrid(grid);
   vals.forEach((v, i) => {
     if (v === null) return;
     const h = Math.max(v > 0 ? 2 : 1, v * ph / max), w = Math.max(2, bw * .7);
     s += tipG(o.tip(i), `<rect x="${x(i) - bw / 2}" y="${top}" width="${bw}" height="${ph}" fill="transparent"/><rect x="${x(i) - w / 2}" y="${top + ph - h}" width="${w}" height="${h}" rx="${Math.min(3, w / 3)}" fill="${o.color}"${o.faint && o.faint(i) ? ' opacity=".4"' : ''}/>`);
   });
   if (o.goal) s += `<line x1="${HPL}" x2="${HW - HPR}" y1="${y(o.goal)}" y2="${y(o.goal)}" stroke="var(--text)" stroke-dasharray="5 4" opacity=".7"/>`;
-  return s + dayTicks(days, H) + '</svg>';
+  return s + hLabels(grid, o.fmt || (v => v)) + dayTicks(days, H) + '</svg>';
 }
 // least squares over the days: grams per day; null with fewer than 3 values or less than a week between them
 function weightTrend(pts) {
@@ -2246,7 +2252,8 @@ function weightLane(p, days) {
   const span = Math.max(300, hi - lo); lo -= span * .12; hi += span * .12;
   const H = 170, top = 10, bot = 16, ph = H - top - bot, { x } = laneX(days.length), y = w => top + ph - (w - lo) * ph / (hi - lo);
   let s = `<svg class="chart" style="height:${H}px" viewBox="0 0 ${HW} ${H}" role="img" aria-label="${t('Gewicht')}">`;
-  s += hGrid(H, top, bot, [lo + span * .12, (lo + hi) / 2, hi - span * .12].map(v => [v, y(v)]), kg1);
+  const grid = [lo + span * .12, (lo + hi) / 2, hi - span * .12].map(v => [v, y(v)]);
+  s += hGrid(grid);
   if (id && id > lo && id < hi) s += `<line x1="${HPL}" x2="${HW - HPR}" y1="${y(id)}" y2="${y(id)}" stroke="var(--ok)" stroke-dasharray="5 4"/><text x="${HW - HPR}" y="${y(id) - 4}" font-size="10" fill="var(--ok)" text-anchor="end">${t('ideal {w}', { w: kgStr(id) })}</text>`;
   if (pts.length > 1) s += `<polyline points="${pts.map(q => x(q.i) + ',' + y(q.w)).join(' ')}" fill="none" stroke="var(--line)" stroke-width="1.5"/>`;
   if (tr) { const i0 = pts[0].i, i1 = pts[pts.length - 1].i;
@@ -2257,7 +2264,7 @@ function weightLane(p, days) {
       ? `<rect x="${x(q.i) - 4}" y="${y(q.w) - 4}" width="8" height="8" rx="1.5" fill="var(--right)"/>`
       : `<circle cx="${x(q.i)}" cy="${y(q.w)}" r="3.5" fill="var(--left)"/>`));
   });
-  return { svg: s + dayTicks(days, H) + '</svg>', tr, pts };
+  return { svg: s + hLabels(grid, kg1) + dayTicks(days, H) + '</svg>', tr, pts };
 }
 // verdict of the trend: [pill class, text, extra line]
 function trendVerdict(p, tr, last) {

@@ -3,6 +3,14 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.10.2 – 2026-12-19
+Firmware 1.13.4 (app only). **Symmetry.**
+- Charts (history lanes, food per day): the same margin on the left and the right; the axis labels sit inside the
+  plot with a halo, so the curves are centred in their card. Day labels of the food chart spread evenly from the first
+  to the last day (before: the last label stopped short).
+- Animal head: four tiles stand 2 × 2 instead of 3 + 1.
+- Feeder → target weight: no separator line and gap above the fill target when it is the first thing in the card.
+
 ## 3.10.1 – 2026-12-18
 Firmware 1.13.3 (app only).
 - **The app waits longer before it says "not connected":** the hint comes only after 3 failed loads in a row and
