@@ -3,6 +3,17 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.11.0 – 2026-12-19
+Firmware 1.13.5 (app only). **Several portions a day.**
+- **Refill in the history:** shows what went in per bowl ("L +94 g · R +27 g ≈ 202 kcal"), "+121 g" on the right, the
+  amount in the bowls afterwards, and what the animal had eaten that day by then ("Milow had eaten 40 kcal of 226 kcal
+  by then"). Food taken out is shown as such; opening the lid by hand without adding food says "nothing added" instead
+  of "Napf aufgefüllt" with 0 g.
+- **Home → calories:** "Refilled 2× today: 180 g ≈ 230 kcal (102 % of the daily goal)" next to what was eaten, and
+  "To the daily goal: 50 kcal left" (one animal at the feeder with a daily goal).
+- **History tab:** the day line says what was eaten that day against the goal ("Heute · 176 von 226 kcal · 3× Klo").
+- Test: `tools/webtest/test_nachgelegt.mjs`.
+
 ## 3.10.2 – 2026-12-19
 Firmware 1.13.4 (app only). **Symmetry.**
 - Charts (history lanes, food per day): the same margin on the left and the right; the axis labels sit inside the

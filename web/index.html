@@ -354,6 +354,22 @@ const I18N = {
     'Heute': 'Today',
     'Verlauf': 'History',
     'Einblicke': 'Insights',
+    'Nachgelegt': 'Refilled',
+    '{k} von {goal}': '{k} of {goal}',
+    'Futter entnommen': 'Food taken out',
+    'Klappe von Hand geöffnet': 'Lid opened by hand',
+    'nichts nachgelegt': 'nothing added',
+    'Futter unbekannt': 'food unknown',
+    'jetzt {now}': 'now {now}',
+    '{name} hatte bis dahin {k} von {goal}': '{name} had eaten {k} of {goal} by then',
+    '{p} % des Tagesziels': '{p} % of the daily goal',
+    'Heute 1× nachgelegt': 'Refilled 1× today',
+    'Heute {n}× nachgelegt': 'Refilled {n}× today',
+    'Heute nachgelegt': 'Refilled today',
+    'noch nichts': 'nothing yet',
+    'Bis zum Tagesziel': 'To the daily goal',
+    'noch {k}': '{k} left',
+    'erreicht': 'reached',
     '1× Klo': '1× litter box',
     '{n}× Klo': '{n}× litter box',
     'am {d}': 'on {d}',
@@ -482,7 +498,6 @@ const I18N = {
     'nachgelegt während des Besuchs': 'refilled during the visit',
     'Menge geschätzt (Füllziel)': 'amount estimated (fill target)',
     'Menge unbekannt': 'amount unknown',
-    'Napf aufgefüllt': 'Feeder refilled',
     'Waage auf null': 'Scale to zero',
     'Klappe geöffnet': 'Lid opened',
     'Alle': 'All',
@@ -1719,8 +1734,28 @@ function viewHome() {
 }
 
 // one history entry; withDev: say at which feeder (shared page)
+// since 3.11: a refill by hand = what went in (or out) per bowl, with its calories; null kcal = food of a bowl unknown
+function refillOf(e) {
+  const big = state.bowls === 1 || !!e.big, d = big ? [e.l_to - e.l_from, 0] : [e.l_to - e.l_from, e.r_to - e.r_from];
+  const add = d.map(v => v >= 2 ? Math.round(v) : 0), out = d.map(v => v <= -2 ? Math.round(-v) : 0), food = foodOf(e.dev || 0);   // whole grams: the sum matches the parts
+  let k = 0, known = true;
+  add.forEach((v, b) => { if (!v) return; const kk = kcalAt(food, b, e.t); if (!kk) known = false; else k += v * kk / 100; });
+  return { big, add, out, g: add[0] + add[1], kcal: known ? Math.round(k) : null };
+}
+// what one animal ate on the day of ts before ts (all feeders): kcal (known meals only) and grams
+function eatenBefore(p, ts) {
+  const d0 = startOfDay(ts);
+  let k = 0, gr = 0;
+  for (const e of allEvents) {
+    if (petOf(e) !== p.pet || (e.action !== ACT.ANIMAL_CLOSED && e.action !== ACT.INTRUDER) || !isMeal(e) || e.t < d0 || e.t >= ts) continue;
+    const kk = mealKcal(e); if (kk) k += kk; gr += eaten(e);
+  }
+  return { k, g: gr };
+}
+// the only animal at this feeder with a daily goal (refill and day lines compare with its goal), else null
+const goalPet = (dev = curDev) => { const a = petsAt(dev); return a.length === 1 && kcalOn() && petGoal(a[0]) ? a[0] : null; };
 function eventRow(e, withDev) {
-  let ico, cls, title, sub;
+  let ico, cls, title, sub, addG = 0;
   const eat = eaten(e), at = withDev && devs.length > 1 ? `${t('Napf {n}', { n: (e.dev || 0) + 1 })} · ` : '';
   if (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) {
     const meal = eat >= EAT_MIN;
@@ -1738,8 +1773,16 @@ function eventRow(e, withDev) {
     }
     if (e.refill) sub += ` · ${t('nachgelegt während des Besuchs')} – ${e.refill & 12 ? t('Menge geschätzt (Füllziel)') : t('Menge unbekannt')}`;   // board 1.10.4
   } else if (e.action === ACT.MANUAL_CLOSED) {
-    ico = icon.hand; cls = 'warm'; title = t('Napf aufgefüllt');
-    sub = at + (state.bowls === 1 || e.big ? g(e.l_to) : `L ${g(e.l_to)} · R ${g(e.r_to)}`);
+    // since 3.11: what went in, not only what is in the bowls afterwards; opening without adding food says so
+    const r = refillOf(e), side = ['L', 'R'], gp = goalPet(e.dev || 0);
+    ico = icon.hand; cls = r.g ? 'warm' : 'off';
+    title = r.g ? t('Nachgelegt') : r.out[0] + r.out[1] ? t('Futter entnommen') : t('Klappe von Hand geöffnet');
+    const parts = r.add.map((v, b) => v ? (r.big ? '' : side[b] + ' ') + '+' + g(v) : '').concat(r.out.map((v, b) => v ? (r.big ? '' : side[b] + ' ') + '−' + g(v) : '')).filter(Boolean);
+    sub = at + (parts.length ? parts.join(' · ') : t('nichts nachgelegt'))
+      + (r.g && kcalOn() ? ' · ' + (r.kcal !== null ? '≈ ' + kc(r.kcal) : t('Futter unbekannt')) : '')
+      + ' · ' + t('jetzt {now}', { now: r.big ? g(e.l_to) : `L ${g(e.l_to)} · R ${g(e.r_to)}` });
+    if (gp) sub += '<br>' + t('{name} hatte bis dahin {k} von {goal}', { name: esc(gp.name), k: kc(eatenBefore(gp, e.t).k), goal: kc(petGoal(gp)) });
+    if (r.g) addG = r.g;
   } else if (e.action === ACT.TARE) {
     ico = icon.scale; cls = 'off'; title = t('Waage auf null'); sub = '';
   } else {
@@ -1748,7 +1791,7 @@ function eventRow(e, withDev) {
   const showG = (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) && eat >= EAT_MIN;
   return `<div class="ev"><div class="ev-ico ${cls}">${ico}</div>
     <div class="grow"><div class="ev-title">${title}</div><div class="ev-sub">${sub}</div></div>
-    <div class="ev-time">${showG ? `<div class="ev-g">−${g(eat)}</div>` : ''}${fmtTime(e.t)}</div></div>`;
+    <div class="ev-time">${showG ? `<div class="ev-g">−${g(eat)}</div>` : addG ? `<div class="ev-g" style="color:var(--ok)">+${g(addG)}</div>` : ''}${fmtTime(e.t)}</div></div>`;
 }
 
 let tlFilter = 'all';
@@ -1766,8 +1809,10 @@ function viewTimeline() {
     if (d0 !== cur) {
       if (cur !== null) html += '</section>';
       cur = d0;
-      const k = anyLitter() ? kloOnDay(dayOf(d0)) : 0;
-      html += `<div class="day">${dayLabel(d0)}${k ? ` <span style="font-weight:600">· ${k === 1 ? t('1× Klo') : t('{n}× Klo', { n: k })}</span>` : ''}</div><section class="card" style="padding:4px 18px">`;
+      const k = anyLitter() ? kloOnDay(dayOf(d0)) : 0, gp = goalPet();
+      const kd = gp ? eatenBefore(gp, d0 + 86400 - 1).k : 0;   // since 3.11: what was eaten that day, against the goal
+      const extra = [kd ? t('{k} von {goal}', { k: Math.round(kd), goal: kc(petGoal(gp)) }) : '', k ? (k === 1 ? t('1× Klo') : t('{n}× Klo', { n: k })) : ''].filter(Boolean);
+      html += `<div class="day">${dayLabel(d0)}${extra.length ? ` <span style="font-weight:600">· ${extra.join(' · ')}</span>` : ''}</div><section class="card" style="padding:4px 18px">`;
     }
     html += eventRow(e);
   }
@@ -2089,7 +2134,20 @@ function kcalCard() {
       ${goal ? '' : `<button class="chip" data-act="food-setup">${t('Ziel setzen')}</button>`}</div>
       ${goal ? kcalBar(k, goal, t('Tagesziel {name}', { name: p.name })) : ''}
       ${p.kcal_known === false ? '<div class="muted" style="margin-top:8px">' + t('Eine Mahlzeit war in einer Schale ohne eingetragenes Futter.') + '</div>' : ''}</div>`;
-  }).join('')}${devs.length > 1 ? '<div class="muted" style="margin-top:10px">' + t('Zählt alle Näpfe zusammen.') + '</div>' : ''}</section>`;
+  }).join('')}${givenToday()}${devs.length > 1 ? '<div class="muted" style="margin-top:10px">' + t('Zählt alle Näpfe zusammen.') + '</div>' : ''}</section>`;
+}
+// since 3.11: what was put into this feeder today (several portions a day) against what was eaten and the goal
+function givenToday() {
+  const rf = events.filter(e => e.action === ACT.MANUAL_CLOSED && e.t >= today0()).map(refillOf).filter(r => r.g > 0), gp = goalPet();
+  const rows = [];
+  if (rf.length) {
+    const gS = rf.reduce((a, r) => a + r.g, 0), known = rf.every(r => r.kcal !== null), kS = rf.reduce((a, r) => a + (r.kcal || 0), 0);
+    const what = g(gS) + (known ? ' ≈ ' + kc(kS) : '') + (known && gp ? `<small class="muted" style="display:block;font-weight:600">${t('{p} % des Tagesziels', { p: pctOf(kS, petGoal(gp)) })}</small>` : '');
+    rows.push(`<div class="kv"><span>${rf.length === 1 ? t('Heute 1× nachgelegt') : t('Heute {n}× nachgelegt', { n: rf.length })}</span><b style="text-align:right;white-space:nowrap">${what}</b></div>`);
+  } else rows.push(`<div class="kv"><span>${t('Heute nachgelegt')}</span><b>${t('noch nichts')}</b></div>`);
+  if (gp) { const rest = Math.round(petGoal(gp) - (gp.kcal_today || 0));
+    rows.push(`<div class="kv"><span>${t('Bis zum Tagesziel')}</span><b>${rest > 0 ? t('noch {k}', { k: kc(rest) }) : t('erreicht')}</b></div>`); }
+  return `<div style="margin-top:10px">${rows.join('')}</div>`;
 }
 const FACTORS = {
   cat: [[80, 'Abnehmen'], [100, 'Wenig aktiv'], [120, 'Kastriert, Wohnung'], [140, 'Unkastriert, Freigang']],
