@@ -60,7 +60,8 @@ if (shots) await pg.screenshot({ path: shots + '/verlauf_einblicke.png', fullPag
 
 await go('timeline');
 tx = await main();
-check(/Heute\s*·\s*\d+× Klo/.test(tx), 'Reiter Verlauf: Klo-Besuche in der Tageszeile');
+// any day line: right after midnight the visits "an hour ago" belong to yesterday (CI runs in UTC, 19.12. 00:17 failed)
+check(/(Heute|Gestern|\d)\s*·\s*\d+× Klo/.test(tx), 'Reiter Verlauf: Klo-Besuche in der Tageszeile');
 
 // English: no German left in the history card
 await post('/api/settings', { lang: 'en' });
