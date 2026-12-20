@@ -861,5 +861,5 @@ void mqtt_ha_start(void)
     snprintf(s_id, sizeof s_id, "opencatfeed_%02x%02x%02x", mac[3], mac[4], mac[5]);
     snprintf(s_base, sizeof s_base, "opencatfeed/%02x%02x%02x", mac[3], mac[4], mac[5]);
     s_restart = false;   // the task starts the client itself
-    xTaskCreate(task, "mqtt_ha", 4096, NULL, 3, &s_task);
+    xTaskCreate(task, "mqtt_ha", 5120, NULL, 3, &s_task);   // 4096 left 284 B (stack_free, 1.13.6)
 }

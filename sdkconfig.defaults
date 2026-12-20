@@ -54,7 +54,3 @@ CONFIG_FATFS_USE_LABEL=y
 # does not trip it
 CONFIG_ESP_TASK_WDT_PANIC=y
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=20
-
-# RAM (1.13.6): -Os frees IRAM, which shares the SRAM with the heap on the C6; ringbuf only serves the USB console
-CONFIG_COMPILER_OPTIMIZATION_SIZE=y
-CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y

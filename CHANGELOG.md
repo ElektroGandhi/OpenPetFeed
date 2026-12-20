@@ -11,10 +11,14 @@ Firmware 1.13.6. **Hardening and RAM** – after a review against the project's 
 - **MQTT:** the stored broker password is only kept for the same broker and user (it was sent to any new broker);
   retained commands (`cmd/…` with the retain flag) are ignored; discovery and states go out with QoS 0 and the outbox
   is capped at 8 KB – a Wi-Fi drop during the discovery burst held ~30 KB of RAM (likely the 7 KB heap minimum).
-- **More free RAM:** about 22.6 KB less static RAM (`/api/events` streams through the shared 1 KB buffer, boot-only
+- **More free RAM:** about 21.7 KB less static RAM (`/api/events` streams through the shared 1 KB buffer, boot-only
   buffers freed, setup scan list only while scanning, MQTT state as a hash), radio queue 16 instead of 48 frames,
   802.15.4 receive buffers 20 instead of 40, single display buffer (rotation draws and sends one after the other
-  anyway), `-Os` instead of `-Og` and ringbuf in flash (13.2 KB less IRAM; image 2.29 → 2.12 MB).
+  anyway). Measured on the board a minute after the start: free 41.6 → 76 KB, lowest 7.1 → 45–51 KB, largest block
+  14.8 → 56 KB (1.13.5 after 21 h vs. 1.13.6; the lowest value is to be watched over days).
+- **MQTT task stack 4 → 5 KB:** the new `stack_free` showed 284 bytes left in `mqtt_ha`. A first 1.13.6 build with
+  `-Os` crashed after the update and the board went back to 1.13.5 by itself (rollback); likely this stack. `-Os`
+  (13 KB less IRAM) stays off until the stacks are measured with it.
 - **App load on the board:** the full history (up to 3000 entries, ~0.5 MB) is only fetched at the start, after a
   change or every 10 min, otherwise the newest 48; chips, settings, fill targets, SD and token info no longer on every
   10 s poll; no polling while the tab is hidden. Firmware upload: the progress stays visible, the wait ends after 3 min.

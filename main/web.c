@@ -328,7 +328,7 @@ static esp_err_t h_events(httpd_req_t *req)
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    catlog_entry_t batch[16];   // 0.9 KB stack; the text goes out through s_io (since 1.13.6: no 12 KB static buffer)
+    static catlog_entry_t batch[16];   // static: httpd stack (6 KB); text out through s_io (1.13.6: no 9.6 KB buffer)
     uint32_t skip = 0, sent = 0;   // skip: places consumed, sent: entries written (comma)
     size_t pos = 1;
     s_io[0] = '[';
