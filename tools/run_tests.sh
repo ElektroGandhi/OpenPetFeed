@@ -7,7 +7,9 @@ cd "$(dirname "$0")/.." || exit 2
 fail=0; n=0
 run() {
     n=$((n + 1)); printf '%-34s' "$1"; shift
-    if out=$("$@" 2>&1); then echo "ok"; else echo "FEHLER"; echo "$out" | tail -15; fail=$((fail + 1)); fi
+    # on failure: every FEHL line with its group (== name), then the end - a flaky check far up stays visible
+    if out=$("$@" 2>&1); then echo "ok"; else echo "FEHLER"; echo "$out" | grep -E '^(== |FEHL)' | grep -B1 '^FEHL'
+        echo "$out" | tail -15; fail=$((fail + 1)); fi
 }
 run "Funkprotokoll (Sure-Petcare-Napf)" python3 tools/test_surepet.py
 run "Doku (Links, Zahlen, Geheimnisse)" python3 tools/check_docs.py
