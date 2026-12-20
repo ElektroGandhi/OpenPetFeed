@@ -2,10 +2,12 @@
 Vorlagen (Jinja2 wie in Home Assistant) liefern auf dem Zustand die erwarteten Werte, Befehle aus
 Home Assistant werden streng geprüft, Mahlzeit-Meldungen nur für echte Mahlzeiten, Gesundheit je Tier
 (Medikament, Klo) samt Klo-Besuchen aus Home Assistant, Neustart des Clients."""
-import json, sys
+import json, re, sys
 from jinja2 import Template
 
 alle = open(sys.argv[1]).read().splitlines()
+pubs_q = [l.split('\t') for l in alle if l.startswith('PUB\t')]   # since 1.13.6: PUB <topic> <payload> <retain> q<QoS>
+alle = [re.sub(r'\tq\d$', '', l) if l.startswith('PUB\t') else l for l in alle]   # the checks below read four fields
 k_off, k_on, m_off, m_on = alle.index('KCAL_OFF'), alle.index('KCAL_ON'), alle.index('MED_OFF'), alle.index('MED_ON')
 h_beg, h_end = alle.index('HEALTH'), alle.index('HEALTH_END')
 lines, nach = alle[:k_off], alle[k_off:k_on]   # before / after switching calorie tracking off
@@ -82,6 +84,10 @@ cmds = [l.split('\t', 1)[1] for l in lines if l.startswith('CMD')]
 check(cmds == ['zero dev=0 which=3', 'target dev=0 bowl=0 grams=45.0', 'target dev=0 bowl=1 grams=30.5',
                'zero dev=1 which=3', 'target dev=1 bowl=1 grams=20.0'],
       f'Befehle aus HA: {cmds} (ungültige Werte, fremdes Gerät, Napf 9, falscher Tara-Inhalt abgelehnt; Napf 2 über /n2/)')
+bad_q = [p[1] for p in pubs_q if len(p) > 4 and p[3] == '1' and p[4] != 'q0']
+check(pubs_q and all(len(p) > 4 for p in pubs_q) and not bad_q,
+      f'Retained (Discovery, Zustand) mit QoS 0, nie in der Outbox auf dem Heap: {bad_q[:3]}')
+check(all(p[4] == 'q1' for p in pubs_q if '/meal' in p[1] and p[3] == '0'), 'Mahlzeiten mit QoS 1')
 check(any(l.startswith('SUB\topencatfeed/131415/cmd/#') for l in lines) and any(l.startswith('SUB\topencatfeed/131415/+/cmd/#') for l in lines),
       'Befehls-Topics abonniert (Napf 1 und weitere)')
 check(any(l.startswith('PUB\topencatfeed/131415/status\tonline\t1') for l in lines), 'Status online (retained), LWT offline')

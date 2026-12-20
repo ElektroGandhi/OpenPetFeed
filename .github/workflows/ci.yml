@@ -8,14 +8,22 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Nur Lesen: kein Schritt schreibt ins Repo, in Releases oder in Pull-Requests.
+permissions:
+  contents: read
+
+# Fremde Actions auf volle Commit-SHAs festgenagelt (ein Tag oder Zweig kann umgehängt werden);
+# der Kommentar nennt Ref und Datum der Auflösung per `git ls-remote`. Erneuern: Ref neu auflösen, SHA ersetzen.
 jobs:
   tests:
     name: Statistik, Speicher, MQTT, Funk, Web-App, Doku
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4 (= v4.4.0), 2026-12-20
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4 (= v4.4.0), 2026-12-20
         with:
           node-version: 22
       - name: Abhängigkeiten
@@ -23,6 +31,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc zlib1g-dev python3-jinja2
           git clone -q --depth 1 -b v1.7.18 https://github.com/DaveGamble/cJSON.git "$RUNNER_TEMP/idf/components/json/cJSON"
+          # Tag v1.7.18 = acc76239bee01d8e9c858ae2cab296704e52d916 (git ls-remote, 2026-12-20): ein umgehängter Tag bricht ab
+          test "$(git -C "$RUNNER_TEMP/idf/components/json/cJSON" rev-parse HEAD)" = acc76239bee01d8e9c858ae2cab296704e52d916
           echo "IDF_PATH=$RUNNER_TEMP/idf" >> "$GITHUB_ENV"
           cd tools/webtest && npm ci --silent && npx playwright-core install --with-deps chromium-headless-shell
           echo "CHROME=$(find "$HOME/.cache/ms-playwright" -type f \( -name chrome-headless-shell -o -name headless_shell \) | head -1)" >> "$GITHUB_ENV"
@@ -34,13 +44,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: home-assistant/actions/hassfest@master
-      - uses: hacs/action@main
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4 (= v4.4.0), 2026-12-20
+        with:
+          persist-credentials: false
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235  # master, 2026-12-20
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa  # main, 2026-12-20
         with:
           category: integration
           ignore: brands
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5 (= v5.6.0), 2026-12-20
         with:
           python-version: "3.13"
       - name: Tests gegen Home Assistant

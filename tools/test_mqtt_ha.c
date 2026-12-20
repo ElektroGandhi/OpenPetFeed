@@ -50,9 +50,9 @@ int esp_mqtt_client_register_event(esp_mqtt_client_handle_t c, int id, esp_event
 int esp_mqtt_client_start(esp_mqtt_client_handle_t c) { (void)c; return 0; }
 int esp_mqtt_client_stop(esp_mqtt_client_handle_t c) { (void)c; printf("STOP\n"); return 0; }
 int esp_mqtt_client_destroy(esp_mqtt_client_handle_t c) { (void)c; return 0; }
-int esp_mqtt_client_publish(esp_mqtt_client_handle_t c, const char *t, const char *d, int l, int q, int r) { (void)l; (void)q;
+int esp_mqtt_client_publish(esp_mqtt_client_handle_t c, const char *t, const char *d, int l, int q, int r) { (void)l;
     if (c != &g_cli) printf("FEHLER\tpublish ohne gueltigen Client\n");
-    printf("PUB\t%s\t%s\t%d\n", t, d, r); return 0; }
+    printf("PUB\t%s\t%s\t%d\tq%d\n", t, d, r, q); return 0; }   // since 1.13.6 with QoS: retained must be 0
 int esp_mqtt_client_subscribe(esp_mqtt_client_handle_t c, const char *t, int q) { (void)c; (void)q; printf("SUB\t%s\n", t); return 0; }
 // hub stubs: two feeders - the cat Milow eats at 1, the dog Aayla at 2; 3 and 4 not paired; animals 3 and 4 do not exist
 bool hub_get_dev(int i, hub_dev_info_t *d) { memset(d, 0, sizeof *d); if (i > 1) return false;
@@ -241,6 +241,7 @@ int main(void) {
                              {"opencatfeed/131415/n2/cmd/tare", "PRESS"}, {"opencatfeed/131415/n9/cmd/tare", "PRESS"},
                              {"opencatfeed/131415/xx/cmd/tare", "PRESS"}, {"opencatfeed/131415/n2/cmd/target_r", "20"}};
     for (unsigned i = 0; i < sizeof cmds / sizeof cmds[0]; i++) event(MQTT_EVENT_DATA, cmds[i][0], cmds[i][1]);
+    event_x(MQTT_EVENT_DATA, "opencatfeed/131415/cmd/tare", "PRESS", 0, true);   // retained: would tare at every reconnect
     klo_cases();
     tick();                                        // state; the old log entry is not a new meal
     log_add(5, 30, 10.0f, 40.0f, 10.0f, 10.0f);    // refill by hand: no meal

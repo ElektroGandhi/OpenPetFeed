@@ -1,26 +1,5 @@
-// API (used by web/index.html):
-//   GET  /api/state         current feeder state
-//   GET  /api/events        lid cycles / meals from the persistent log, newest first (?limit=N);
-//                           "chip" (14 hex digits) when the feeder reported one, "big":1 in big-bowl mode
-//   POST /api/tare          {}                     -> {ok, tare_acks}; confirmation shows as tare_acks+1 in /api/state
-//   POST /api/target        {bowl:0|1, grams}      -> {ok}
-//   POST /api/close_delay   {mode:fast|normal|slow}-> {ok}
-//   GET  /api/settings      display settings (times as "HH:MM")
-//   POST /api/settings      any subset of those fields -> the full settings
-//   GET  /api/cat           {name, photo, thumb, v, jpg_max}  name/photo of the cat stored on the board
-//   POST /api/cat           {name}                   -> same as GET
-//   GET  /api/chips         [{chip, name}]  names for microchips
-//   POST /api/chips         {chip, name}   -> same as GET; name "" removes it
-//   GET  /api/log           last hub events (diagnosis);  POST /api/get {type[, sub]} asks the feeder
-//   GET  /api/photo         JPEG (404 if none)
-//   POST /api/photo?kind=jpg|thumb   raw body: JPEG (<= jpg_max, 40 KB) or 96x96 RGB565 big-endian (18432 B)
-//   DELETE /api/photo       removes the photo (JPEG and thumbnail)
-//   POST /api/bowls         {bowls:1|2}            -> {ok}  1 = one big bowl on both load cells
-//   GET  /api/storage       SD card / archive / firmware info
-//   POST /api/update        raw body: opencatfeed.bin -> {ok, error}; restarts into the new version
-//   GET  /wifi, POST /wifi  Wi-Fi setup page (also served at / to everyone who comes in over the setup network)
-//   GET  /mqtt, POST /mqtt  Home Assistant / MQTT broker (password never shown again)
-// Full description: docs/API.md. There is no login: OpenCatFeed belongs into the own (home) Wi-Fi only.
+// HTTP API of the web app, Home Assistant and curl - full description: docs/API.md (the list moved there in 1.13.6).
+// Writes (non-GET) need the same origin and, when access protection is on, the token: web_marked().
 #include "diary.h"
 #include "health.h"
 #include "web_util.h"
@@ -32,12 +11,11 @@
 #include "lang.h"
 #include "store2.h"
 #include "nvs.h"
-void web_health_register(httpd_handle_t srv);
-void web_diary_register(httpd_handle_t srv);
 #include "memwatch.h"
 #include "esp_heap_caps.h"
 #include "web.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,6 +37,7 @@ void web_diary_register(httpd_handle_t srv);
 #include "lwip/sockets.h"
 #include "storage.h"
 #include "ota.h"
+#include "radio.h"
 
 static const char *TAG = "web";
 #ifndef OCF_VARIANT
@@ -94,8 +73,10 @@ static bool read_body(httpd_req_t *req, char *buf, size_t n)
     if (req->content_len >= n) return false;
     size_t got = 0;
     int timeouts = 0;
+    const int64_t until = esp_timer_get_time() + 30000000;   // a byte every 14 s must not hold httpd for minutes
     while (got < req->content_len) {
         int r = httpd_req_recv(req, buf + got, req->content_len - got);
+        if (esp_timer_get_time() > until) return false;
         if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;
         if (r <= 0) return false;
         got += (size_t)r;
@@ -104,17 +85,18 @@ static bool read_body(httpd_req_t *req, char *buf, size_t n)
     return true;
 }
 
-// cJSON parses recursively: a body nested a few hundred levels deep would overflow the httpd stack (6 KB).
-// Our bodies are at most 3 levels deep; anything deeper than 8 is refused before parsing.
+// cJSON parses recursively (deep nesting overflows the 6 KB httpd stack), and a flat 2 KB "[0,0,...]" makes ~1000 nodes
+// (~48 KB heap). Ours: <= 3 levels, ~90 values (6 med plans); deeper than 8 or over 192 values is refused unparsed.
 static bool too_deep(const char *s)
 {
-    int d = 0;
+    int d = 0, n = 0;
     bool str = false;
     for (; *s; s++) {
         if (str) { if (*s == '\\' && s[1]) s++; else if (*s == '"') str = false; continue; }
         if (*s == '"') str = true;
-        else if (*s == '{' || *s == '[') { if (++d > 8) return true; }
+        else if (*s == '{' || *s == '[') { if (++d > 8 || ++n > 192) return true; }
         else if (*s == '}' || *s == ']') d--;
+        else if (*s == ',' && ++n > 192) return true;
     }
     return false;
 }
@@ -134,9 +116,9 @@ cJSON *web_read_json(httpd_req_t *req, size_t max)
 {
     if (max > 2048) max = 2048;
     if (req->content_len >= max) return NULL;
-    char *buf = malloc(max);
+    char *buf = malloc(req->content_len + 1);   // what came, not the maximum: RAM is tight
     if (!buf) return NULL;
-    cJSON *j = read_body(req, buf, max) && !too_deep(buf) ? cJSON_Parse(buf) : NULL;
+    cJSON *j = read_body(req, buf, req->content_len + 1) && !too_deep(buf) ? cJSON_Parse(buf) : NULL;
     free(buf);
     return j;
 }
@@ -342,20 +324,19 @@ static esp_err_t h_events(httpd_req_t *req)
     int limit = 3000;
     char q[32], v[12];
     if (httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK && httpd_query_key_value(q, "limit", v, sizeof v) == ESP_OK)
-        limit = atoi(v) > 0 ? atoi(v) : limit;
+        limit = atoi(v) > 0 && atoi(v) < 3000 ? atoi(v) : limit;
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    static catlog_entry_t batch[48];          // static: keep the httpd task stack small (RAM is tight)
-    static char out[48 * 200 + 8];
-    uint32_t skip = 0;
-    bool first = true;
-    httpd_resp_send_chunk(req, "[", 1);
+    catlog_entry_t batch[16];   // 0.9 KB stack; the text goes out through s_io (since 1.13.6: no 12 KB static buffer)
+    uint32_t skip = 0, sent = 0;   // skip: places consumed, sent: entries written (comma)
+    size_t pos = 1;
+    s_io[0] = '[';
     while (skip < (uint32_t)limit) {
-        int want = limit - skip < 48 ? limit - skip : 48;
-        int n = storage_read(batch, want, skip);
-        if (n <= 0) break;
-        size_t pos = 0;
+        int want = limit - skip < 16 ? limit - skip : 16;
+        uint32_t used;
+        int n = storage_read(batch, want, skip, &used);
+        if (!used) break;   // the SD archive gives at most 16 at a time: only "nothing consumed" is the end
         for (int i = 0; i < n; i++) {
             const catlog_entry_t *e = &batch[i];
             const int di = e->dev < HUB_MAX_DEVS ? e->dev : 0;
@@ -369,17 +350,17 @@ static esp_err_t h_events(httpd_req_t *req)
             if (e->chip[0] | e->chip[1] | e->chip[2] | e->chip[3] | e->chip[4] | e->chip[5] | e->chip[6])
                 snprintf(chip, sizeof chip, ",\"chip\":\"%02x%02x%02x%02x%02x%02x%02x\"", e->chip[0], e->chip[1],
                          e->chip[2], e->chip[3], e->chip[4], e->chip[5], e->chip[6]);
-            pos += snprintf(out + pos, sizeof out - pos,
+            if (pos + 200 > sizeof s_io && httpd_resp_send_chunk(req, s_io, pos) != ESP_OK) return ESP_FAIL;   // <= ~170 B
+            if (pos + 200 > sizeof s_io) pos = 0;                                                               // each
+            pos += snprintf(s_io + pos, sizeof s_io - pos,
                             "%s{\"t\":%lld,\"dev\":%d,\"pet\":%d,\"action\":%u,\"secs\":%u,\"l_from\":%.1f,\"l_to\":%.1f,\"r_from\":%.1f,\"r_to\":%.1f%s%s%s}",
-                            first ? "" : ",", (long long)e->unix_t, di, pets_meal_pet(e), e->action, e->secs, lf, lt, rf, rt,
+                            sent++ ? "," : "", (long long)e->unix_t, di, pets_meal_pet(e), e->action, e->secs, lf, lt, rf, rt,
                             e->big_bowl ? ",\"big\":1" : "", chip, refill);
-            first = false;
         }
-        if (httpd_resp_send_chunk(req, out, pos) != ESP_OK) return ESP_FAIL;
-        skip += n;
-        if (n < want) break;
+        skip += used;
     }
-    httpd_resp_send_chunk(req, "]", 1);
+    s_io[pos++] = ']';
+    if (httpd_resp_send_chunk(req, s_io, pos) != ESP_OK) return ESP_FAIL;
     return httpd_resp_send_chunk(req, NULL, 0);
 }
 
@@ -577,7 +558,8 @@ static esp_err_t h_settings_get(httpd_req_t *req) { return send_settings(req); }
 static esp_err_t h_settings_set(httpd_req_t *req)
 {
     cJSON *in = read_json(req);
-    if (in) {
+    if (!in) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "JSON ungueltig");   // not "saved" when nothing was
+    {
         settings_t s;
         settings_get(&s);
         cJSON *b = cJSON_GetObjectItem(in, "brightness");
@@ -662,6 +644,10 @@ static esp_err_t h_storage(httpd_req_t *req)
     cJSON_AddStringToObject(m, "what", mw.what);
     cJSON_AddNumberToObject(m, "below16k", mw.below16k);
     cJSON_AddNumberToObject(m, "block_min", mw.block_min);
+    cJSON_AddNumberToObject(j, "radio_dropped", radio_dropped());   // since 1.13.6: the receive queue is 16 deep
+    cJSON *sf = cJSON_AddObjectToObject(j, "stack_free");   // least free stack per task since boot, bytes
+    for (const char *const *t = (const char *const[]){"main", "taskLVGL", "httpd", "mqtt_ha", "storage", "guard", NULL}; *t; t++)
+        if (xTaskGetHandle(*t)) cJSON_AddNumberToObject(sf, *t, uxTaskGetStackHighWaterMark(xTaskGetHandle(*t)));
     cJSON_AddBoolToObject(j, "ota_allowed", s.ota_allowed);
     return send_json(req, j);
 }
@@ -1190,7 +1176,8 @@ static esp_err_t h_chips_set(httpd_req_t *req)
     cJSON *c = in ? cJSON_GetObjectItem(in, "chip") : NULL, *n = in ? cJSON_GetObjectItem(in, "name") : NULL;
     cJSON *pj = in ? cJSON_GetObjectItem(in, "pet") : NULL;
     uint8_t chip[7];
-    bool ok = cJSON_IsString(c) && strlen(c->valuestring) == 14 && (cJSON_IsString(n) || cJSON_IsNumber(pj));
+    bool ok = cJSON_IsString(c) && strlen(c->valuestring) == 14 && strspn(c->valuestring, "0123456789abcdefABCDEF") == 14 &&
+              (cJSON_IsString(n) || cJSON_IsNumber(pj));   // %2x alone would take "-1" or " 1"
     for (int b = 0; ok && b < 7; b++) {
         unsigned v;
         ok = sscanf(c->valuestring + 2 * b, "%2x", &v) == 1;
@@ -1295,8 +1282,8 @@ static void url_decode(char *s)
     char *o = s;
     for (; *s; s++, o++) {
         if (*s == '+') *o = ' ';
-        else if (*s == '%' && s[1] && s[2]) {
-            char hex[3] = {s[1], s[2], 0};
+        else if (*s == '%' && isxdigit((unsigned char)s[1]) && isxdigit((unsigned char)s[2]) && (s[1] != '0' || s[2] != '0')) {
+            char hex[3] = {s[1], s[2], 0};   // "%zz" and "%00" stay as they are: never a silent cut
             *o = (char)strtol(hex, NULL, 16);
             s += 2;
         } else *o = *s;
@@ -1374,7 +1361,8 @@ static esp_err_t h_setup_save(httpd_req_t *req)
     if (!form_field(body, "pass", pass, sizeof pass)) return send_wifi_page(req, "Das Passwort ist zu lang (h&ouml;chstens 63 Zeichen).", ssid);
     if (!ssid[0]) return send_wifi_page(req, "Bitte den WLAN-Namen eintragen.", NULL);
     size_t pl = strlen(pass);
-    if (pl && (pl < 8 || pl > 64)) return send_wifi_page(req, "WLAN-Passw&ouml;rter haben 8 bis 63 Zeichen.", ssid);
+    if (pl && (pl < 8 || pl > 64 || (pl == 64 && strspn(pass, "0123456789abcdefABCDEF") != 64)))   // 64 = hex key
+        return send_wifi_page(req, "WLAN-Passw&ouml;rter haben 8 bis 63 Zeichen (oder 64 Hex-Ziffern).", ssid);
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_sendstr_chunk(req, PAGE_HEAD);
     httpd_resp_sendstr_chunk(req, "<h1>Gespeichert</h1><div class=card><p>OpenCatFeed startet neu und verbindet sich mit "
@@ -1415,7 +1403,7 @@ static esp_err_t send_mqtt_page(httpd_req_t *req, const char *msg, bool ok, cons
     httpd_resp_sendstr_chunk(req, user);
     httpd_resp_sendstr_chunk(req, "'><label for=w>Passwort</label><input id=w name=pass type=password maxlength=63 "
                                   "autocomplete=new-password placeholder='");
-    httpd_resp_sendstr_chunk(req, c.pass[0] ? "gespeichert &ndash; leer lassen = unver&auml;ndert" : "");
+    httpd_resp_sendstr_chunk(req, c.pass[0] ? "gespeichert &ndash; leer lassen = unver&auml;ndert (gleicher Broker)" : "");
     httpd_resp_sendstr_chunk(req, "'><button>Speichern und verbinden</button></form></div>"
                                   "<p>Broker leer lassen schaltet MQTT aus. Das Ger&auml;t &bdquo;OpenCatFeed&ldquo; erscheint in "
                                   "Home Assistant von selbst (MQTT-Integration). Verschl&uuml;sselte Verbindungen (mqtts://) "
@@ -1436,7 +1424,7 @@ static esp_err_t h_mqtt_save(httpd_req_t *req)
     if (!form_field(body, "uri", c.uri, sizeof c.uri)) return send_mqtt_page(req, "Broker-Adresse zu lang (h&ouml;chstens 95 Zeichen).", false, NULL);
     if (!form_field(body, "user", c.user, sizeof c.user)) return send_mqtt_page(req, "Benutzername zu lang (h&ouml;chstens 47 Zeichen).", false, &c);
     if (!form_field(body, "pass", c.pass, sizeof c.pass)) return send_mqtt_page(req, "Passwort zu lang (h&ouml;chstens 63 Zeichen).", false, &c);
-    if (!c.pass[0] && c.uri[0]) strcpy(c.pass, old.pass);   // empty field keeps the stored password
+    if (!c.pass[0] && c.uri[0] && !strcmp(c.uri, old.uri) && !strcmp(c.user, old.user)) strcpy(c.pass, old.pass);   // same broker+user only
     if (!strncmp(c.uri, "mqtts://", 8))
         return send_mqtt_page(req, "mqtts:// (TLS) wird nicht unterst&uuml;tzt &ndash; bitte mqtt:// verwenden.", false, &c);
     if (c.uri[0] && (strncmp(c.uri, "mqtt://", 7) || !c.uri[7]))
@@ -1586,9 +1574,21 @@ static esp_err_t h_wifi_reset(httpd_req_t *req)   // keeps the stored Wi-Fi, res
 }
 
 // ---------------------------------------------------------------- start
-static esp_err_t marked(httpd_req_t *req)
+// since 1.13.6, CSRF: no foreign web page may write (a form to /wifi, a blob to /api/update). The app's Origin equals Host
+// under any name; HA and curl send none. Missing passes; different, "null" or overlong does not (docs/API.md).
+static bool same_origin(httpd_req_t *req)
+{
+    char o[96], h[64];
+    esp_err_t e = httpd_req_get_hdr_value_str(req, "Origin", o, sizeof o);
+    if (e == ESP_ERR_NOT_FOUND) return true;
+    const char *p = e == ESP_OK ? strstr(o, "://") : NULL;
+    return p && httpd_req_get_hdr_value_str(req, "Host", h, sizeof h) == ESP_OK && !strcmp(p + 3, h);
+}
+
+esp_err_t web_marked(httpd_req_t *req)
 {
     esp_err_t (*h)(httpd_req_t *) = (esp_err_t (*)(httpd_req_t *))req->user_ctx;
+    if (req->method != HTTP_GET && !same_origin(req)) return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "fremde Herkunft");
     if (req->method != HTTP_GET && !web_auth_ok(req)) return web_send_401(req);   // since 1.12.0
     memwatch_begin(MW_WEB, req->uri);
     esp_err_t r = h(req);
@@ -1660,7 +1660,7 @@ void web_start(void)
     for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) {
         httpd_uri_t u = uris[i];   // every request goes through marked() for the memory watch
         u.user_ctx = (void *)u.handler;
-        u.handler = marked;
+        u.handler = web_marked;
         httpd_register_uri_handler(srv, &u);
     }
     web_health_register(srv);   // since 1.7.0: extras, medication plans, litter, weight

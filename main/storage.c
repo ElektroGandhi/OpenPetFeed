@@ -136,17 +136,19 @@ static bool archive_open_check(void)
     FILE *f = fopen(HIST_PATH, "rb");
     if (!f) f = fopen(HIST_PATH, "w+b");
     if (!f) { set_err(N_("Archiv nicht anlegbar")); return false; }
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
+    const long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
     uint32_t n = size > 0 ? (uint32_t)(size / REC) : 0;
+    bool err = size < 0;   // a read ERROR is no damaged tail: walking back to 0, the next sync would overwrite the archive
     s_last_seq = 0;
-    while (n > 0) {   // newest valid record (skip a damaged tail)
+    while (n > 0 && !err) {   // newest valid record (skip a damaged tail)
         catlog_rec_t r;
-        fseek(f, (long)(n - 1) * REC, SEEK_SET);
-        if (fread(&r, REC, 1, f) == 1 && catlog_rec_valid(&r)) { s_last_seq = r.seq; break; }
-        n--;
+        const bool seek = !fseek(f, (long)(n - 1) * REC, SEEK_SET), got = seek && fread(&r, REC, 1, f) == 1;
+        err = !seek || (!got && ferror(f));
+        if (got && catlog_rec_valid(&r)) { s_last_seq = r.seq; break; }
+        if (!err) n--;
     }
     fclose(f);
+    if (err) { set_err(N_("SD-Karte Fehler")); return false; }
     s_archived = n;
     // the card belongs to another history (flash log started again): keep it aside
     if (s_last_seq > catlog_newest_seq()) {
@@ -156,7 +158,7 @@ static bool archive_open_check(void)
             struct stat st;
             if (stat(old, &st) != 0) break;
         }
-        rename(HIST_PATH, old);
+        if (rename(HIST_PATH, old)) { set_err(N_("Archiv passt nicht")); return false; }   // never write over old history
         ESP_LOGW(TAG, "archive does not match this log, moved to %s", old);
         s_archived = 0;
         s_last_seq = 0;
@@ -289,9 +291,10 @@ void storage_info(storage_info_t *out)
     xSemaphoreGive(s_lock);
 }
 
-int storage_read(catlog_entry_t *out, int max, uint32_t skip)
+int storage_read(catlog_entry_t *out, int max, uint32_t skip, uint32_t *used)
 {
-    if (!archive_on()) return catlog_read(out, max, skip);
+    *used = 0;   // the card counts file places, damaged ones included: skip by those, not by what came out
+    if (!archive_on()) return (int)(*used = (uint32_t)catlog_read(out, max, skip));
     xSemaphoreTake(s_lock, portMAX_DELAY);
     bool card = s_mounted && archive_sync();
     int n = 0;
@@ -303,6 +306,7 @@ int storage_read(catlog_entry_t *out, int max, uint32_t skip)
             if (cnt > 16) cnt = 16;
             uint32_t first = newest_idx + 1 - cnt;
             if (fseek(f, (long)first * REC, SEEK_SET) == 0 && fread(s_buf, REC, cnt, f) == cnt) {
+                *used = cnt;
                 for (int i = (int)cnt - 1; i >= 0; i--)
                     if (catlog_rec_valid(&s_buf[i])) catlog_rec_decode(&s_buf[i], &out[n++]);
             }
@@ -310,7 +314,7 @@ int storage_read(catlog_entry_t *out, int max, uint32_t skip)
         }
     }
     xSemaphoreGive(s_lock);
-    if (!card) return catlog_read(out, max, skip);
+    if (!card) return (int)(*used = (uint32_t)catlog_read(out, max, skip));
     return n;
 }
 

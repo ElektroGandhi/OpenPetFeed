@@ -231,7 +231,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if board['down'] and p.startswith('/api/'): return self.send(503, b'', 'text/plain')   # board switched off
         if p in ('/', '/index.html'): return self.send(200, open(os.path.join(WEB, 'index.html'), 'rb').read(), 'text/html; charset=utf-8')
         if p == '/api/state': return self.send(200, state(self.dev()))
-        if p == '/api/events': return self.send(200, [{**e, 'pet': pet_of(e)} for e in EVENTS])
+        if p == '/api/events': return self.send(200, [{**e, 'pet': pet_of(e)} for e in EVENTS[:self.q('limit', 3000)]])   # newest first, like the board
         if p == '/api/settings': return self.send(200, SETTINGS)
         if p == '/api/cat': return self.send(200, cat(self.q('pet', 0)))
         if p == '/api/food': return self.send(200, food(self.dev()))
@@ -263,8 +263,8 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(200, {**cat(0), 'jpg_len': len(x['jpg']), 'thumb_len': len(x['thumb']), 'log': board['log'], 'food': FOOD[0],
                                    'foods': FOOD, 'pets': {k: cat(k) for k in PETS if exists(k)}, 'devs': sorted(DEVS),
                                    'bowls': (DEVS.get(0) or STATE0)['bowls'], 'chips': chips_out(), 'sorts': SORTS, 'health': HEALTH, 'diary': DIARY, 'photos': sorted(PHOTOS), 'card': CARD['in'], 'settings': SETTINGS, 'build': STORAGE['build']})
-        fp = os.path.join(WEB, p.lstrip('/'))
-        if os.path.isfile(fp): return self.send(200, open(fp, 'rb').read(), 'application/octet-stream')
+        fp, root = os.path.realpath(os.path.join(WEB, p.lstrip('/'))), os.path.realpath(WEB)
+        if fp.startswith(root + os.sep) and os.path.isfile(fp): return   # never outside web/ ("/../") self.send(200, open(fp, 'rb').read(), 'application/octet-stream')
         self.send(404, b'', 'text/plain')
     def authed(self):   # web_auth_ok: header "Bearer <token>" or cookie ocf_token
         t = TOKEN['t']
@@ -461,8 +461,11 @@ class H(http.server.BaseHTTPRequestHandler):
             board['forgot'].append(d); DEVS.pop(d, None)
             if d in FOOD: FOOD[d] = [[], []]
             board['log'].append('forget'); return self.send(200, {'ok': True})
-        if p == '/__event':   # tests: one feeder event as the board logs it (newest first), e.g. with "refill"
-            EVENTS.insert(0, json.loads(body or b'{}')); board['v'] += 1; return self.send(200, {'ok': True})
+        if p == '/__event':   # tests: one feeder event as the board logs it (newest first), e.g. with "refill";
+            j = json.loads(body or b'{}')   # {"at": i, ...}: change the i-th newest instead (other grams after taring)
+            if 'at' in j: EVENTS[j.pop('at')].update(j)
+            else: EVENTS.insert(0, j)
+            board['v'] += 1; return self.send(200, {'ok': True})
         if p == '/api/fill':
             j = json.loads(body or b'{}'); dev = j.get('dev', self.dev()); c = dict(FILL.get(dev, {'on': False, 'can_g': 70}))
             if 'on' in j:

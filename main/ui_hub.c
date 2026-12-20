@@ -77,10 +77,7 @@ static const char *symf(const char *sym, const char *fmt, ...)
 #define TV_H (H - HDR - 12)
 
 // ---------------------------------------------------------------- state shared with hub task
-#define EVLINES 8
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
-static char s_ev[EVLINES][64];
-static int s_ev_head, s_ev_count;
 static char s_toast[48];
 static bool s_toast_new;
 
@@ -946,7 +943,7 @@ static void eyes_anim(lv_timer_t *t)
     }
     bool happy = now < s_happy_until && !s_excited;
     bool blink = now < s_blink_end && !happy;
-    float ph = (float)(now / 1000) / 1000.0f;   // seconds
+    float ph = (float)((now / 1000) % 628319) / 1000.0f;   // seconds, wrapped at 200 pi: float keeps ms after weeks
     for (int i = 0; i < 2; i++) {
         eye_t *e = &s_eye[i];
         if (lv_obj_has_flag(e->cv, LV_OBJ_FLAG_HIDDEN)) continue;
@@ -1540,22 +1537,18 @@ static void refresh_cb(lv_timer_t *t)
 }
 
 // ---------------------------------------------------------------- public
+// Runs in the radio task: matching and text before the lock, which masks interrupts (802.15.4 too)
 void ui_hub_event(const char *line)
 {
+    const bool tara = strstr(line, "bestaetigt Befehl 0d"), learn = strstr(line, "Chip angelernt");
+    const char *what = strstr(line, "bestaetigt Befehl 09") && !s_fill_auto ? T("Ziel ok")   // not for automatic fill targets
+                       : strstr(line, "Gekoppelt") ? T("Gekoppelt") : NULL;
+    char t[sizeof s_toast] = "";
+    if (what) snprintf(t, sizeof t, "%s %s", LV_SYMBOL_OK, what);   // own buffer: symf's ring is the LVGL task's
     taskENTER_CRITICAL(&s_lock);
-    strncpy(s_ev[s_ev_head], line, sizeof s_ev[0] - 1);
-    s_ev[s_ev_head][sizeof s_ev[0] - 1] = 0;
-    s_ev_head = (s_ev_head + 1) % EVLINES;
-    if (s_ev_count < EVLINES) s_ev_count++;
-    const char *t = NULL;
-    if (strstr(line, "bestaetigt Befehl 0d")) s_tara_acked = true;   // toast via refresh_tara()
-    else if (strstr(line, "bestaetigt Befehl 09") && !s_fill_auto) t = symf(LV_SYMBOL_OK, " %s", T("Ziel ok"));   // not for automatic fill targets
-    else if (strstr(line, "Gekoppelt")) t = symf(LV_SYMBOL_OK, " %s", T("Gekoppelt"));
-    else if (strstr(line, "Chip angelernt")) s_learn_evt = true;     // shown by refresh_learn()
-    if (t) {
-        strncpy(s_toast, t, sizeof s_toast - 1);
-        s_toast_new = true;
-    }
+    if (tara) s_tara_acked = true;           // toast via refresh_tara()
+    else if (t[0]) { memcpy(s_toast, t, sizeof s_toast); s_toast_new = true; }
+    else if (learn) s_learn_evt = true;      // shown by refresh_learn()
     taskEXIT_CRITICAL(&s_lock);
 }
 

@@ -8,6 +8,7 @@ const src = [
   grab(/const ACT = \{[^}]*\};/),
   grab(/const petOf = [^\n]*/),
   grab(/const isMine = [^\n]*/),
+  grab(/const isVisit = [^\n]*/),
   grab(/const meals = \(\) => [^\n]*/),
   grab(/const eaten = e => [^\n]*/),
   grab(/const EAT_MIN = [^;]*;/),

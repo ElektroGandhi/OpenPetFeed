@@ -31,19 +31,21 @@ def parse_mac(d: bytes):
     fcf = d[0] | d[1] << 8
     h = {"type": fcf & 7, "panc": bool(fcf >> 6 & 1),
          "dam": fcf >> 10 & 3, "sam": fcf >> 14 & 3, "seq": d[2]}
-    alen = {0: 0, 2: 2, 3: 8}
+    alen = {0: 0, 2: 2, 3: 8}   # mode 1 is reserved: not a valid 802.15.4 frame
+    if h["dam"] not in alen or h["sam"] not in alen:
+        return None
     p = 3
     h["dpan"] = h["span"] = None
     h["dst"] = h["src"] = b""
     if h["dam"]:
         h["dpan"] = int.from_bytes(d[p:p + 2], "little"); p += 2
-        h["dst"] = d[p:p + alen[h["dam"]]][::-1]; p += alen[h["dam"]]
+        h["dst"] = d[p:p + alen.get(h["dam"], 0)][::-1]; p += alen.get(h["dam"], 0)
     if h["sam"]:
         if not (h["panc"] and h["dam"]):
             h["span"] = int.from_bytes(d[p:p + 2], "little"); p += 2
         else:
             h["span"] = h["dpan"]
-        h["src"] = d[p:p + alen[h["sam"]]][::-1]; p += alen[h["sam"]]
+        h["src"] = d[p:p + alen.get(h["sam"], 0)][::-1]; p += alen.get(h["sam"], 0)
     if p > len(d):
         return None
     h["hdr_len"] = p
@@ -60,12 +62,23 @@ def is_surepet(h, pl: bytes) -> bool:
 foreign_count = 0
 
 
+def safe_describe(line: str) -> str | None:
+    """describe(), but a garbled or unexpected frame only gives a note instead of ending the capture."""
+    try:
+        return describe(line)
+    except (ValueError, KeyError, IndexError) as err:
+        return f"          (nicht lesbar: {type(err).__name__}: {err}) {line[:80]}"
+
+
 def describe(line: str) -> str | None:
     global foreign_count
     if line.startswith("E "):
         return f"          >>> {line[2:]}"
     if line.startswith("T "):
-        _, ms, hexdata = line.split()[:3]
+        tx = line.split()
+        if len(tx) < 3:
+            return None      # line garbled by interleaved serial output
+        _, ms, hexdata = tx[:3]
         line = f"F {ms} - TX 0 {hexdata}"
     parts = line.split()
     if len(parts) != 6 or parts[0] != "F":
@@ -139,7 +152,7 @@ def run_live(port: str, outdir: str):
             if line[:2] in ("F ", "W ", "T ", "E "):
                 log.write(f"{dt.datetime.now().isoformat(timespec='milliseconds')} {line}\n")
             if line[:2] in ("F ", "T ", "E "):
-                txt = describe(line)
+                txt = safe_describe(line)
                 if txt:
                     print(txt)
             elif line:
@@ -160,7 +173,7 @@ def run_replay(path: str):
         # strip the PC timestamp in front of "F ..."
         idx = max(line.find(" F "), line.find(" T "), line.find(" E "))
         if idx >= 0:
-            txt = describe(line[idx + 1:])
+            txt = safe_describe(line[idx + 1:])
             if txt:
                 print(txt)
     print(f"\n({foreign_count} fremde Frames ausgeblendet, --all zeigt sie)" if foreign_count and not SHOW_ALL else "")

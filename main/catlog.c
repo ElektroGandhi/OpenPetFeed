@@ -117,7 +117,7 @@ static bool same_event(const rec_t *a, const rec_t *b)
 {
     uint32_t dt = a->unix_t > b->unix_t ? a->unix_t - b->unix_t : b->unix_t - a->unix_t;
     return a->dev == b->dev && a->action == b->action && a->secs == b->secs && a->l_from == b->l_from && a->l_to == b->l_to &&
-           a->r_from == b->r_from && a->r_to == b->r_to && dt < 120;
+           a->r_from == b->r_from && a->r_to == b->r_to && dt < 120 && a->unix_t && !memcmp(a->chip, b->chip, 7);   // t 0: no NTP
 }
 
 // Older firmware stored a feed message twice when the feeder repeated it (lost ack).

@@ -85,6 +85,15 @@ static bool g_auth = true;   // since 1.12.0: access token (web_auth_ok) - the t
 static int g_401;
 bool web_auth_ok(httpd_req_t *req) { (void)req; return g_auth; }
 esp_err_t web_send_401(httpd_req_t *req) { (void)req; g_401++; return ESP_OK; }
+esp_err_t web_marked(httpd_req_t *req)   // like web.c (since 1.13.6 shared): token for non-GET, memory watch
+{
+    esp_err_t (*h)(httpd_req_t *) = (esp_err_t (*)(httpd_req_t *))req->user_ctx;
+    if (req->method != HTTP_GET && !web_auth_ok(req)) return web_send_401(req);
+    memwatch_begin(MW_WEB, req->uri);
+    const esp_err_t r = h(req);
+    memwatch_end(MW_WEB);
+    return r;
+}
 cJSON *web_read_json(httpd_req_t *req, size_t max) { return req->body && strlen(req->body) < max ? cJSON_Parse(req->body) : NULL; }
 int web_query_int(httpd_req_t *req, const char *key, int def)
 {
@@ -315,6 +324,9 @@ int main(int argc, char **argv)
     CHECK(next_is(0, at("2026-11-11", 8, 30), at("2026-11-11", 20, 0), false), "Gabe 30 min vor 08:00 zaehlt fuer 08:00");
     health_med_given(0, at("2026-11-12", 6, 30));   // 1.5 h early: does not
     CHECK(next_is(0, at("2026-11-12", 8, 30), at("2026-11-12", 20, 0), true), "Gabe 90 min vor 08:00 zaehlt nicht");
+    const uint32_t last = health_med_given_last(0);   // since 1.13.6: a dose a month ahead (wrong phone clock) would
+    health_med_given(0, (uint32_t)time(NULL) + 30 * 86400u);   // be the newest for good - nothing due ever again
+    CHECK(health_med_given_last(0) == last, "Gabe in der Zukunft (Uhr falsch) abgelehnt");
 
     // animal 2: once a day at 08:00 - the 12 h window
     m[0] = med("Thyreostatikum", X, -1, 1, HM(8, 0), NT, NT, NT);

@@ -19,6 +19,7 @@
 #include "net.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "esp_coexist.h"
@@ -288,8 +289,8 @@ static void scan_networks(void)
     wifi_scan_config_t sc = {.show_hidden = false};
     if (esp_wifi_scan_start(&sc, true) != ESP_OK) return;
     uint16_t n = 20;
-    static wifi_ap_record_t rec[20];
-    if (esp_wifi_scan_get_ap_records(&n, rec) != ESP_OK) return;
+    wifi_ap_record_t *rec = malloc(n * sizeof *rec);   // 1.9 KB only while the setup window scans (was static)
+    if (!rec || esp_wifi_scan_get_ap_records(&n, rec) != ESP_OK) { free(rec); return; }
     s_scan_n = 0;
     for (int i = 0; i < n && s_scan_n < NET_SCAN_MAX; i++) {   // the driver sorts by signal strength
         const char *ss = (const char *)rec[i].ssid;
@@ -298,6 +299,7 @@ static void scan_networks(void)
         for (int k = 0; k < s_scan_n && !dup; k++) dup = !strcmp(s_scan[k], ss);
         if (!dup) snprintf(s_scan[s_scan_n++], 33, "%s", ss);
     }
+    free(rec);
     ESP_LOGI(TAG, "scan: %d networks", s_scan_n);
 }
 
@@ -419,7 +421,7 @@ void net_start(void)
         wc.sta.threshold.authmode = s_pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
         wc.sta.pmf_cfg.capable = true;
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wc));
+        if (esp_wifi_set_config(WIFI_IF_STA, &wc) != ESP_OK) { set_flag("setup", 1); esp_restart(); }   // no boot loop
         s_state = NET_CONNECTING;
 #if CONFIG_ESP_COEX_SW_COEXIST_ENABLE
         // Wi-Fi and the feeder radio share the 2.4 GHz front end. The arbiter must run before the first

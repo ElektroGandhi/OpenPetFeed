@@ -17,6 +17,7 @@ typedef struct {
     struct { struct { const char *topic; const char *msg; int qos; int retain; } last_will; int keepalive; } session;
     struct { int stack_size; } task;
     struct { int size; } buffer;
+    struct { unsigned long long limit; } outbox;
 } esp_mqtt_client_config_t;
 typedef void (*esp_event_handler_t)(void *, esp_event_base_t, int32_t, void *);
 esp_mqtt_client_handle_t esp_mqtt_client_init(const esp_mqtt_client_config_t *c);

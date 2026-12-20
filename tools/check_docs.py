@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prüft die Doku gegen die Wirklichkeit: tote Links, Versionsangaben, Zugangsdaten, fremde Marken.
+"""Prüft die Doku gegen die Wirklichkeit: tote Links, Versionsangaben, Zugangsdaten, fremde Marken, unsichtbare Steuerzeichen.
 Aufruf: python3 tools/check_docs.py   (Rückgabewert 1 bei Fehlern)"""
 import os, re, subprocess, sys
 
@@ -38,9 +38,15 @@ if os.path.exists('firmware/SHA256SUMS'):
         err.append('firmware/SHA256SUMS stimmt nicht:\n' + r.stdout[-400:])
 
 # 4. keine Zugangsdaten, privaten Adressen oder Fremdmarken in versionierten Textdateien
-text = [f for f in files if re.search(r'\.(md|c|h|py|sh|mjs|js|html|json|txt|csv|yml|yaml)$', f)]
+text = [f for f in files if re.search(r'\.(md|c|h|py|sh|mjs|js|html|json|txt|csv|yml|yaml|toml|ini|cfg|env)$|(^|/)\.env(\.[\w.-]+)?$', f)]
 rules = [(r'(?i)(passw(or)?d|psk|secret|api[_-]?key)\s*[:=]\s*["\'][^"\'<>{}$]{6,}["\']', 'mögliches Passwort'),
          (r'BEGIN [A-Z ]*PRIVATE KEY', 'privater Schlüssel'),
+         # Token-Präfixe der großen Anbieter (GitHub, GitLab, Anthropic, Slack, AWS)
+         (r'\b(?:ghp|gho)_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bglpat-[A-Za-z0-9_-]{20,}'
+          r'|\bsk-ant-[A-Za-z0-9_-]{20,}|\bxox[bp]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b', 'Zugangs-Token'),
+         # ein echter Wert statt Platzhalter: "Bearer <token>", "Bearer {self.token}" und "Bearer ' + t" bleiben frei
+         (r'\bBearer\s+[A-Za-z0-9._~+/=-]{20,}', 'Bearer-Token'),
+         (r'(?i)token\s*[:=]\s*["\'][A-Za-z0-9]{20,}', 'mögliches Token'),
          (r'192\.168\.(?!4\.1\b)\d+\.\d+', 'private Heimnetz-Adresse'),
          (r'[\w.+-]+@(?!users\.noreply)[\w-]+\.(com|de|net|org)\b', 'E-Mail-Adresse')]
 ok_mail = ('noreply', 'example')
@@ -55,10 +61,24 @@ for f in text:
         for m in re.finditer(rx, s):
             if what == 'E-Mail-Adresse' and any(k in m.group(0) for k in ok_mail):
                 continue
-            err.append(f'{what} in {f}: {m.group(0)[:40]}')
+            shown = m.group(0)[:40] if what in ('private Heimnetz-Adresse', 'E-Mail-Adresse') else m.group(0)[:12] + '…'
+            err.append(f'{what} in {f}: {shown}')   # Zugangsdaten nur angeschnitten: die Ausgabe landet im CI-Protokoll
 for f in files:
     if f.endswith(('.png', '.svg', '.gif')) and re.search(r'(?i)sure.?pet|surepet', f):
         err.append(f'Bild mit Markennamen: {f}')
+
+# 4b. keine unsichtbaren Steuerzeichen (Trojan Source): Bidi-Steuerung U+202A-202E, U+2066-2069; Nullbreite
+#     U+200B-200D und U+FEFF (nur als BOM am Dateianfang erlaubt). In allen versionierten Textdateien.
+hidden = re.compile('[\u202a-\u202e\u2066-\u2069\u200b-\u200d\ufeff]')
+for f in files:
+    try:
+        s = open(f, encoding='utf-8').read()
+    except (UnicodeDecodeError, OSError):   # Binärdatei oder im Arbeitsbaum gelöscht
+        continue
+    for m in hidden.finditer(s):
+        if m.group() == '\ufeff' and m.start() == 0:
+            continue
+        err.append(f'unsichtbares Steuerzeichen U+{ord(m.group()):04X} in {f}, Zeile {s.count(chr(10), 0, m.start()) + 1}')
 
 # 5. Richtwerte der App (seit 2.2.0 statt der Futterdatenbank): Katze/Hund, trocken/nass, plausibel
 m = re.search(r"const GUIDE = \{ cat: \[\['Richtwert trocken', (\d+)\], \['Richtwert nass', (\d+)\]\], dog: \[\['Richtwert trocken', (\d+)\], \['Richtwert nass', (\d+)\]\] \}",

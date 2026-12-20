@@ -7,6 +7,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "esp_log.h"
@@ -514,9 +515,9 @@ void hub_init(hub_event_cb_t cb)
     for (int i = 0; i < HUB_MAX_DEVS; i++) s_dev[i].info.close_delay_ms = 0xffff;   // unknown until reported
     for (int i = 0; i < HUB_MAX_DEVS; i++) catlog_set_zero(i, s_dev[i].info.zero_l, s_dev[i].info.zero_r);   // statistics are net weights
 
-    // refill the on-screen history from the persistent log (oldest first into the ring)
-    static catlog_entry_t hist[FEEDLOG];
-    int nh = catlog_read(hist, FEEDLOG, 0);
+    // refill the on-screen history from the persistent log (oldest first into the ring); one buffer for both passes
+    catlog_entry_t *const hist = malloc((FEEDLOG > 64 ? FEEDLOG : 64) * sizeof *hist), *const scan = hist;   // was 4.9 KB static
+    int nh = hist ? catlog_read(hist, FEEDLOG, 0) : 0;
     int64_t now_us = esp_timer_get_time();
     time_t now = time(NULL);
     for (int k = nh - 1; k >= 0; k--) {
@@ -535,10 +536,9 @@ void hub_init(hub_event_cb_t cb)
         if (s_feed_count < FEEDLOG) s_feed_count++;
     }
     // last refill per bowl and feeder from the persistent log (newest first)
-    static catlog_entry_t scan[64];
     bool got_l[HUB_MAX_DEVS] = {0}, got_r[HUB_MAX_DEVS] = {0};
     for (int i = 0; i < HUB_MAX_DEVS; i++) if (!s_dev[i].info.used) got_l[i] = got_r[i] = true;
-    for (uint32_t skip = 0; skip < 2048;) {
+    for (uint32_t skip = 0; scan && skip < 2048;) {
         bool all = true;
         for (int i = 0; i < HUB_MAX_DEVS; i++) all = all && got_l[i] && got_r[i];
         if (all) break;
@@ -559,7 +559,7 @@ void hub_init(hub_event_cb_t cb)
         }
         skip += ns;
     }
-
+    free(hist);
     bool any = false;
     for (int i = 0; i < HUB_MAX_DEVS; i++) {
         if (s_dev[i].info.used) {

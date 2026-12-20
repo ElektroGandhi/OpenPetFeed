@@ -22,7 +22,7 @@ static void handle(char *line)
         p = strchr(p, '\t');
         if (p) *p++ = 0;
     }
-    if (n == 3 && !strcmp(f[0], "wifi") && f[1][0] && strlen(f[1]) <= 32 && strlen(f[2]) <= 64) {
+    if (n == 3 && !strcmp(f[0], "wifi") && f[1][0] && strlen(f[1]) <= 32 && (strlen(f[2]) < 64 || (strlen(f[2]) == 64 && strspn(f[2], "0123456789abcdefABCDEF") == 64))) {
         ESP_LOGI(TAG, "Wi-Fi \"%s\" saved (password %u characters), restarting", f[1], (unsigned)strlen(f[2]));
         net_save_and_restart(f[1], f[2]);
     } else if (n == 2 && !strcmp(f[0], "cat")) {

@@ -9,12 +9,19 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Nur Lesen: kein Schritt schreibt ins Repo.
+permissions:
+  contents: read
+
+# actions/checkout auf die volle Commit-SHA festgenagelt (Tag per `git ls-remote` aufgelöst).
 jobs:
   tests:
     name: Funkprotokoll und Doku
     runs-on: self-hosted
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4 (= v4.4.0), 2026-12-20
+        with:
+          persist-credentials: false
       - name: Tests (CI-Umfang)
         run: sh tools/run_tests.sh ci

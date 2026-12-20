@@ -42,7 +42,7 @@ static char s_lwt[64];
 // publisher state (task), per unit: feeders 0..3, animals PET_UNIT+0..3
 #define PET_UNIT 10
 #define UNITS (PET_UNIT + PETS_MAX)
-static char *s_last[UNITS];
+static uint32_t s_last_h[UNITS];   // hash of the last state sent (0 = none); was the whole JSON on the heap
 static TickType_t s_last_full[UNITS];
 static bool s_was_conn;
 static uint32_t s_meal_seq;   // newest log entry already looked at (0 = none yet)
@@ -125,7 +125,8 @@ static void pub_dev(esp_mqtt_client_handle_t c, int dev, const char *sub, const 
     char b[48], t[96];
     dev_base(dev, b, sizeof b);
     snprintf(t, sizeof t, "%s/%s", b, sub);
-    esp_mqtt_client_publish(c, t, payload, 0, 1, retain);
+    // retained (resent at every reconnect): QoS 0. QoS 1 waits 30 s in the heap outbox - ~30 KB in a burst (1.13.6)
+    esp_mqtt_client_publish(c, t, payload, 0, retain ? 0 : 1, retain);
 }
 static void pub(esp_mqtt_client_handle_t c, const char *sub, const char *payload, bool retain) { pub_dev(c, 0, sub, payload, retain); }
 
@@ -138,6 +139,7 @@ static void disco(esp_mqtt_client_handle_t c, int dev, const char *devname, cons
                   const char *extra)
 {
     char topic[128], id[40];
+    if (!s_conn) return;   // dropped during the burst: everything goes again after the reconnect
     dev_id(dev, id, sizeof id);
     memwatch_begin(MW_MQTT, NULL);
     disco_(c, topic, sizeof topic, id, dev, devname, comp, obj, name, extra);
@@ -146,10 +148,9 @@ static void disco(esp_mqtt_client_handle_t c, int dev, const char *devname, cons
 static void disco_(esp_mqtt_client_handle_t c, char *topic, size_t tsz, const char *id, int dev, const char *devname,
                    const char *comp, const char *obj, const char *name, const char *extra)
 {
-    char *p;
     snprintf(topic, tsz, "homeassistant/%s/%s/%s/config", comp, id, obj);
     if (!devname) {   // remove the entity (feeder forgotten)
-        esp_mqtt_client_publish(c, topic, "", 0, 1, 1);
+        esp_mqtt_client_publish(c, topic, "", 0, 0, 1);
         return;
     }
     cJSON *j = cJSON_CreateObject();
@@ -167,7 +168,7 @@ static void disco_(esp_mqtt_client_handle_t c, char *topic, size_t tsz, const ch
     cJSON_AddStringToObject(dv, "manufacturer", "OpenCatFeed");
     cJSON_AddStringToObject(dv, "model", dev >= PET_UNIT ? T("Tier (OpenCatFeed)") : T("Hub für Feeder Connect (ESP32-C6)"));
     cJSON_AddStringToObject(dv, "configuration_url", "http://opencatfeed.local/");
-    p = cJSON_PrintUnformatted(j);
+    char *p = cJSON_PrintUnformatted(j);
     cJSON_Delete(j);
     if (!p) return;
     // splice the entity specific members in (state/command topics, units, classes)
@@ -178,7 +179,7 @@ static void disco_(esp_mqtt_client_handle_t c, char *topic, size_t tsz, const ch
         full[n - 1] = 0;
         if (extra[0]) { strcat(full, ","); strcat(full, extra); }
         strcat(full, "}");
-        esp_mqtt_client_publish(c, topic, full, 0, 1, 1);
+        esp_mqtt_client_publish(c, topic, full, 0, 0, 1);   // QoS 0: see pub_dev
         free(full);
     }
     free(p);
@@ -705,7 +706,7 @@ static void on_cmd(const char *topic, int tlen, const char *data, int dlen, bool
         on_litter(r[4] - '1', data, dlen, retain);
         return;
     }
-    if (dlen >= (int)sizeof v) return;
+    if (retain || dlen >= (int)sizeof v) return;   // a retained tare would run again at every reconnect
     snprintf(v, sizeof v, "%.*s", dlen, data);
     const char *c = strstr(t, "/cmd/");
     if (!c) return;
@@ -785,6 +786,7 @@ static void client_start(void)
         .session.keepalive = 60,
         .task.stack_size = 5120,
         .buffer.size = 1024,
+        .outbox.limit = 8 * 1024,   // only meals (QoS 1) wait there; never the whole heap
     };
     s_cli = esp_mqtt_client_init(&mc);
     if (!s_cli) { ESP_LOGE(TAG, "client init failed"); return; }
@@ -814,7 +816,7 @@ static void tick(void)
     if (!s_cli || !s_conn) { s_was_conn = false; return; }
     bool fresh = !s_was_conn;
     if (fresh) {   // (re)connected: everything again
-        for (int d = 0; d < UNITS; d++) { free(s_last[d]); s_last[d] = NULL; }
+        memset(s_last_h, 0, sizeof s_last_h);
         s_was_conn = true;
     }
     sync_discovery(s_cli, fresh);
@@ -829,14 +831,12 @@ static void tick(void)
         if (d > 0 && d < HUB_MAX_DEVS && !hub_get_dev(d, &x)) continue;   // feeder 1 always (as before), the others when paired
         char *s = state_json(d);
         if (!s) continue;
-        if (!s_last[d] || strcmp(s, s_last[d]) || now - s_last_full[d] > pdMS_TO_TICKS(300000)) {
+        const uint32_t h = hash_str(2166136261u, s) | 1;
+        if (h != s_last_h[d] || now - s_last_full[d] > pdMS_TO_TICKS(300000)) {
             pub_dev(s_cli, d, "state", s, true);
-            free(s_last[d]);
-            s_last[d] = s;
-            s_last_full[d] = now;
-        } else {
-            free(s);
+            s_last_h[d] = h; s_last_full[d] = now;
         }
+        free(s);
     }
 }
 

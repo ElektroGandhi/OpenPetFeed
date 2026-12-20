@@ -771,13 +771,13 @@ void pets_summary(pets_summary_t *out)
         for (int i = 0; i < PETS_MAX; i++) { c.pet[i].known = true; c.pet[i].last_dev = -1; }
         for (int d = 0; d < PETS_FEEDERS; d++) c.dev[d].known = true;
         const uint32_t tnow = (uint32_t)time(NULL), from = tnow > WINDOW_S ? tnow - WINDOW_S : 0;
-        for (uint32_t skip = 0; skip < 4096;) {
+        for (uint32_t skip = 0, old_run = 0; skip < 4096;) {   // old_run: 1 meal stamped before NTP must not end it
             int n = catlog_read(e, 16, skip);
             if (n <= 0) break;
             bool older = false;
             for (int i = 0; i < n; i++) {
                 const uint32_t t = (uint32_t)e[i].unix_t;
-                if (t < from) { older = true; break; }
+                if (t >= from) old_run = 0; else if (++old_run >= 32) { older = true; break; } else continue;
                 int32_t l10, r10;
                 catlog_eaten10(&e[i], &l10, &r10);
                 if (!catstats_is_meal(e[i].action, l10 + r10)) continue;

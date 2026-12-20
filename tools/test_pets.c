@@ -232,6 +232,12 @@ int main(void)
     pets_set_food(0, 0, (uint32_t)(day0 + 3600 * 2), 3500, "Wechsel korrigiert");   // within 10 min of 02:00: correction
     pets_summary(&s);
     CHECK(s.pet[0].kcal10 == 400 + 700 + 350, "Futter korrigiert: alte Mahlzeiten sofort neu gerechnet");
+    // since 1.13.6: a meal stamped before NTP (build time, weeks back) is the newest record - the walk goes on past it
+    const int32_t was = s.pet[0].kcal10;
+    meal(0, day0 - 30 * 86400, 5, 0, CHIP_MILOW);
+    pets_summary(&s);
+    CHECK(s.pet[0].kcal10 == was && s.pet[0].last_t == (uint32_t)(day0 + 3600 * 9),
+          "Mahlzeit mit Bauzeit-Stempel versteckt die Tageswerte davor nicht");
 
     // ---- own sorts ("Meine Sorten")
     while (sorts()) pets_sort_delete(g_s[0].name);

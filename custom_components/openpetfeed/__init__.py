@@ -17,7 +17,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
-from .api import OpenPetFeedApi, OpenPetFeedError
+from .api import OpenPetFeedApi, OpenPetFeedAuthError, OpenPetFeedError
 from .const import (
     CONF_TOKEN, DOMAIN, LITTER_FRESH_S, LITTER_WEIGH_WINDOW_S, MIN_API, PETS_MAX, SERVICE_FILL_TARGET,
     SERVICE_LITTER_VISIT, SERVICE_MED_GIVEN, SERVICE_SET_TARGET, SERVICE_TARE,
@@ -110,6 +110,9 @@ def _setup_litter_forwarding(hass: HomeAssistant, entry: OpenPetFeedConfigEntry,
                     body["weight_kg"] = kg
             try:
                 await coordinator.api.litter(pet, t=int(t_new), **body)
+            except OpenPetFeedAuthError as err:   # token changed on the hub: ask for the new one
+                _LOGGER.warning("litter visit of animal %d not sent: %s", pet + 1, err)
+                entry.async_start_reauth(hass)
             except OpenPetFeedError as err:
                 _LOGGER.warning("litter visit of animal %d not sent: %s", pet + 1, err)
 
@@ -127,6 +130,9 @@ def _setup_litter_forwarding(hass: HomeAssistant, entry: OpenPetFeedConfigEntry,
             if 0 < kg <= 30:
                 try:
                     await coordinator.api.litter(pet, t=int(end_new), weight_kg=kg, visit=False)
+                except OpenPetFeedAuthError as err:
+                    _LOGGER.warning("litter weight of animal %d not sent: %s", pet + 1, err)
+                    entry.async_start_reauth(hass)
                 except OpenPetFeedError as err:
                     _LOGGER.warning("litter weight of animal %d not sent: %s", pet + 1, err)
 
@@ -165,6 +171,9 @@ def _register_services(hass: HomeAssistant) -> None:
             raise ServiceValidationError(f"choose a {want} device")
         try:
             await fn(coord, idx)
+        except OpenPetFeedAuthError as err:   # token changed on the hub: ask for the new one
+            coord.config_entry.async_start_reauth(hass)
+            raise HomeAssistantError(str(err)) from err
         except OpenPetFeedError as err:
             raise HomeAssistantError(str(err)) from err
         await coord.async_request_refresh()

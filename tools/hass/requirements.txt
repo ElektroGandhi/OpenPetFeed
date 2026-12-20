@@ -1,1 +1,2 @@
-pytest-homeassistant-custom-component
+# Festgenagelt: neueste Fassung für Python 3.13 (ab 0.13.317 verlangt das Paket Python 3.14; PyPI, 2026-12-20).
+pytest-homeassistant-custom-component==0.13.316

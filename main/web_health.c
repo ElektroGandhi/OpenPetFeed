@@ -495,16 +495,6 @@ static esp_err_t h_weight(httpd_req_t *req)
 }
 
 // ---------------------------------------------------------------- registration
-static esp_err_t marked(httpd_req_t *req)   // like web.c: every request goes through the memory watch
-{
-    esp_err_t (*h)(httpd_req_t *) = (esp_err_t (*)(httpd_req_t *))req->user_ctx;
-    if (req->method != HTTP_GET && !web_auth_ok(req)) return web_send_401(req);   // since 1.12.0
-    memwatch_begin(MW_WEB, req->uri);
-    const esp_err_t r = h(req);
-    memwatch_end(MW_WEB);
-    return r;
-}
-
 void web_health_register(httpd_handle_t srv)
 {
     static const struct {
@@ -523,7 +513,7 @@ void web_health_register(httpd_handle_t srv)
     };
     _Static_assert(sizeof uris / sizeof uris[0] <= 10, "web.c reserves 10 handlers for the health module");
     for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) {
-        const httpd_uri_t u = {.uri = uris[i].uri, .method = uris[i].method, .handler = marked,
+        const httpd_uri_t u = {.uri = uris[i].uri, .method = uris[i].method, .handler = web_marked,
                                .user_ctx = (void *)uris[i].handler};
         if (httpd_register_uri_handler(srv, &u) != ESP_OK) ESP_LOGW(TAG, "cannot register %s", uris[i].uri);
     }

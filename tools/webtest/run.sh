@@ -23,7 +23,7 @@ PY
 rc=0
 echo "== i18n"
 node "$root/tools/check_i18n_web.mjs" || rc=1   # every t('…') of the app has its translations
-for t in cat migrate app neu tiere gesundheit fuellziel zugang sprache verlauf nachgelegt; do
+for t in cat migrate app neu tiere gesundheit fuellziel zugang sprache verlauf nachgelegt abruf; do
     port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
     if [ $t = neu ]; then OCF_MOCK_CHIPS=1 python3 "$here/mock_board.py" "$root/web" "$port" & pid=$!
     else python3 "$here/mock_board.py" "$root/web" "$port" & pid=$!; fi
@@ -41,6 +41,7 @@ for t in cat migrate app neu tiere gesundheit fuellziel zugang sprache verlauf n
         sprache) node "$here/test_sprache.mjs" "http://127.0.0.1:$port" "$CHROME" || rc=1 ;;
         verlauf) node "$here/test_verlauf.mjs" "http://127.0.0.1:$port" "$CHROME" || rc=1 ;;
         nachgelegt) node "$here/test_nachgelegt.mjs" "http://127.0.0.1:$port" "$CHROME" || rc=1 ;;
+        abruf) node "$here/test_abruf.mjs" "http://127.0.0.1:$port" "$CHROME" || rc=1 ;;
     esac
     kill $pid
 done

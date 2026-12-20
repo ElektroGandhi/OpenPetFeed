@@ -64,7 +64,9 @@ void IRAM_ATTR esp_ieee802154_transmit_failed(const uint8_t *frame, esp_ieee8021
 // ---------------------------------------------------------------- setup
 void radio_start(uint8_t channel, uint16_t pan, const uint8_t ext_addr[8], bool promiscuous)
 {
-    s_rxq = xQueueCreate(48, sizeof(radio_frame_t));
+    // 144 bytes per frame: the hub filters on its address and sees only feeder traffic, 16 are plenty (4.6 KB less
+    // than 48, since 1.13.6; "W dropped" on the console and radio_dropped in /api/storage tell if not)
+    s_rxq = xQueueCreate(promiscuous ? 48 : 16, sizeof(radio_frame_t));
     s_tx_done = xSemaphoreCreateBinary();
     s_tx_lock = xSemaphoreCreateMutex();
     configASSERT(s_rxq && s_tx_done && s_tx_lock);

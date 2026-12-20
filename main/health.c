@@ -327,7 +327,8 @@ uint32_t health_med_next(int pet, bool *due)   // nothing is due while the clock
 void health_med_given(int pet, uint32_t t)
 {
     if (!pet_ok(pet) || !s_lock) return;
-    if (!t) t = (uint32_t)time(NULL);
+    if (!t) t = (uint32_t)time(NULL);   // a dose "in the future" (wrong clock) would stay newest: nothing due ever again
+    else if (net_time_synced() && t > (uint32_t)time(NULL) + 86400u) return;
     lock();
     if (t > s_given[pet]) {
         char k[4];

@@ -1,6 +1,6 @@
 # Konzept: OpenCatFeed Light und Home-Assistant-Integration (HACS)
 
-Stand 15.12.2026, freigegeben. Entscheidungen von Soeren (15.12.):
+Stand 15.12.2026, freigegeben. Entscheidungen des Maintainers (15.12.):
 
 - Light-Variante für **ESP32-C5 und ESP32-C6**, jeweils als nacktes Entwicklerboard, **ohne Display**. Ein Gehäuse
   baut man sich selbst.
@@ -101,7 +101,7 @@ Die Web-API wird für fremde Programme festgezurrt. Die Änderungen gelten für 
 
 ## 5. HACS-Integration „OpenPetFeed“ (`openpetfeed`)
 
-- **Im selben Repo** wie die Firmware (Soeren, 15.12.): `custom_components/openpetfeed` und `hacs.json`; HACS nutzt den
+- **Im selben Repo** wie die Firmware (Maintainer, 15.12.): `custom_components/openpetfeed` und `hacs.json`; HACS nutzt den
   GitHub-Spiegel `ElektroGandhi/OpenPetFeed`.
 - Aufbau nach den Regeln von Home Assistant: Einrichtung per Klick (Config Flow), Zeroconf-Erkennung, manuelle IP als
   Ausweg, ein DataUpdateCoordinator, Übersetzungen Deutsch und Englisch, Diagnose-Daten ohne Token.

@@ -38,7 +38,7 @@ check(/Jetzt in den Schalen/.test(t) && /Tagesplan Links · Nass\s*1 Dose · 70 
 await pg.fill('[data-fillcan="0"]', '85'); await pg.press('[data-fillcan="0"]', 'Tab'); await pg.waitForTimeout(900);
 f = await get('/api/fill?dev=0');
 check(f.can_g === 85 && f.wet_kcal === 86 && f.dry_g === 37, `Dose 85 g: 86 kcal nass, 37 g trocken (${f.can_g}, ${f.wet_kcal}, ${f.dry_g})`);
-await tab('home'); await pg.evaluate(() => { fillAt = 0; return load(); }); await pg.waitForTimeout(700);
+await tab('home'); await pg.evaluate(() => { got = {}; return load(); });   // as if a minute had passed (fill at most once a minute) await pg.waitForTimeout(700);
 const hm = (await pg.textContent('main')).replace(/\s+/g, ' ');
 check(/Links · Tagesplan 85 g/.test(hm) && /Rechts · Tagesplan 37 g/.test(hm) && !/Ziel \d/.test(hm), `Startseite: fester Tagesplan statt wanderndem Ziel (${(hm.match(/Links ·[^R]*/) || [''])[0]})`);
 await tab('tier');
@@ -52,8 +52,8 @@ check(/Jetzt nachlegen\s*nichts – genug in den Schalen/.test(await pg.textCont
 await pg.click('[data-act="tier-edit"]'); await pg.waitForTimeout(400);
 check(await pg.isVisible('[data-foodcard="0"] [data-fill="0"]'), 'Bearbeiten: Füllziel-Karte beim Futter von Napf 1');
 // beide Schalen Nassfutter: kein Plan, die App sagt warum
-await post('/api/settings', { wet_r: true });
-await tab('feeder');
+await post('/api/settings', { wet_r: true });   // on another phone: this one sees it within a minute
+await pg.evaluate(() => { got = {}; }); await tab('feeder');
 check(/Noch nicht möglich: eine Schale als Nassfutter markieren/.test(await pg.textContent('[data-fill="0"]')), 'beide Schalen nass: Hinweis statt Plan');
 await post('/api/settings', { wet_r: false });
 // ausschalten: Stepper wieder da

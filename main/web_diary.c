@@ -196,16 +196,6 @@ static esp_err_t h_photo_set(httpd_req_t *req)
 }
 
 // every request is marked for the memory watch (as in web.c)
-static esp_err_t marked(httpd_req_t *req)
-{
-    esp_err_t (*h)(httpd_req_t *) = (esp_err_t (*)(httpd_req_t *))req->user_ctx;
-    if (req->method != HTTP_GET && !web_auth_ok(req)) return web_send_401(req);   // since 1.12.0
-    memwatch_begin(MW_WEB, req->uri);
-    esp_err_t r = h(req);
-    memwatch_end(MW_WEB);
-    return r;
-}
-
 void web_diary_register(httpd_handle_t srv)
 {
     static const httpd_uri_t uris[] = {
@@ -219,7 +209,7 @@ void web_diary_register(httpd_handle_t srv)
     for (size_t i = 0; i < sizeof uris / sizeof uris[0]; i++) {
         httpd_uri_t u = uris[i];
         u.user_ctx = (void *)u.handler;
-        u.handler = marked;
+        u.handler = web_marked;
         httpd_register_uri_handler(srv, &u);
     }
 }

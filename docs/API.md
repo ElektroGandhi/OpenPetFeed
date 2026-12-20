@@ -1,8 +1,17 @@
 # Schnittstellen
 
-Alles läuft lokal im eigenen WLAN, ohne Cloud. **Es gibt keine Anmeldung:** wer im selben WLAN ist, kann die
-Werte lesen und Tara/Zielgewicht/Einstellungen ändern. OpenCatFeed gehört deshalb nur ins eigene (Heim-)WLAN,
-nicht in ein offenes Gäste- oder Firmennetz, und der HTTP-Port darf nicht ins Internet weitergeleitet werden.
+Alles läuft lokal im eigenen WLAN, ohne Cloud. **Ab Werk gibt es keine Anmeldung:** wer im selben WLAN ist, kann die
+Werte lesen und Tara/Zielgewicht/Einstellungen ändern. Der Zugangsschutz (`/api/token`, seit 1.12.0) verlangt für
+jede ändernde Anfrage einen Schlüssel. OpenCatFeed gehört trotzdem nur ins eigene (Heim-)WLAN, nicht in ein offenes
+Gäste- oder Firmennetz, und der HTTP-Port darf nicht ins Internet weitergeleitet werden.
+
+**Fremde Webseiten (seit 1.13.6):** Jede ändernde Anfrage (nicht GET), die einen `Origin`-Kopf trägt, muss von der
+eigenen Adresse kommen (`Origin` = `http://` + `Host`), sonst 403 „fremde Herkunft“. So kann eine Webseite, die ein
+Handy im WLAN öffnet, weder flashen noch WLAN oder MQTT umstellen (CSRF). Die App selbst, Home Assistant und `curl`
+sind nicht betroffen: Browser schicken die eigene Adresse, die anderen gar keinen `Origin`.
+
+**Grenzen (seit 1.13.6):** JSON-Körper höchstens 8 Ebenen tief und mit höchstens 192 Werten, sonst 400; ein Körper muss
+innerhalb von 30 s vollständig ankommen.
 
 Adresse: `http://opencatfeed.local` (mDNS) oder die IP-Adresse, die das Display auf der Hub-Seite zeigt.
 
@@ -30,7 +39,7 @@ Feuchte in % mit einer Nachkommastelle, `null` = unbekannt.
 | Methode | Pfad | Inhalt |
 |---|---|---|
 | GET | `/api/state?dev=N` | `dev, devs: [{dev, online, pets: [N…]}]` (alle gekoppelten Näpfe mit den Tieren, die dort in den letzten 14 Tagen gefressen haben), `pets: [{pet, name, species, photo, g_today, meals_today, last_t, last_dev}]` (alle Tiere, heute; mit `kcal_on` auch `kcal_today, kcal_known, kcal_goal`), `kcal_on`, `v` (ändert sich bei jeder Änderung von Namen, Fotos, Profilen, Futter, „Meinen Sorten“ oder Chips, seit 1.7.0 auch bei Zusätzen, Medikamentenplänen, Gaben sowie Klo- und Gewichtstagen), `pairing` (Sekunden, 0 = aus), mit `kcal_on` für den Napf `dev`: `kcal_today, kcal_known` (alle eigenen Tiere zusammen; `kcal_known`: Futter aller heutigen Mahlzeiten bekannt), dazu für den Napf `dev`: `paired, online, decoded, need_restart, battery_v, fw` (Napf-Firmware), `bowls` (1/2), `left_g, right_g, target_l, target_r, lid_open, close_delay` (`fast/normal/slow/unknown`), `tare_acks, now, version` (Hub-Firmware). Bei einer großen Schale (`bowls` 1) steht das Gesamtgewicht in `left_g`, `right_g` ist 0 |
-| GET | `/api/events?limit=N` | Verlauf aller Näpfe, neueste zuerst (Standard 3000): `[{t, dev, pet (Tier nach den Regeln oben, -1 = fremd/unbekannt), action, secs, l_from, l_to, r_from, r_to, chip, big}]` – `action` 1 Katze, 2 fremde Katze, 5 von Hand; `chip` (14 Hex-Ziffern), wenn der Napf eine Chipnummer gemeldet hat (Einträge ab 23.11.2026); `big: 1` im Modus „eine große Schale“ |
+| GET | `/api/events?limit=N` | Verlauf aller Näpfe, neueste zuerst (Standard und Höchstwert 3000; die App holt seit 3.12.0 nur beim ersten Laden alles, danach `?limit=48`): `[{t, dev, pet (Tier nach den Regeln oben, -1 = fremd/unbekannt), action, secs, l_from, l_to, r_from, r_to, chip, big}]` – `action` 1 Katze, 2 fremde Katze, 5 von Hand; `chip` (14 Hex-Ziffern), wenn der Napf eine Chipnummer gemeldet hat (Einträge ab 23.11.2026); `big: 1` im Modus „eine große Schale“ |
 | POST | `/api/tare` | `{}` → `{ok, tare_acks}`; erledigt, sobald `tare_acks` in `/api/state` größer ist (der Napf bestätigt beim nächsten Kontakt, ~5–10 s) |
 | POST | `/api/target` | `{bowl: 0\|1, grams: 0…500}` → `{ok}` |
 | GET | `/api/info` (seit 1.12.0, API v1) | `{api: 1, fw, variant: "milow"\|"light-c5"\|"light-c6", id, name, token_on}` |
@@ -45,7 +54,7 @@ Feuchte in % mit einer Nachkommastelle, `null` = unbekannt.
 | POST | `/api/close_delay` | `{mode: "fast"\|"normal"\|"slow"}` → `{ok}` (Klappe schließt sofort / nach 4 s / nach 20 s) |
 | POST | `/api/bowls` | `{bowls: 1\|2}` → `{ok}`; 1 = eine große Schale auf beiden Wiegezellen. Danach die leere Schale neu tarieren |
 | GET | `/api/settings` | `{brightness 5…100, night_on, night_from "HH:MM", night_to, wet_l, wet_r, sd_archive, ota_allowed, kcal_on, med_on, app_on}` – `wet_l`/`wet_r`: „Lieblingsfutter“ links/rechts (bis 2.2.0 „Nassfutter“): Ist diese Schale leer, macht ihr Auge das andere nach. Seit 1.7.0: `med_on` Schalter Medikamente (ab Werk aus, liegt in `nvs2`), `app_on` App-Schalter am Display (nur lesbar) |
-| POST | `/api/settings` | beliebige Teilmenge davon außer `app_on` → alle Einstellungen |
+| POST | `/api/settings` | beliebige Teilmenge davon außer `app_on` → alle Einstellungen; kein gültiges JSON (oder über 255 Byte): 400 (seit 1.13.6, vorher 200 ohne Änderung) |
 | GET | `/api/cat?pet=N` | Tier: `{pet, name, photo, thumb, v, jpg_max, species ("cat"/"dog"), weight_g, factor_pct, goal_set (0 = berechnet), goal (kcal/Tag), chips: ["14 Hex-Ziffern", …]}`; `v` ändert sich bei jeder Änderung |
 | POST | `/api/cat?pet=N` | beliebige Teilmenge: `{name}` (UTF-8, höchstens 48 Byte, keine Steuerzeichen), `{species, weight_g (≤ 65 000), factor_pct (40…250), goal_set (0…9000)}`. `{pet: -1, name, …}` legt ein neues Tier auf dem ersten freien Platz an (400, wenn alle 4 belegt); ohne `name` oder mit leerem `name` heißt ein Hund „Aayla“, eine Katze „Milow“ (ist der Name vergeben: „Milow 2“ usw.; seit 1.6.0) → wie GET |
 | GET/POST | `/api/cat?pet=N` (seit 1.8.0) | zusätzlich `sex` ("m"/"f"/null), `neutered` (bool/null), `birth` ("JJJJ-MM"/null), `activity` ("traege"/"normal"/"aktiv"), `outdoor` (bool), `bcs` (1…9/null), `rib_mm`, `leg_mm` (Feline BMI, 0 = nicht gemessen), `conditions` (Erkrankungen, Freitext bis 95 Byte); nur lesen: `details` (Profilangaben gespeichert), `age_m`, `ideal_g`, `fat_pct` (null ohne Messung), `factor_auto` (× 100), `goal_auto`. Mit `details` ist `goal` = `goal_set` oder `goal_auto` (Formeln: `main/kcal.h`). Seit 1.9.0 `weight_auto` (bool, ab Werk `true`): Ein Klo-Besuch der letzten 24 h übernimmt das Gewicht seines Tages ins Profil (`weight_g`), wenn der Tag kein Gewicht von Hand hat und es höchstens 20 % abweicht |
@@ -62,7 +71,7 @@ Feuchte in % mit einer Nachkommastelle, `null` = unbekannt.
 | DELETE | `/api/photo` | Foto (JPEG und Vorschaubild) entfernen → wie `GET /api/cat` |
 | GET | `/api/chips` | `[{chip, name, pet}]` – bekannte Chips mit ihrem Tier (`name` = Name des Tiers). Sobald ein Chip bekannt ist, zählen Einträge mit anderen Chips als fremdes Tier (nicht in Statistik, „letzte Mahlzeit“, Kalorien und MQTT) |
 | POST | `/api/chips` | `{chip: "14 Hex-Ziffern", pet: N}` ordnet den Chip einem Tier zu, `pet: -1` vergisst ihn → wie GET. Alt (vor 1.5.0): `{chip, name}` |
-| GET | `/api/storage` | `{sd, sd_total_mb, sd_free_mb, sd_error, archive_on, archive_active, archived, pending, flash_records, flash_capacity, version, build, heap_free, heap_min, heap_block, heap_low, ota_allowed}` – SD-Karte, Verlaufs-Archiv, Firmware. Arbeitsspeicher in Bytes: frei, Tiefstwert seit dem Start, größter freier Block; `heap_low` (seit 1.5.1) = `{min, block, up_s, at, what, below16k, block_min}`: Tiefstwert, Sekunden nach dem Start, Unixzeit (0 = Uhr noch nicht gestellt), was da lief (z. B. `web /api/events, mqtt`; `start` = erste Minute nach dem Start mit WLAN- und MQTT-Aufbau; `-` = WLAN, Funk oder Display), wie oft weniger als 16 KB frei waren (Prüfung alle 100 ms), kleinster größter Block. `build` ändert sich mit jedem Bau (daran erkennt die App ein gelungenes Update). Seit 1.7.0: `nvs_used, nvs_free` (Haupt-NVS, 24 KB) und `nvs2_used, nvs2_free` (`nvs2`, 64 KB), jeweils Einträge zu 32 Byte; `sd` ist wahr, sobald eine lesbare Karte steckt, auch ohne Archiv |
+| GET | `/api/storage` | `{sd, sd_total_mb, sd_free_mb, sd_error, archive_on, archive_active, archived, pending, flash_records, flash_capacity, version, build, heap_free, heap_min, heap_block, heap_low, ota_allowed}` – SD-Karte, Verlaufs-Archiv, Firmware. Arbeitsspeicher in Bytes: frei, Tiefstwert seit dem Start, größter freier Block; `heap_low` (seit 1.5.1) = `{min, block, up_s, at, what, below16k, block_min}`: Tiefstwert, Sekunden nach dem Start, Unixzeit (0 = Uhr noch nicht gestellt), was da lief (z. B. `web /api/events, mqtt`; `start` = erste Minute nach dem Start mit WLAN- und MQTT-Aufbau; `-` = WLAN, Funk oder Display), wie oft weniger als 16 KB frei waren (Prüfung alle 100 ms), kleinster größter Block. `build` ändert sich mit jedem Bau (daran erkennt die App ein gelungenes Update). Seit 1.7.0: `nvs_used, nvs_free` (Haupt-NVS, 24 KB) und `nvs2_used, nvs2_free` (`nvs2`, 64 KB), jeweils Einträge zu 32 Byte; `sd` ist wahr, sobald eine lesbare Karte steckt, auch ohne Archiv. Seit 1.13.6: `radio_dropped` (Funkrahmen, die die 16 Plätze tiefe Empfangsschlange verworfen hat; muss 0 bleiben) und `stack_free` = `{main, taskLVGL, httpd, mqtt_ha, storage, guard}`: kleinster freier Stack je Task seit dem Start in Byte |
 | POST | `/api/storage/format` | `{"confirm": "FORMATIEREN"}` (seit 1.7.0) – SD-Karte als FAT32 formatieren, Name „OPENCATFEED“ → `{ok, error}`. Alles auf der Karte ist danach weg: Archiv, Tagebuch, Fotos, Klo-Besuche. Geht auch mit einer Karte, die sich nicht lesen lässt. Ohne die Bestätigung: 400 |
 | POST | `/api/update` | Rohdaten `opencatfeed.bin` → `{ok, error}`; nur wenn `ota_allowed`. Bei `ok` startet das Board in die neue Version |
 | GET | `/api/log` | letzte Hub-Meldungen (Diagnose) |
@@ -138,6 +147,10 @@ Topic `opencatfeed/<id>/tier1/state` usw., Kennungen `opencatfeed_<id>_tier1_…
 Ist das Kalorien-Tracking aus, entfernt das Board alle Kalorien-Entitäten (leere Konfiguration) und meldet keine kcal.
 **Seit 1.8.0** außerdem je Tier „Gewicht“ und „Idealgewicht“ (g, `weight_g`/`ideal_g`), „Profil“ (`profile`, z. B. „Kater, kastriert, träge, Freigänger“), „Erkrankungen“ (`conditions`, „keine“ ohne Eintrag), „Alter“ (`age_y`, Jahre), „Körperzustand“ (`bcs`), „Körperfett“ (`fat_pct`) und mit Medikamenten „Letzte Gabe“ (`med_last_iso`). Pläne können `on_demand` sein (nie fällig, Uhrzeiten optional); `GET /api/meds` meldet `last` (letzte Gabe). **Seit 1.7.0** meldet jedes Tier auch seine Gesundheit: „Gewicht (Klo)“ und „Klo-Besuche heute“ immer, „Medikament
 fällig“ und „Nächste Gabe“ nur mit dem Schalter Medikamente (`med_on`); ist er aus, entfernt das Board diese beiden.
+**Seit 1.13.6** gehen Discovery und Zustände (retained) mit QoS 0 hinaus, nur Mahlzeiten mit QoS 1: Retained wird
+nach jedem Neuverbinden ohnehin neu gesendet, und QoS-1-Kopien warteten bis zu 30 s auf dem Heap (ein WLAN-Abriss im
+Discovery-Schwall hielt so rund 30 KB). Befehle (`cmd/…`) mit Retain-Flag werden ignoriert, sonst liefe eine
+gespeicherte Tara bei jedem Neuverbinden erneut.
 
 | Topic | Inhalt |
 |---|---|

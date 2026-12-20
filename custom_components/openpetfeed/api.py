@@ -24,7 +24,7 @@ class OpenPetFeedApi:
     def __init__(self, session: aiohttp.ClientSession, host: str, token: str | None = None) -> None:
         self._session = session
         self.host = host.strip().rstrip("/")
-        if not self.host.startswith("http"):
+        if "://" not in self.host:   # "httpfeeder" is a host name, not a scheme
             self.host = "http://" + self.host
         self.token = token or None
 
@@ -39,7 +39,7 @@ class OpenPetFeedApi:
                         text = (await resp.text())[:120]
                         raise OpenPetFeedError(f"{path}: HTTP {resp.status} {text}")
                     return await resp.json(content_type=None)
-        except (aiohttp.ClientError, TimeoutError) as err:
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:   # ValueError: reply is not JSON
             raise OpenPetFeedError(f"{path}: {err!s}") from err
 
     async def get(self, path: str) -> Any:
@@ -50,7 +50,10 @@ class OpenPetFeedApi:
 
     # ---- reading
     async def info(self) -> dict[str, Any]:
-        return await self.get("/api/info")
+        info = await self.get("/api/info")
+        if not isinstance(info, dict) or "id" not in info:   # another web server at this address
+            raise OpenPetFeedError("not an OpenCatFeed hub")
+        return info
 
     async def state(self, dev: int) -> dict[str, Any]:
         return await self.get(f"/api/state?dev={dev}")

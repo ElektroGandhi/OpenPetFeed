@@ -24,7 +24,7 @@ typedef struct {
 void storage_start(void);     // after catlog_init and hub_init: mount, SD update, archive task
 void storage_info(storage_info_t *out);
 // History newest first (card when the archive is active, else flash)
-int storage_read(catlog_entry_t *out, int max, uint32_t skip);
+int storage_read(catlog_entry_t *out, int max, uint32_t skip, uint32_t *used);   // used: places consumed (next skip)
 void storage_settings_changed(void);   // archive switched on/off
 // The card for other modules (since 1.7.0: diary, litter visits). Returns the folder "/sdcard/opencatfeed" with the
 // card locked, or NULL (no card, or busy longer than timeout_ms). Every non-NULL return needs storage_card_release().

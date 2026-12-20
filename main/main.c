@@ -60,7 +60,7 @@ static void lvgl_start(const board_t *b)
         .io_handle = b->io,
         .panel_handle = b->panel,
         .buffer_size = BOARD_LCD_H_RES * 20,   // 20 lines (1.8.0, was 40): about 20 KB more free RAM (two buffers + rotation buffer), slightly slower drawing
-        .double_buffer = true,
+        .double_buffer = false,   // sw_rotate draws and sends one after the other anyway (lv_refr.c FIXME): 6.9 KB DMA RAM
         .hres = BOARD_LCD_H_RES,
         .vres = BOARD_LCD_V_RES,
         .monochrome = false,
@@ -139,10 +139,9 @@ void app_main(void)
     hub_init(ui_hub_event);          // before the UI: its refresh timer reads hub state (mutex)
     hub_set_learn_cb(pets_learn_chip);   // "Chip anlernen" on the display: animal 1
     if (lvgl_port_lock(0)) {
-        ui_hub_init();
+        ui_hub_init();   // sets the backlight itself (user brightness, dark at night); 80 % here stuck after a reboot
         lvgl_port_unlock();
     }
-    board_set_backlight(80);
     storage_start();                 // SD card: firmware file is installed first, then the history archive
     net_start();
     ota_start();                     // a freshly updated version confirms itself once Wi-Fi is up

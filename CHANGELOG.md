@@ -3,6 +3,37 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.12.0 – 2026-12-20
+Firmware 1.13.6. **Hardening and RAM** – after a review against the project's secure-coding rules (16 reviewers).
+- **Foreign web pages can no longer change the hub (CSRF):** every write request that carries an `Origin` header must
+  come from the hub's own address, otherwise 403. Before, a page opened on any phone in the Wi-Fi could flash firmware
+  or change Wi-Fi/MQTT. The app, Home Assistant and curl are unaffected.
+- **MQTT:** the stored broker password is only kept for the same broker and user (it was sent to any new broker);
+  retained commands (`cmd/…` with the retain flag) are ignored; discovery and states go out with QoS 0 and the outbox
+  is capped at 8 KB – a Wi-Fi drop during the discovery burst held ~30 KB of RAM (likely the 7 KB heap minimum).
+- **More free RAM:** about 22.6 KB less static RAM (`/api/events` streams through the shared 1 KB buffer, boot-only
+  buffers freed, setup scan list only while scanning, MQTT state as a hash), radio queue 16 instead of 48 frames,
+  802.15.4 receive buffers 20 instead of 40, single display buffer (rotation draws and sends one after the other
+  anyway), `-Os` instead of `-Og` and ringbuf in flash (13.2 KB less IRAM; image 2.29 → 2.12 MB).
+- **App load on the board:** the full history (up to 3000 entries, ~0.5 MB) is only fetched at the start, after a
+  change or every 10 min, otherwise the newest 48; chips, settings, fill targets, SD and token info no longer on every
+  10 s poll; no polling while the tab is hidden. Firmware upload: the progress stays visible, the wait ends after 3 min.
+- **Fixes:** `/api/events` returned only 16 entries with the SD archive on; with a damaged archive entry it repeated
+  entries. A meal stamped before the clock was set hid the earlier meals of the day. A dose time in the future switched
+  medication reminders off for good. Two identical lid openings before the clock was set were merged at boot. A read
+  error on the SD card could reset and overwrite the archive. The backlight stayed at 80 % after a restart (also at
+  night). The eye animation turned jerky after about a week of uptime. "Zielgewicht ändern" with a fill plan crashed.
+- **Input checks:** JSON bodies at most 192 values (a flat 2 KB array took ~48 KB heap), a body must arrive within
+  30 s, invalid `/api/settings` gives 400 instead of "saved", chip ids only hex, `%00` in forms no longer cuts a value,
+  a 64-character Wi-Fi key must be hex. Stored Wi-Fi data the driver refuses opens the setup instead of a boot loop.
+- **Diagnosis:** `/api/storage` reports `radio_dropped` and `stack_free` per task.
+- **Home Assistant integration:** a reply that is not JSON or lacks `id` is an error, not a crash; a 401 on a sent
+  litter visit, tare or dose starts re-authentication; host names starting with "http" work.
+- **CI and tools:** actions pinned to commit SHAs, `permissions: contents: read`, cJSON commit checked;
+  `check_docs.py` also finds token prefixes, `Bearer` tokens and bidi/zero-width characters; `gitea.py` keeps the old
+  release file until the new one is uploaded; `sniff.py` survives garbled lines; the test mock serves nothing outside
+  `web/`. Tests: `test_abruf.mjs`, MQTT QoS/retain, future dose, meal stamped before NTP.
+
 ## 3.11.0 – 2026-12-19
 Firmware 1.13.5 (app only). **Several portions a day.**
 - **Refill in the history:** shows what went in per bowl ("L +94 g · R +27 g ≈ 202 kcal"), "+121 g" on the right, the

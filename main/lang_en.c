@@ -166,6 +166,7 @@ const lang_pair_t LANG_EN[] = {
     {"Archiv nicht anlegbar", "cannot create archive"},
     {"SD-Karte entfernt?", "SD card removed?"},
     {"SD-Karte Fehler", "SD card error"},
+    {"Archiv passt nicht", "Archive does not match"},
     {"SD-Karte voll oder entfernt", "SD card full or removed"},
     {"Formatieren fehlgeschlagen", "formatting failed"},
     {NULL, NULL},

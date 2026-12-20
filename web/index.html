@@ -1213,7 +1213,7 @@ function demoRefresh() {
 // the start screen white, and the next loads piled up behind it on a board that answers one request at a time.
 // since 3.7 (board 1.12.0): access token for changes. Kept in this browser (and as cookie for the board's own pages).
 function setToken(tok) {
-  store.set('token', tok || '');
+  store.set('token', tok || ''); got = {};
   try { document.cookie = tok ? `ocf_token=${tok}; path=/; max-age=31536000; SameSite=Strict` : 'ocf_token=; path=/; max-age=0'; } catch (e) { }
 }
 const authHdr = () => { const tok = store.get('token', ''); return tok ? { Authorization: 'Bearer ' + tok } : {}; };   // also for raw uploads
@@ -1224,14 +1224,12 @@ function tokenSheet() {
     <label class="lab" for="tokin">${t('Schlüssel (32 Zeichen)')}</label><input id="tokin" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32">
     <button class="btn" data-act="token-save">${t('Speichern')}</button><button class="btn ghost" data-act="close">${t('Abbrechen')}</button>`);
 }
-async function api(path, body) {
-  // since 3.10.1 20 s for reading too: with a weak signal the hub sometimes needs 10-25 s just to accept a connection
-  // (Wi-Fi shares the antenna with the feeder radio); once connected it answers in milliseconds
-  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 20000);
-  const tok = store.get('token', ''), auth = tok ? { Authorization: 'Bearer ' + tok } : {};   // since 3.7: access token
-  const opt = body ? { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth), body: JSON.stringify(body) } : { headers: auth };
+// since 3.10.1 20 s for reading too: with a weak signal the hub sometimes needs 10-25 s just to accept a connection
+// (Wi-Fi shares the antenna with the feeder radio); once connected it answers in milliseconds. since 3.12 also photo uploads
+async function ask(path, opt) {
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), opt.ms || 20000);   // photos: 2 min
   try {
-    const r = await fetch(path, Object.assign({ cache: 'no-store', signal: ac.signal }, opt));
+    const r = await fetch(path, Object.assign({ cache: 'no-store', signal: ac.signal }, opt, { headers: Object.assign(authHdr(), opt.headers) }));
     if (r.status === 401) { tokenSheet(); throw new Error(t('Zugangsschlüssel fehlt')); }   // board 1.12.0: protection on
     if (!r.ok) { const tx = await r.text().catch(() => ''); throw new Error(tx && tx.length < 120 ? tx : String(r.status)); }
     return await r.json();   // the body counts too: the limit ends after it
@@ -1239,36 +1237,54 @@ async function api(path, body) {
     throw ac.signal.aborted ? new Error('408') : e;   // "408": callers show "Senden fehlgeschlagen" / the offline page
   } finally { clearTimeout(timer); }
 }
+function api(path, body) {
+  if (body) got = {};   // a change: settings, fill, storage, token and chips again at the next load
+  return ask(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+}
 
 let settings = { brightness: 80, night_on: false, night_from: '22:00', night_to: '06:30',
   wet_l: false, wet_r: false, sd_archive: false, ota_allowed: true, kcal_on: false };
 let storage = null;   // SD card / firmware info, loaded on the Napf page
 let profV, foodV;   // state.v of the profiles and food lists loaded last
 // one load at a time (since 3.4.2): a load asked for while one runs follows right after it, nothing piles up
-let loadBusy = null, loadAgain = false;
+// since 3.12 (one httpd task, ~25 KB free heap): the full history (up to 3000 entries, ~0.5 MB) only at the start, after a
+// change on the board (state.v) and every 10 min, else the newest 48; chips only after a change; settings, fill, storage and
+// token at most once a minute (`got`: when each was loaded; a change through api() or a new state.v empties it); not while hidden
+let loadBusy = null, loadAgain = false, otaBusy = false, evAt = 0, evV, got = {};
+const due = (g, k) => !(Date.now() - (g[k] || 0) < 60000);
+const evKey = e => [e.t, e.dev, e.action, e.secs, e.chip].join();   // no id on the board; grams (tare) and pet (chips) may change
 function load() {
+  if (otaBusy || document.hidden) return Promise.resolve();
   if (loadBusy) { loadAgain = true; return loadBusy; }
   loadBusy = loadOnce().finally(() => { loadBusy = null; if (loadAgain) { loadAgain = false; load(); } });
   return loadBusy;
 }
 async function loadOnce() {
   try {
-    [state, allEvents] = await Promise.all([api(withDev('/api/state')), api('/api/events')]);
+    state = await api(withDev('/api/state'));
     devs = state.devs || [];
     if (devs.length && !devs.some(d => d.dev === curDev)) {   // shown feeder was removed: the first one
       curDev = devs[0].dev; store.set('dev', curDev);
       state = await api(withDev('/api/state'));
       devs = state.devs || [];
     }
+    const g = state.v !== undefined && got.v === state.v ? got : (got = { v: state.v });   // a change during this load: next one again
+    if (state.v === undefined || state.v !== evV || Date.now() - evAt > 600000) { allEvents = await api('/api/events'); evAt = Date.now(); evV = state.v; }
+    else {   // the newest 48 replace their copies (same key), older ones stay; fewer than 48: that is all there is
+      const head = await api('/api/events?limit=48'), seen = new Set(head.map(evKey));
+      allEvents = head.length < 48 ? head : head.concat(allEvents.filter(e => !seen.has(evKey(e))));
+    }
     allEvents.sort((a, b) => b.t - a.t);   // entries from before the first NTP sync can be out of order
+    if (allEvents.length && evKey(allEvents[0]) !== g.top) { g.top = evKey(allEvents[0]); g.fill = 0; }   // a new meal: new fill plan
     events = allEvents.filter(e => (e.dev || 0) === curDev);
     demo = false; offline = false; lastOk = Date.now(); failN = 0;
-    try {
+    if ('kcal_on' in state) settings.kcal_on = state.kcal_on;   // every load: switched on another phone
+    if (due(g, 'settings')) try {
       const s = await api('/api/settings');
-      settings = Object.assign({}, settings, s);
+      settings = Object.assign({}, settings, s); g.settings = Date.now();
       if (Date.now() > langNote && (s.lang || 'de') !== LANG) setLang(s.lang || 'de');   // older boards have no lang: German
-    } catch (e) { if ('kcal_on' in state) settings.kcal_on = state.kcal_on; }
-    try { chips = await api('/api/chips'); } catch (e) { }
+    } catch (e) { }
+    if (!g.chips) try { chips = await api('/api/chips'); g.chips = 1; } catch (e) { }
     // animals: today's figures from /api/state, profile (weight, goal, chips, photo version) from /api/cat
     // only when something changed on the board (state.v) - the board answers one request at a time
     const list = state.pets || [];
@@ -1285,16 +1301,16 @@ async function loadOnce() {
       if (so) sorts = so.sorts || [];
       if (fl.every(Boolean) && so) foodV = state.v;
     }
-    // since 3.4: fill targets from the daily goal; the home page shows the day's plan (3.5.1) - at most once a minute there
-    if (kcalOn() && (tab === 'tier' || tab === 'feeder' || (tab === 'home' && Date.now() - fillAt > 60000))) {
+    // since 3.4: fill targets from the daily goal; the home page shows the day's plan (3.5.1)
+    if (kcalOn() && ['tier', 'feeder', 'home'].includes(tab) && (due(g, 'fill') || devs.some(d => !fills[d.dev]))) {
       const fi = await Promise.all(devs.map(d => api('/api/fill?dev=' + d.dev).catch(() => null)));
       fi.forEach((f, i) => { if (f) fills[devs[i].dev] = f; });
-      fillAt = Date.now();
+      g.fill = Date.now();
     }
     migrateCat();
     store.set('names', pets.map(p => ({ n: p.name, s: speciesOf(p) })));
-    if (tab === 'settings') try { storage = await api('/api/storage'); } catch (e) { }
-    if (tab === 'settings' && !demo) try { tokenInfo = await api('/api/token'); } catch (e) { }
+    if (tab === 'settings' && due(g, 'storage')) try { storage = await api('/api/storage'); g.storage = Date.now(); } catch (e) { }
+    if (tab === 'settings' && due(g, 'token')) try { tokenInfo = await api('/api/token'); g.token = Date.now(); } catch (e) { }
     if (tab === 'tier') await loadHealth();
     if (tab === 'insights' || tab === 'timeline') await loadLitter();
   } catch (e) {
@@ -1317,10 +1333,10 @@ async function loadOnce() {
     archive_active: false, archived: 0, pending: 0, flash_records: allEvents.length, flash_capacity: 32640, version: 'Demo', ota_allowed: true };
   document.getElementById('demo').hidden = !demo;
   applyLook();
-  // do not rebuild the page while a setting is being edited (slider, time field)
-  if (document.activeElement && document.activeElement.matches('input[data-set], input[data-pet], select[data-pet], input[data-profin], input[data-fillcan]')) return;
-  render();
+  calmRender();
 }
+// do not rebuild the page while a setting is being edited (slider, time field)
+const calmRender = () => { const a = document.activeElement; if (!a || !a.matches('input[data-set], input[data-pet], select[data-pet], input[data-profin], input[data-fillcan]')) render(); };
 async function saveSetting(patch) {
   Object.assign(settings, patch);
   try {
@@ -1341,7 +1357,8 @@ async function chooseLang(l) {
 }
 
 /* ------------------------------------------------------------------ derived values */
-const meals = () => events.filter(e => (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) && isMine(e));
+const isVisit = e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER;
+const meals = () => events.filter(e => isVisit(e) && isMine(e));
 // rounded to 0.1 g like the device: 12.3 - 11.3 must be 1.0 g, not 0.999...
 const eaten = e => Math.round((Math.max(0, (e.l_from - e.l_to)) + Math.max(0, (e.r_from - e.r_to))) * 10) / 10;
 const EAT_MIN = 1;   // scale noise is about ±1 g
@@ -1394,7 +1411,7 @@ function dayLabel(t0) {
   if (diff === 1) return t('Gestern');
   return new Date(t0 * 1000).toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
 }
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ------------------------------------------------------------------ small widgets */
 function ring(value, target, color) {
@@ -1579,7 +1596,7 @@ function kcalFillNow(goal, eaten10, can, wetEaten10, k10w, k10d) {
 /* KCAL-END */
 const foodOf = dev => foods[dev] || [[], []];
 // ---- fill targets (since 3.4, board 1.10.0): wet bowl one can, dry bowl the rest of the daily goal
-let fills = {}, fillAt = 0;          // dev -> /api/fill answer; when it was loaded
+let fills = {};          // dev -> /api/fill answer
 const demoFillCfg = {};              // demo: dev -> {on, can_g}
 function demoFill(dev) {
   const c = demoFillCfg[dev] || { on: false, can_g: 70 }, d = devs.find(x => x.dev === dev) || { pets: [] };
@@ -1757,7 +1774,7 @@ const goalPet = (dev = curDev) => { const a = petsAt(dev); return a.length === 1
 function eventRow(e, withDev) {
   let ico, cls, title, sub, addG = 0;
   const eat = eaten(e), at = withDev && devs.length > 1 ? `${t('Napf {n}', { n: (e.dev || 0) + 1 })} · ` : '';
-  if (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) {
+  if (isVisit(e)) {
     const meal = eat >= EAT_MIN;
     ico = icon.cat; cls = meal ? '' : 'off';
     if (!meal) ico = icon.sniff;
@@ -1788,7 +1805,7 @@ function eventRow(e, withDev) {
   } else {
     ico = icon.eye; cls = 'off'; title = t('Klappe geöffnet'); sub = '';
   }
-  const showG = (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) && eat >= EAT_MIN;
+  const showG = isVisit(e) && eat >= EAT_MIN;
   return `<div class="ev"><div class="ev-ico ${cls}">${ico}</div>
     <div class="grow"><div class="ev-title">${title}</div><div class="ev-sub">${sub}</div></div>
     <div class="ev-time">${showG ? `<div class="ev-g">−${g(eat)}</div>` : addG ? `<div class="ev-g" style="color:var(--ok)">+${g(addG)}</div>` : ''}${fmtTime(e.t)}</div></div>`;
@@ -1796,7 +1813,7 @@ function eventRow(e, withDev) {
 
 let tlFilter = 'all';
 function viewTimeline() {
-  const f = { all: () => true, meals: e => (e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER) && isMeal(e),
+  const f = { all: () => true, meals: e => isVisit(e) && isMeal(e),
     visits: e => e.action === ACT.ANIMAL_CLOSED && !isMeal(e), refill: e => e.action === ACT.MANUAL_CLOSED }[tlFilter];
   const list = events.filter(e => e.action !== ACT.ANIMAL_OPEN && e.action !== ACT.MANUAL_OPEN).filter(f).slice(0, 300);
   let html = `<h1>${logo()}${t('Verlauf')}</h1><div class="chips">
@@ -1952,7 +1969,7 @@ function viewFeeder() {
     <div class="muted" style="margin-bottom:10px">${t('Schalen leeren, dann auf null stellen. Der Napf übernimmt den Befehl beim nächsten Kontakt (bis ca. 10 s).')}</div>
     <button class="btn" data-act="tare" id="tareBtn">${t(t('Waage auf null stellen'))}</button>
   </section>
-  <h2>${t('Zielgewicht')}</h2>
+  <h2 id="zg">${t('Zielgewicht')}</h2>
   <section class="card">
     ${fillCard(curDev)}
     ${(fillOf(curDev) || {}).on && kcalOn() ? '' : `${s.bowls === 1 ? '' : `<div class="opts" style="grid-template-columns:1fr 1fr">
@@ -2070,32 +2087,32 @@ function viewStorage() {
   </section>`;
 }
 
-// Upload, then wait until the board answers with a different build (or gives up after 3 min)
+// Upload, then wait until the board answers with a different build (or gives up after 3 min). since 3.12 no load()
+// meanwhile (otaBusy); render() replaces the label and the bar, so they are looked up anew each time
 function uploadFirmware(file) {
   if (demo) { toast(t('Demo: kein Board verbunden')); return; }
-  const lbl = document.getElementById('fwLbl'), prog = document.getElementById('fwProg');
-  const oldBuild = storage && storage.build;
-  if (prog) prog.hidden = false;
-  if (lbl) lbl.textContent = t('Wird übertragen …');
+  const el = id => document.getElementById(id) || {}, say = tx => { el('fwLbl').textContent = tx; };
+  const oldBuild = storage && storage.build, done = () => { otaBusy = false; render(); };
+  otaBusy = true; el('fwProg').hidden = false; say(t('Wird übertragen …'));
   const x = new XMLHttpRequest();
   x.open('POST', '/api/update');
   for (const [k, v] of Object.entries(authHdr())) x.setRequestHeader(k, v);   // board 1.12.0: access token
-  x.upload.onprogress = ev => { if (prog && ev.lengthComputable) prog.firstElementChild.style.width = (100 * ev.loaded / ev.total) + '%'; };
+  x.upload.onprogress = ev => { const p = el('fwProg'), b = p.firstElementChild; p.hidden = false; if (b && ev.lengthComputable) b.style.width = (100 * ev.loaded / ev.total) + '%'; };
   x.onload = async () => {
     let r = {};
     try { r = JSON.parse(x.responseText); } catch (e) { }
-    if (!r.ok) { toast(t('Update fehlgeschlagen: {e}', { e: r.error || x.status })); render(); return; }
-    if (lbl) lbl.textContent = t('Installiert – der Napf startet neu …');
+    if (!r.ok) { toast(t('Update fehlgeschlagen: {e}', { e: r.error || x.status })); done(); return; }
+    say(t('Installiert – der Napf startet neu …'));
     let st = null;
-    for (let i = 0; i < 90; i++) {   // the board restarts and joins the Wi-Fi again
+    for (const end = Date.now() + 180000; Date.now() < end;) {   // the board restarts and joins the Wi-Fi again
       await new Promise(res => setTimeout(res, 2000));
       try { st = await api('/api/storage'); if (st.build !== oldBuild) break; } catch (e) { }
     }
     if (st && st.build !== oldBuild) { storage = st; toast(t('✓ Neue Firmware läuft: Version {v}', { v: st.version })); }
     else toast(t('Der Napf läuft noch mit der bisherigen Firmware'));
-    load();
+    otaBusy = false; load();
   };
-  x.onerror = () => { toast(t('Update fehlgeschlagen (Verbindung)')); render(); };
+  x.timeout = 600000; x.onerror = x.ontimeout = () => { toast(t('Update fehlgeschlagen (Verbindung)')); done(); };   // never stuck in otaBusy
   x.send(file);
 }
 
@@ -2554,7 +2571,7 @@ function additivesOf(f) {
 function nutrition(p) {
   const t0 = today0() - 6 * 86400, r = { g: 0, kcal: 0, known: 0, prot: 0, fat: 0, fib: 0, water: 0, kcalP: 0, add: {}, days: 7 }, dayset = new Set();
   for (const e of allEvents) {
-    if (e.t < t0 || petOf(e) !== p.pet || !(e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER)) continue;
+    if (e.t < t0 || petOf(e) !== p.pet || !isVisit(e)) continue;
     const food = foodOf(e.dev || 0);
     const parts = e.big ? [[0, eaten(e)]] : [[0, eatenL(e)], [1, eatenR(e)]];
     for (const [b, gr] of parts) {
@@ -2606,7 +2623,7 @@ function viewNutrition(p) {
   const row = (label, v, min) => { const [c, tx] = ampel(per(v), min);
     return `<div class="kv"><span>${label}</span><b>${per(v) ? per(v).toLocaleString(LOC, { maximumFractionDigits: 1 }) + ' g' : '–'} <span class="pill ${c}">${tx}</span></b></div>`; };
   const adds = Object.entries(nu.add).map(([k, v]) => { const [n, u] = k.split('|'), unit = u === '%' || u === 'g/kg' ? 'g' : u.replace('/kg', '');
-    return `<div class="kv"><span>${esc(n)}</span><b>${t('{v} {u}/Tag', { v: (v / nu.days).toLocaleString(LOC, { maximumFractionDigits: 1 }), u: t(unit) })}</b></div>`; }).join('');
+    return `<div class="kv"><span>${esc(n)}</span><b>${t('{v} {u}/Tag', { v: (v / nu.days).toLocaleString(LOC, { maximumFractionDigits: 1 }), u: esc(t(unit)) })}</b></div>`; }).join('');
   return `<h2>${t('Ernährung')}</h2>
   <section class="card">
     <div class="row"><span class="grow">${goal ? t('Heute {k} von {goal}', { k: kc(kt), goal: kc(goal) }) : t('Heute {k}', { k: kc(kt) })}</span><b>${goal ? pctOf(kt, goal) + ' %' : ''}</b></div>
@@ -2750,11 +2767,13 @@ function shrinkJpeg(file) {
 }
 // all chips: per animal (remove) and the ones without an animal (assign) – on the settings page
 let learnRem = 0, learnTimer = null;   // chip learning from the app (board 1.12.0)
-async function learnPoll() {
+async function learnPoll() {   // learnTimer is set before the first await: never two loops; null = stopped
+  learnTimer = learnTimer || -1;
   try { const r = await api('/api/learn'); learnRem = r.remaining || 0; } catch (e) { learnRem = 0; }
-  if (learnRem > 0) learnTimer = setTimeout(learnPoll, 2000);
-  else { learnTimer = null; load(); }
-  render();
+  if (!learnTimer) return;
+  learnTimer = learnRem > 0 ? setTimeout(learnPoll, 2000) : null;
+  if (!learnTimer) { got = {}; load(); }
+  calmRender();
 }
 function viewChipsAll() {
   if (!pets.length) return '';
@@ -3037,7 +3056,6 @@ async function deletePet(pet) {
 /* ------------------------------------------------------------------ shared page ("Alle", two or more animals) */
 const DAYPARTS = [[5, 11, 'morgens'], [11, 14, 'mittags'], [14, 18, 'nachmittags'], [18, 23, 'abends']];
 const partOf = ts => { const h = new Date(ts * 1000).getHours(), p = DAYPARTS.find(([a, b]) => h >= a && h < b); return p ? p[2] : 'nachts'; };
-const isVisit = e => e.action === ACT.ANIMAL_CLOSED || e.action === ACT.INTRUDER;
 // figures per animal: complete days (at most the last 7) for averages, the last 7 days incl. today for totals
 function sharedStats() {
   const T0 = today0(), oldest = allEvents.length ? allEvents[allEvents.length - 1].t : T0;
@@ -3159,8 +3177,7 @@ function viewNoBoard() {
 function render() {
   const view = document.getElementById('view');
   if (!state) {
-    view.innerHTML = offline ? viewNoBoard() : `<h1>${logo()}OpenCatFeed</h1><section class="card"><div class="muted">${t('Verbinde mit dem Napf …')}</div></section>`;
-    return;
+    view.innerHTML = offline ? viewNoBoard() : `<h1>${logo()}OpenCatFeed</h1><section class="card"><div class="muted">${t('Verbinde mit dem Napf …')}</div></section>`; return;
   }
   // since 3.0: five buttons below (Heute, Verlauf, Einblicke, Tier, Napf), the settings behind the gear at the top.
   // "Alle" (two or more animals) is a switch on "Heute"
@@ -3278,7 +3295,7 @@ async function uploadPhoto(img, pet) {
     if (jpg && jpg.size <= max) break;
   }
   if (!jpg || jpg.size > max) throw new Error('too big');
-  const post = (kind, body) => fetch(`/api/photo?kind=${kind}&pet=${pet}`, { method: 'POST', headers: authHdr(), body }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const post = (kind, body) => ask(`/api/photo?kind=${kind}&pet=${pet}`, { method: 'POST', body, ms: 120000 });
   await post('jpg', jpg);
   mergePet(await post('thumb', thumbBytes(img)));
   return true;
@@ -3298,9 +3315,7 @@ function onPhoto(ev) {
 }
 async function removePhoto(pet) {
   if (demo) { if (pet === 0) store.set('photo', null); return; }
-  const r = await fetch('/api/photo?pet=' + pet, { method: 'DELETE', headers: authHdr() });
-  if (!r.ok) throw new Error(r.status);
-  mergePet(await r.json());
+  mergePet(await ask('/api/photo?pet=' + pet, { method: 'DELETE' }));
 }
 // Name and photo of one animal; pet -1 = a new animal (name and species)
 let profPet = -1, newSpecies = 'cat';
@@ -3335,18 +3350,18 @@ function profileSheet(pet) {
 let migrated = false;
 async function migrateCat() {
   if (migrated || demo || store.get('migrated', false)) return;
-  migrated = true;
-  store.set('migrated', true);
-  const n = store.get('name', null), p = store.get('photo', null);
+  migrated = true; store.set('migrated', true);
+  const n = store.get('name', null), p = store.get('photo', null), moveName = !pets.length && n;
   let a = pets.length === 1 ? pets[0] : null;
   try {
-    if (!pets.length && n) { a = mergePet(await api('/api/cat', { pet: -1, name: n, species: 'cat' })); }
-    if (a && !a.photo && p) {
+    if (moveName) a = mergePet(await api('/api/cat', { pet: -1, name: n, species: 'cat' }));
+    const movePhoto = a && !a.photo && p;
+    if (movePhoto) {
       const img = new Image();
       await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = p; });
       await uploadPhoto(img, a.pet);
     }
-    load();
+    if (moveName || movePhoto) load();   // since 3.12 only when something moved: one load less at every start
   } catch (e) { }
 }
 
@@ -3404,16 +3419,14 @@ document.addEventListener('click', ev => {
     (withDiary ? healthPost('/api/diary', { pet: p.pet, kind: 'med', t: ts, cat: cutBytes(m.name, 23), text: '', dose: cutBytes(m.dose || '', 15) }, t('✓ {name} eingetragen', { name: m.name }))
       : healthPost('/api/meds/given', { pet: p.pet, t: ts }, t('✓ {name} gegeben', { name: m.name }))).then(r => {
       if (demo && r) { const h = hOf(p); h.diary.entries.unshift({ id: Date.now(), t: Date.now() / 1000, pet: p.pet, kind: 'med', cat: m.name, text: '', dose: m.dose, photo: false }); h.meds.due = false; }
-      loadHealth(true).then(render); });
-    return;
+      loadHealth(true).then(render); }); return;
   }
   if (d.diarydel !== undefined) {
     if (!confirmTap('ddel' + d.diarydel, el, t('Nochmal tippen: dieser Eintrag wird gelöscht'))) return;
     const p = tierPet();
     healthPost('/api/diary/delete', { id: +d.diarydel }, t('✓ Eintrag gelöscht')).then(r => {
       if (demo && r) hOf(p).diary.entries = hOf(p).diary.entries.filter(x => x.id !== +d.diarydel);
-      loadHealth(true).then(render); });
-    return;
+      loadHealth(true).then(render); }); return;
   }
   if (d.fmode) { foodMode = d.fmode;
     document.querySelectorAll('[data-fmode]').forEach(b => { b.classList.toggle('on', b.dataset.fmode === foodMode); b.setAttribute('aria-pressed', b.dataset.fmode === foodMode); });
@@ -3443,8 +3456,7 @@ document.addEventListener('click', ev => {
   if (d.fillon !== undefined) { const f = fillOf(+d.fillon); saveFill(+d.fillon, { on: !(f && f.on) }); return; }
   if (d.step) {
     editVal = Math.max(0, Math.min(TARGET_MAX, editVal + +d.step));
-    document.getElementById('tval').textContent = editVal ? editVal + ' g' : t('kein Ziel');
-    return;
+    document.getElementById('tval').textContent = editVal ? editVal + ' g' : t('kein Ziel'); return;
   }
   if (d.toggle) {
     saveSetting({ [d.toggle]: !settings[d.toggle] }).then(() => { if (tab === 'feeder' || tab === 'settings' || tab === 'tier' || d.toggle === 'kcal_on') load(); });
@@ -3466,10 +3478,11 @@ document.addEventListener('click', ev => {
       sheet(`<h3>${t('Schnellaktionen')}</h3>
         <button class="btn" data-act="quick-tare">${t('Waage auf null')}</button>
         <button class="btn warm" data-act="quick-target">${t('Zielgewicht ändern')}</button>
-        <button class="btn ghost" data-act="close">${t('Abbrechen')}</button>`);
-      break;
-    case 'quick-tare': closeSheet(); tab = 'feeder'; render(); doTare(); break;
-    case 'quick-target': closeSheet(); tab = 'feeder'; render(); document.querySelector('.stepper').scrollIntoView({ behavior: 'smooth', block: 'center' }); break;
+        <button class="btn ghost" data-act="close">${t('Abbrechen')}</button>`); break;
+    case 'quick-tare': closeSheet(); tab = 'feeder'; store.set('tab', tab); render(); doTare(); break;
+    case 'quick-target': { closeSheet(); tab = 'feeder'; store.set('tab', tab); render(); load();
+      const to = document.querySelector('.stepper') || document.getElementById('zg');   // with the fill target there is no stepper
+      if (to) to.scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
     case 'close': closeSheet(); break;
     case 'tare': doTare(); break;
     case 'target': doTarget(); break;
@@ -3481,8 +3494,7 @@ document.addEventListener('click', ev => {
       const p = tierPet(), h = hOf(p), last = h.diary.entries[h.diary.entries.length - 1];
       if (demo || !last) break;
       api(`/api/diary?pet=${p.pet}&before=${last.id}&limit=20`).then(r => { h.diary.entries = h.diary.entries.concat(r.entries || []); h.diary.more = r.more; render(); })
-        .catch(() => toast(t('Laden fehlgeschlagen')));
-      break;
+        .catch(() => toast(t('Laden fehlgeschlagen'))); break;
     }
     case 'extras-save': {
       const p = tierPet(), rows = [];
@@ -3493,8 +3505,7 @@ document.addEventListener('click', ev => {
         if (!(amount > 0 && amount <= 6500)) { toast(t('„{name}“: Menge fehlt', { name })); return; }
         rows.push({ name: cutBytes(name, 23), amount: Math.round(amount * 10) / 10, unit: v('unit'), note: cutBytes(cleanText(v('note')), 31) });
       }
-      healthPost('/api/extras?pet=' + p.pet, { extras: rows }, t('✓ Zusätze gespeichert')).then(r => { if (r) { if (demo) hOf(p).extras = rows; closeSheet(); loadHealth(true).then(render); } });
-      break;
+      healthPost('/api/extras?pet=' + p.pet, { extras: rows }, t('✓ Zusätze gespeichert')).then(r => { if (r) { if (demo) hOf(p).extras = rows; closeSheet(); loadHealth(true).then(render); } }); break;
     }
     case 'med-more': { const f = document.querySelector('fieldset.medplan[hidden]'); if (f) { f.hidden = false; f.querySelector('input').focus(); }
       if (!document.querySelector('fieldset.medplan[hidden]')) el.hidden = true; break; }
@@ -3510,8 +3521,7 @@ document.addEventListener('click', ev => {
         rows.push({ name: cutBytes(name, 23), dose: cutBytes(cleanText(v('dose')), 15), times, every_days: +v('every') || 1, active: !!old.active, on_demand: !!old.on_demand,
           start: old.start || isoDay(), end: v('end') || null });
       }
-      healthPost('/api/meds?pet=' + p.pet, { meds: rows }, t('✓ Pläne gespeichert')).then(r => { if (r) { if (demo) hOf(p).meds.meds = rows; closeSheet(); loadHealth(true).then(render); } });
-      break;
+      healthPost('/api/meds?pet=' + p.pet, { meds: rows }, t('✓ Pläne gespeichert')).then(r => { if (r) { if (demo) hOf(p).meds.meds = rows; closeSheet(); loadHealth(true).then(render); } }); break;
     }
     case 'diary-save': {
       const p = tierPet(), text = cutBytes(cleanText(document.getElementById('dtext').value), 239), tv = document.getElementById('dtime').value;
@@ -3522,12 +3532,10 @@ document.addEventListener('click', ev => {
       api('/api/diary', { pet: p.pet, kind: 'obs', t: ts, cat: cutBytes(diaryCat, 23), text }).then(async e => {
         if (file) {
           try { const blob = await shrinkJpeg(file);
-            const r = await fetch('/api/diary/photo?id=' + e.id, { method: 'POST', headers: authHdr(), body: blob });
-            if (!r.ok) throw 0; } catch (x) { toast(t('Eintrag gespeichert, Foto nicht')); }
+            await ask('/api/diary/photo?id=' + e.id, { method: 'POST', body: blob, ms: 120000 }); } catch (x) { toast(t('Eintrag gespeichert, Foto nicht')); }
         }
         toast(t('✓ Notiert')); closeSheet(); await loadHealth(true); render();
-      }).catch(e => { el.disabled = false; toast(/^\d+$/.test(e.message) ? t(t('Speichern fehlgeschlagen')) : t('Abgelehnt: {e}', { e: e.message })); });
-      break;
+      }).catch(e => { el.disabled = false; toast(/^\d+$/.test(e.message) ? t(t('Speichern fehlgeschlagen')) : t('Abgelehnt: {e}', { e: e.message })); }); break;
     }
     case 'settings':
       if (tab === 'settings') { tab = backTab; } else { backTab = tab; tab = 'settings'; }
@@ -3538,37 +3546,32 @@ document.addEventListener('click', ev => {
       if (demo) { toast(t('Im Demo-Modus nicht möglich')); break; }
       el.disabled = true; el.textContent = t('Formatiere …');
       api('/api/storage/format', { confirm: 'FORMATIEREN' }).then(r => { toast(r.ok ? t('✓ SD-Karte formatiert (OPENCATFEED)') : t('Formatieren fehlgeschlagen: {e}', { e: r.error || '' })); load(); })
-        .catch(() => { toast(t('Formatieren fehlgeschlagen')); load(); });
-      break;
+        .catch(() => { toast(t('Formatieren fehlgeschlagen')); load(); }); break;
     }
     case 'chips': {
       if (tab !== 'settings') backTab = tab;
       tab = 'settings'; store.set('tab', tab); render(); load();
       const c = document.getElementById('chips');
-      if (c) c.scrollIntoView({ block: 'start' });
-      break;
+      if (c) c.scrollIntoView({ block: 'start' }); break;
     }
     case 'food-setup': {
       const fp = petsAt()[0];   // the animal of this feeder: its page has the food lists
       if (fp) { curPet = fp.pet; store.set('pet', curPet); }
       tab = 'tier'; tierEdit = true; store.set('tab', tab); render(); load();   // food lists sit on the edit page
       const f = document.getElementById('futter' + (curDev ? curDev : ''));
-      if (f) f.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
-      break;
+      if (f) f.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); break;
     }
     case 'food-own': {
       const o = sortForm();
       if (!o) break;
       saveSort(o).then(s => { sortEdit = null;
         return saveFood(o.name, o.kcal, s ? sortExtra(s) : { p: o.p, f: o.f, fi: o.fi, a: o.a, m: o.m }).then(() => {
-          if (!s) toast(sorts.length >= SORTS_MAX ? t('Eingefüllt, aber nicht gespeichert: „Meine Sorten“ ist voll ({n} Plätze)', { n: SORTS_MAX }) : t('Eingefüllt, aber nicht gespeichert')); }); });
-      break;
+          if (!s) toast(sorts.length >= SORTS_MAX ? t('Eingefüllt, aber nicht gespeichert: „Meine Sorten“ ist voll ({n} Plätze)', { n: SORTS_MAX }) : t('Eingefüllt, aber nicht gespeichert')); }); }); break;
     }
     case 'sort-only': {
       const o = sortForm();
       if (!o) break;
-      saveSort(o).then(s => { if (s) { toast(t('✓ {name} gespeichert', { name: o.name })); sortEdit = null; mixRows = []; refreshFoodBody(); } else toast(sorts.length >= SORTS_MAX ? t('„Meine Sorten“ ist voll ({n} Plätze)', { n: SORTS_MAX }) : t('Speichern fehlgeschlagen')); });
-      break;
+      saveSort(o).then(s => { if (s) { toast(t('✓ {name} gespeichert', { name: o.name })); sortEdit = null; mixRows = []; refreshFoodBody(); } else toast(sorts.length >= SORTS_MAX ? t('„Meine Sorten“ ist voll ({n} Plätze)', { n: SORTS_MAX }) : t('Speichern fehlgeschlagen')); }); break;
     }
     case 'food-mix': {
       const m = mixCalc();
@@ -3578,13 +3581,11 @@ document.addEventListener('click', ev => {
     case 'pair':
       if (demo) { toast(t('Im Demo-Modus nicht möglich')); break; }
       api('/api/pair', { seconds: 120 }).then(r => { state.pairing = r.pairing; toast(t('Jetzt am Napf die Connect-Taste drücken')); render(); })
-        .catch(() => toast(t('Senden fehlgeschlagen')));
-      break;
+        .catch(() => toast(t('Senden fehlgeschlagen'))); break;
     case 'forget': {
       const fd = d.fdev !== undefined ? +d.fdev : curDev;
       if (!confirmTap('forget' + fd, el, t('Nochmal tippen: Napf {n} wird entkoppelt (Tiere und Verlauf bleiben)', { n: fd + 1 }))) break;
-      api('/api/forget', { dev: fd }).then(() => { toast(t('✓ Napf entkoppelt')); load(); }).catch(() => toast(t('Senden fehlgeschlagen')));
-      break;
+      api('/api/forget', { dev: fd }).then(() => { toast(t('✓ Napf entkoppelt')); load(); }).catch(() => toast(t('Senden fehlgeschlagen'))); break;
     }
     case 'profile': {   // tile on the home page: the first animal at this feeder; a pet card: that animal
       const p = d.p !== undefined ? +d.p : (petsAt()[0] || { pet: -1 }).pet;
@@ -3603,13 +3604,12 @@ document.addEventListener('click', ev => {
       }).catch(e => toast(/^\d+$/.test(e.message) ? t('Senden fehlgeschlagen') : e.message));
       break; }
     case 'learn': case 'learn-stop':
-      api('/api/learn', { seconds: d.act === 'learn' ? 60 : 0 }).then(r => { learnRem = r.remaining || 0; if (learnRem && !learnTimer) learnPoll(); render(); })
-        .catch(e => toast(/^\d+$/.test(e.message) ? t('Senden fehlgeschlagen') : e.message));
-      break;
+      api('/api/learn', { seconds: d.act === 'learn' ? 60 : 0 }).then(r => {
+        learnRem = r.remaining || 0; if (!learnRem) { clearTimeout(learnTimer); learnTimer = null; } else if (!learnTimer) learnPoll(); render(); })
+        .catch(e => toast(/^\d+$/.test(e.message) ? t('Senden fehlgeschlagen') : e.message)); break;
     case 'wifi-reset':
       if (!confirmTap('wifi-reset', el, t('Nochmal tippen: Einrichtungs-WLAN starten'))) break;
-      api('/api/wifi/reset', {}).then(() => toast(t('Napf-Hub startet das Einrichtungs-WLAN'))).catch(() => toast(t('Senden fehlgeschlagen')));
-      break;
+      api('/api/wifi/reset', {}).then(() => toast(t('Napf-Hub startet das Einrichtungs-WLAN'))).catch(() => toast(t('Senden fehlgeschlagen'))); break;
     case 'body': bodySheet(+d.p); break;
     case 'goal-auto': { const a = petById(+d.p); if (a) savePet(+d.p, { goal_set: a.goal_set ? 0 : (petGoal(a) || 200) }); break; }
     case 'pet-del': {
@@ -3625,8 +3625,7 @@ document.addEventListener('click', ev => {
       savePet(profPet, { name: v }); closeSheet(); break;
     }
     case 'photo-del':
-      removePhoto(profPet).then(() => toast(t('✓ Foto entfernt'))).catch(() => toast(t('Senden fehlgeschlagen'))).then(() => { closeSheet(); render(); });
-      break;
+      removePhoto(profPet).then(() => toast(t('✓ Foto entfernt'))).catch(() => toast(t('Senden fehlgeschlagen'))).then(() => { closeSheet(); render(); }); break;
     case 'theme': {
       const order = ['auto', 'light', 'dark'], cur = store.get('theme', 'auto');
       store.set('theme', order[(order.indexOf(cur) + 1) % 3]); applyTheme(); pawBg(); render(); break;
@@ -3669,8 +3668,7 @@ document.addEventListener('change', ev => {
   const el = ev.target, k = el.dataset && el.dataset.set;
   if (el.dataset && el.dataset.fillcan !== undefined) {
     const v = Math.round(+el.value);
-    if (v >= 20 && v <= 500) saveFill(+el.dataset.fillcan, { can_g: v }); else toast(t('Dose: 20 bis 500 g'));
-    return;
+    if (v >= 20 && v <= 500) saveFill(+el.dataset.fillcan, { can_g: v }); else toast(t('Dose: 20 bis 500 g')); return;
   }
   if (el.dataset && el.dataset.pet) {   // animal profile (data-p = animal)
     const num = parseFloat((el.value || '').replace(',', '.')), p = +el.dataset.p;
@@ -3704,6 +3702,7 @@ pawBg();
 render();   // since 3.4.2: something on screen right away, never a white page while the board answers
 load();
 setInterval(load, 10000);
+document.addEventListener('visibilitychange', load);   // since 3.12: hidden no polling (load() skips), visible at once
 </script>
 </body>
 </html>
