@@ -1049,7 +1049,27 @@ const I18N = {
     'Trockenfutter Huhn': 'Dry food chicken',
     'Pastete Rind': 'Beef pâté',
     'Trockenfutter Lamm': 'Dry food lamb',
-    'Taurin': 'Taurine'
+    'Taurin': 'Taurine',
+    'auffällig': 'implausible',
+    'verworfen': 'discarded',
+    'zählt nicht. Zum Ändern die Kurve antippen.': 'does not count. Tap the chart to change it.',
+    '(zählt nicht)': '(does not count)',
+    'weicht stark von den Vortagen ab': 'far off the days before',
+    '{p} % über dem Wert der Vortage': '{p} % above the days before',
+    '{p} % unter dem Wert der Vortage': '{p} % below the days before',
+    'verworfen – zählt nicht': 'discarded – does not count',
+    'von dir bestätigt – zählt': 'confirmed by you – counts',
+    'auffällig: {d} – zählt trotzdem, die automatische Prüfung ist aus': 'implausible: {d} – counts anyway, the automatic check is off',
+    'auffällig: {d} – zählt nicht': 'implausible: {d} – does not count',
+    'zählt': 'counts',
+    'Wieder zählen': 'Count again',
+    'Wieder automatisch prüfen': 'Check automatically again',
+    'Wert verwerfen': 'Discard value',
+    'Trotzdem zählen': 'Count anyway',
+    'Tag davor': 'Day before',
+    'Tag danach': 'Day after',
+    'Ausreißer beim Gewicht automatisch aussortieren': 'Sort out weight outliers automatically',
+    'Klo-Werte, die mehr als 5 % von den Vortagen abweichen, zählen erst, wenn du sie bestätigst. Gilt für alle Tiere.': 'Litter box values more than 5 % off the days before only count once you confirm them. Applies to all animals.'
   }
 };
 let LANG = 'de', LOC = 'de-DE';
@@ -2179,6 +2199,9 @@ let curPet = store.get('pet', 0);
 const isoDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const tierPet = () => petById(curPet) || pets[0];
 let health = {};                       // animal -> {extras, meds, litter, diary, v}
+let wCheck = null;                     // board 1.14.0: automatic check of box weights (null: older board, no switch)
+const wCounts = d => d.weight_g > 0 && d.counts !== false;   // the weight counts (curve, trend, profile); older boards: all
+const litIn = r => { if ('check' in r) wCheck = r.check; return r.days || []; };
 const UNITS = ['g', 'mg', 'µg', 'ml', 'Stück', 'Tropfen', 'IE'];
 const ADD_UNITS = ['mg/kg', 'IE/kg', 'µg/kg', 'g/kg', '%'];
 // the diary kinds, food guide values, units and activity factors stay German in the code and on the board (data);
@@ -2200,13 +2223,15 @@ async function loadHealth(force) {
   if (force || h.v !== state.v) {
     try { h.extras = (await api('/api/extras' + q)).extras || []; } catch (e) { okAll = false; }
     try { h.meds = await api('/api/meds' + q); } catch (e) { okAll = false; }
-    try { h.litter = (await api('/api/litter' + q)).days || []; } catch (e) { okAll = false; }
+    try { h.litter = litIn(await api('/api/litter' + q)); } catch (e) { okAll = false; }
   }
   try { h.diary = await api('/api/diary' + q + '&limit=20'); } catch (e) { okAll = false; h.diary = h.diary || { ready: false, entries: [] }; }
   // a card inserted later (mounted within a minute) or a failed request: ask again at the next refresh
   h.v = okAll && h.diary.ready ? state.v : undefined;
   if (okAll && !h.diary.ready) h.v = state.v, h.diaryRetry = true;
 }
+// demo: a mark ('off', 'ok', 'auto') or, without one, the counts after the check switch (like the board)
+const demoMark = (d, m) => { if (m) d.flag = m === 'auto' ? d.auto || '' : m; d.counts = d.flag !== 'off' && !(d.flag === 'sus' && wCheck); };
 function demoHealth(p, h) {
   const now = Date.now() / 1000, day = d => isoDay(new Date((now - d * 86400) * 1000));
   const base = speciesOf(p) === 'dog' ? 18000 : 4800;
@@ -2214,7 +2239,9 @@ function demoHealth(p, h) {
   h.extras = speciesOf(p) === 'dog' ? [] : [{ name: t('Gelenkpulver'), amount: 1, unit: 'g', note: t('Grünlippmuschel') }];
   h.meds = { med_on: true, next: Math.floor(now / 3600 + 3) * 3600, due: false,
     meds: speciesOf(p) === 'dog' ? [] : [{ name: t('Schmerzmittel'), dose: '0,5 ml', times: ['08:00'], every_days: 1, active: true, start: day(20), end: null }] };
-  h.litter = Array.from({ length: 21 }, (_, i) => ({ day: day(i), weight_g: base - i * 6 + (i % 3) * 20, visits: 3 + (i % 3), urine: 2 + (i % 2), feces: 1, secs: 240, src: 1 }));
+  h.litter = Array.from({ length: 21 }, (_, i) => ({ day: day(i), weight_g: i === 4 ? Math.round(base * 1.08) : base - i * 6 + (i % 3) * 20, visits: 3 + (i % 3), urine: 2 + (i % 2), feces: 1, secs: 240, src: 1, auto: i === 4 ? 'sus' : '' }));
+  if (wCheck === null) wCheck = true;
+  h.litter.forEach(d => demoMark(d, 'auto'));
   h.diary = { ready: true, more: false, entries: [
     { id: 3, t: now - 3600 * 5, pet: p.pet, kind: 'med', cat: t('Schmerzmittel'), text: '', dose: '0,5 ml', photo: false },
     { id: 2, t: now - 86400 * 2, pet: p.pet, kind: 'obs', cat: 'Humpeln', text: t('Nach dem Aufstehen ein paar Schritte steif, dann wieder gut.'), dose: '', photo: false },
@@ -2254,7 +2281,7 @@ function petFacts(p) {
 function tierHead(p) {
   const n = p.pet, f = petFacts(p), w = p.weight_g, id = p.ideal_g || 0, judged = p.bcs || p.fat_pct != null;
   const at = devs.filter(d => (d.pets || []).includes(n)).map(d => t('Napf {n}', { n: d.dev + 1 }));
-  const lit = hOf(p).litter || [], today = lit.find(d => d.day === isoDay()), lastW = lit.find(d => d.weight_g > 0);
+  const lit = hOf(p).litter || [], today = lit.find(d => d.day === isoDay()), lastW = lit.find(wCounts);
   const diff = w && id ? Math.round((w - id) * 100 / id) : 0;
   const tile = (label, val, sub, extra = '') => `<div class="ptile" ${extra}><span>${label}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
   const conds = (p.conditions || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -2316,30 +2343,38 @@ function weightTrend(pts) {
   const b = sxx ? sxy / sxx : 0;
   return { b, a: my - b * mx, mean: my };
 }
+// since 3.13 (board 1.14.0): only weights that count make the line, the trend and the verdict; the others are hollow rings
+// (implausible: --bad, discarded: --muted with a slash). Tapping the chart opens the nearest weight day (weightSheet).
+const wRing = (cx, cy, off) => `<circle cx="${cx}" cy="${cy}" r="4.5" fill="none" stroke="var(--${off ? 'muted' : 'bad'})" stroke-width="2"/>`
+  + (off ? `<line x1="${cx - 3.2}" y1="${cy + 3.2}" x2="${cx + 3.2}" y2="${cy - 3.2}" stroke="var(--muted)" stroke-width="2"/>` : '');
+const ringIcon = off => `<svg width="14" height="14" viewBox="-7 -7 14 14" style="vertical-align:-2px" aria-hidden="true">${wRing(0, 0, off)}</svg>`;
 function weightLane(p, days) {
   const idx = new Map(days.map((d, i) => [d, i]));
-  const pts = (hOf(p).litter || []).filter(d => d.weight_g > 0 && idx.has(d.day))
-    .map(d => ({ i: idx.get(d.day), w: d.weight_g, day: d.day, hand: !!(d.src & 2) })).sort((a, b) => a.i - b.i);
-  if (!pts.length) return { svg: `<div class="muted">${t('Kein Gewicht in diesem Zeitraum. Es kommt vom Katzenklo oder von Hand (Bearbeiten).')}</div>`, tr: null, pts };
-  const id = p.ideal_g || 0, ws = pts.map(q => q.w), tr = weightTrend(pts);
+  const all = (hOf(p).litter || []).filter(d => d.weight_g > 0 && idx.has(d.day))
+    .map(d => ({ i: idx.get(d.day), w: d.weight_g, day: d.day, hand: !!(d.src & 2), c: wCounts(d), f: d.flag || '' })).sort((a, b) => a.i - b.i);
+  const pts = all.filter(q => q.c);
+  if (!all.length) return { svg: `<div class="muted">${t('Kein Gewicht in diesem Zeitraum. Es kommt vom Katzenklo oder von Hand (Bearbeiten).')}</div>`, tr: null, pts, all };
+  const id = p.ideal_g || 0, ws = (pts.length ? pts : all).map(q => q.w), tr = weightTrend(pts);
   let lo = Math.min(...ws), hi = Math.max(...ws);
+  const lo0 = lo, hi0 = hi;   // a value that does not count widens the range only within 15 %; further out it sits on the edge
+  all.forEach(q => { if (!q.c && q.w >= lo0 * .85 && q.w <= hi0 * 1.15) { lo = Math.min(lo, q.w); hi = Math.max(hi, q.w); } });
   if (id && id > lo * .8 && id < hi * 1.25) { lo = Math.min(lo, id); hi = Math.max(hi, id); }
   const span = Math.max(300, hi - lo); lo -= span * .12; hi += span * .12;
   const H = 170, top = 10, bot = 16, ph = H - top - bot, { x } = laneX(days.length), y = w => top + ph - (w - lo) * ph / (hi - lo);
-  let s = `<svg class="chart" style="height:${H}px" viewBox="0 0 ${HW} ${H}" role="img" aria-label="${t('Gewicht')}">`;
+  const yc = w => Math.max(top, Math.min(top + ph, y(w)));
+  let s = `<svg class="chart" style="height:${H}px;cursor:pointer" viewBox="0 0 ${HW} ${H}" role="img" aria-label="${t('Gewicht')}" data-act="wpick" data-p="${p.pet}">`;
   const grid = [lo + span * .12, (lo + hi) / 2, hi - span * .12].map(v => [v, y(v)]);
   s += hGrid(grid);
   if (id && id > lo && id < hi) s += `<line x1="${HPL}" x2="${HW - HPR}" y1="${y(id)}" y2="${y(id)}" stroke="var(--ok)" stroke-dasharray="5 4"/><text x="${HW - HPR}" y="${y(id) - 4}" font-size="10" fill="var(--ok)" text-anchor="end">${t('ideal {w}', { w: kgStr(id) })}</text>`;
   if (pts.length > 1) s += `<polyline points="${pts.map(q => x(q.i) + ',' + y(q.w)).join(' ')}" fill="none" stroke="var(--line)" stroke-width="1.5"/>`;
   if (tr) { const i0 = pts[0].i, i1 = pts[pts.length - 1].i;
     s += `<line x1="${x(i0)}" y1="${y(tr.a + tr.b * i0)}" x2="${x(i1)}" y2="${y(tr.a + tr.b * i1)}" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" opacity=".85"/>`; }
-  pts.forEach(q => {
-    const txt = `${dayStr(q.day)}: ${kgStr(q.w)} (${q.hand ? t('von Hand') : t('Katzenklo')})`;
-    s += tipG(txt, `<circle cx="${x(q.i)}" cy="${y(q.w)}" r="11" fill="transparent"/>` + (q.hand
-      ? `<rect x="${x(q.i) - 4}" y="${y(q.w) - 4}" width="8" height="8" rx="1.5" fill="var(--right)"/>`
-      : `<circle cx="${x(q.i)}" cy="${y(q.w)}" r="3.5" fill="var(--left)"/>`));
+  all.forEach(q => {
+    const cx = x(q.i), cy = yc(q.w);
+    s += `<g data-wday="${esc(q.day)}" data-x="${cx}" data-flag="${esc(q.f)}" data-counts="${q.c ? 1 : 0}"><title>${esc(dayStr(q.day))}: ${kgStr(q.w)}</title>${!q.c ? wRing(cx, cy, q.f === 'off') : q.hand
+      ? `<rect x="${cx - 4}" y="${cy - 4}" width="8" height="8" rx="1.5" fill="var(--right)"/>` : `<circle cx="${cx}" cy="${cy}" r="3.5" fill="var(--left)"/>`}</g>`;
   });
-  return { svg: s + hLabels(grid, kg1) + dayTicks(days, H) + '</svg>', tr, pts };
+  return { svg: s + hLabels(grid, kg1) + dayTicks(days, H) + '</svg>', tr, pts, all };
 }
 // verdict of the trend: [pill class, text, extra line]
 function trendVerdict(p, tr, last) {
@@ -2353,6 +2388,45 @@ function trendVerdict(p, tr, last) {
   if (pct <= -1) return ['bad', t('{name} nimmt ab, ohne es zu müssen – im Auge behalten', { name }), ''];
   if (pct >= 1) return ['warm', t('{name} nimmt zu', { name }), ''];
   return ['ok', t('Gewicht stabil'), ''];
+}
+// % off the median of up to 7 earlier weights (not discarded) of the 14 days before, like the board's check; null with fewer than 3
+function wDev(lit, d) {
+  const v = lit.filter(x => x.day < d.day && x.weight_g > 0 && x.flag !== 'off' && Date.parse(d.day) - Date.parse(x.day) <= 14 * 864e5)
+    .slice(0, 7).map(x => x.weight_g).sort((a, b) => a - b), k = v.length;
+  if (k < 3) return null;
+  const med = k & 1 ? v[k >> 1] : Math.floor((v[k / 2 - 1] + v[k / 2]) / 2);
+  return (d.weight_g - med) * 100 / med;
+}
+// one weight day: value, source, status in words, the marks that fit, and the neighbouring days (no aiming at small points)
+function weightSheet(pet, day) {
+  const p = petById(pet), lit = p ? (hOf(p).litter || []).filter(x => x.weight_g > 0) : [], k = lit.findIndex(x => x.day === day), d = lit[k];
+  if (!d) return;
+  const f = d.flag || '', c = wCounts(d), dv = wDev(lit, d), r = dv === null ? '' : num1(Math.ceil(Math.abs(dv) * 10) / 10);   // up: 5.02 % must not read "5 %"
+  const how = !r ? t('weicht stark von den Vortagen ab') : dv > 0 ? t('{p} % über dem Wert der Vortage', { p: r }) : t('{p} % unter dem Wert der Vortage', { p: r });
+  const st = f === 'off' ? t('verworfen – zählt nicht') : f === 'ok' ? t('von dir bestätigt – zählt')
+    : f === 'sus' ? (c ? t('auffällig: {d} – zählt trotzdem, die automatische Prüfung ist aus', { d: how }) : t('auffällig: {d} – zählt nicht', { d: how })) : t('zählt');
+  const b = (m, l, cls = 'ghost') => `<button class="btn ${cls}" data-wmark="${m}" data-p="${pet}" data-day="${esc(day)}">${l}</button>`;
+  const nav = (x, l, back) => x ? `<button class="btn ghost slim" data-wnav="${esc(x.day)}" data-p="${pet}" aria-label="${l}: ${esc(dayStr(x.day))}">${back ? '‹ ' + dayStr(x.day) : dayStr(x.day) + ' ›'}</button>` : '<span></span>';
+  sheet(`<h3>${t('Gewicht')}</h3><div><b>${dayStr(day)}: ${kgStr(d.weight_g)}</b> (${d.src & 2 ? t('von Hand') : t('Katzenklo')}) – ${st}</div>
+    ${wCheck === null ? '' : f === 'off' ? (wCheck && !(d.src & 2) && dv !== null && Math.abs(dv) > 5   // discarded and implausible: "auto" alone would not count it
+      ? b('ok', t('Trotzdem zählen'), '') + b('auto', t('Wieder automatisch prüfen')) : b('auto', t('Wieder zählen'), '')) : f === 'ok' ? b('auto', t('Wieder automatisch prüfen'), '') + b('off', t('Wert verwerfen'))
+      : f === 'sus' && !c ? b('ok', t('Trotzdem zählen'), '') + b('off', t('Wert verwerfen')) : b('off', t('Wert verwerfen'))}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${nav(lit[k + 1], t('Tag davor'), true)}${nav(lit[k - 1], t('Tag danach'))}</div>
+    <button class="btn ghost" data-act="close">${t('Schließen')}</button>`);
+}
+async function weightMark(pet, day, mark) {
+  const p = petById(pet), h = p && hOf(p), d = h && (h.litter || []).find(x => x.day === day);
+  const r = d && await healthPost('/api/weight/mark', { pet, day, mark }, t('✓ Gespeichert'));
+  if (!r) return;
+  if (demo) demoMark(d, mark); else h.litter = litIn(r);
+  closeSheet(); render(); if (!demo) load();   // the board moved the profile weight too (state.v)
+}
+async function weightCheck() {
+  const was = wCheck; wCheck = !was; render();
+  const r = await healthPost('/api/weight/check', { on: wCheck }, t('✓ Gespeichert'));
+  if (!r) wCheck = was; else if (demo) pets.forEach(a => (hOf(a).litter || []).forEach(x => demoMark(x)));
+  else { wCheck = r.check; pets.forEach(a => { const h = hOf(a); h.v = h.litV = undefined; }); }   // counts change on all days
+  render(); if (!demo) load();
 }
 // calories per day of one animal from the meals of all feeders: [{k, g, unk, n}] per day, null before the first record
 function kcalDays(p, days) {
@@ -2392,7 +2466,9 @@ function viewHistory(p) {
     html += `<div class="kv"><span>${t('Trend')}</span><b>${t('{g} g pro Woche ({p} %)', { g: sign(Math.round(wk)), p: sign(Math.round(pct * 10) / 10) })}</b></div>
     <div class="verdict"><span class="pill ${c}">${tx}</span></div>${extra ? `<div class="muted" style="margin-top:6px">${extra}</div>` : ''}`;
   } else if (W.pts.length) html += `<div class="muted">${t('Für einen Trend braucht es mindestens 3 Werte über eine Woche.')}</div>`;
-  if (W.pts.length) html += `<div class="legend"><span><i style="background:var(--left);border-radius:50%"></i>${t('Katzenklo')}</span><span><i style="background:var(--right)"></i>${t('von Hand')}</span><span><i style="background:var(--accent);height:4px;vertical-align:3px"></i>${t('Trend')}</span></div>
+  const odd = W.all.filter(q => !q.c);
+  if (W.all.length) html += `<div class="legend"><span><i style="background:var(--left);border-radius:50%"></i>${t('Katzenklo')}</span><span><i style="background:var(--right)"></i>${t('von Hand')}</span><span><i style="background:var(--accent);height:4px;vertical-align:3px"></i>${t('Trend')}</span></div>
+    ${odd.length ? `<div class="muted" style="margin-top:6px">${odd.some(q => q.f !== 'off') ? ringIcon(false) + ' ' + t('auffällig') + ' ' : ''}${odd.some(q => q.f === 'off') ? ringIcon(true) + ' ' + t('verworfen') + ' ' : ''}– ${t('zählt nicht. Zum Ändern die Kurve antippen.')}</div>` : ''}
     <div class="muted" style="margin-top:6px">${t('Das Klo wiegt mit: Einzelwerte schwanken um einige 100 g. Aussagekräftig ist der Trend.')}</div>`;
   if (kcalOn()) {
     // average and "on target" over finished days only: today is not over yet
@@ -2424,7 +2500,7 @@ async function loadLitter() {
   for (const p of pets) {
     const h = hOf(p);
     if (h.litV === state.v) continue;
-    try { h.litter = (await api('/api/litter?pet=' + p.pet)).days || []; h.litV = state.v; } catch (e) { }
+    try { h.litter = litIn(await api('/api/litter?pet=' + p.pet)); h.litV = state.v; } catch (e) { }
   }
 }
 // litter visits of the animals at the shown feeder (all animals without that information) on one day
@@ -2465,11 +2541,12 @@ function viewTierEdit(p) {
   <h2>${t('Gewicht und Körper')}</h2>
   <section class="card">
     ${sw(t('Gewicht automatisch vom Katzenklo'), wauto, `data-prof="weight_auto" data-p="${n}"`, wauto ? t('Jeder Klo-Besuch mit Gewicht übernimmt den Wert (Sprünge über 20 % nicht).') : t('Nur von Hand.'))}
+    ${wCheck === null ? '' : sw(t('Ausreißer beim Gewicht automatisch aussortieren'), wCheck, 'data-act="wcheck"', t('Klo-Werte, die mehr als 5 % von den Vortagen abweichen, zählen erst, wenn du sie bestätigst. Gilt für alle Tiere.'))}
     <div class="egrid">
       <label class="lab">${t('Gewicht von Hand (kg)')}<input id="wgt" class="field" type="text" inputmode="decimal" data-pet="weight" data-p="${n}" value="${p.weight_g ? (p.weight_g / 1000).toLocaleString(LOC) : ''}" placeholder="${t('z. B. {v}', { v: dog ? '12' : (4.5).toLocaleString(LOC) })}"></label>
       <div class="lab">${t('Körperzustand')}<button class="btn ghost slim" data-act="body" data-p="${n}">${p.bcs || p.fat_pct != null ? `${p.bcs ? p.bcs + '/9' : ''}${p.bcs && p.fat_pct != null ? ' · ' : ''}${p.fat_pct != null ? p.fat_pct.toLocaleString(LOC) + ' % ' + t('Fett@@Anteil') : ''} – ${t('ändern')}` : t('Körper-Check')}</button></div>
     </div>
-    ${sparkline((hOf(p).litter || []).filter(d => d.weight_g > 0).slice(0, 60).reverse().map(d => d.weight_g))}
+    ${sparkline((hOf(p).litter || []).filter(wCounts).slice(0, 60).reverse().map(d => d.weight_g))}
   </section>
   <h2>${t('Kalorien und Futter')}</h2>
   <section class="card">
@@ -2653,7 +2730,7 @@ function viewLitter(p) {
   if (!days.length) return `<h2>${t('Katzenklo')}</h2>
   <section class="card"><div class="muted">${t('Noch keine Werte. Home Assistant kann jeden Klo-Besuch schicken (Gewicht, Dauer, Urin oder Kot) –')}
     ${t('per MQTT an <b>…/tier{n}/klo/set</b>. Dann steht hier, wie oft {name} geht und wie sich das Gewicht entwickelt.', { n: p.pet + 1, name: esc(p.name) })}</div></section>`;
-  const rows = days.slice(0, 14).map(d => `<div class="kv"><span>${dayStr(d.day)}</span><b>${d.visits}×${d.urine || d.feces ? ` (${t('{u} Urin, {f} Kot', { u: d.urine, f: d.feces })})` : ''}${d.weight_g && d.src & 1 ? ' · ' + kgStr(d.weight_g) : ''}</b></div>`).join('');
+  const rows = days.slice(0, 14).map(d => `<div class="kv"><span>${dayStr(d.day)}</span><b>${d.visits}×${d.urine || d.feces ? ` (${t('{u} Urin, {f} Kot', { u: d.urine, f: d.feces })})` : ''}${d.weight_g && d.src & 1 ? ' · ' + kgStr(d.weight_g) + (wCounts(d) ? '' : ' ' + t('(zählt nicht)')) : ''}</b></div>`).join('');
   return `<h2>${t('Katzenklo')}</h2>
   <section class="card" data-litter="${p.pet}">
     ${p.outdoor ? '<div class="muted" style="margin-bottom:8px">' + t('Geht auch draußen aufs Klo: Die Besuche hier sind nicht alle.') + '</div>' : ''}
@@ -3452,6 +3529,14 @@ document.addEventListener('click', ev => {
   if (d.range) { range = +d.range; render(); return; }
   if (d.hrange) { hRange = +d.hrange; store.set('hrange', hRange); render(); return; }
   if (d.act === 'tip') { toast(d.tip, 4000); return; }
+  if (d.act === 'wpick') {   // the whole weight chart is the touch target: the weight day nearest to the tap
+    const at = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(el.getScreenCTM().inverse()).x;
+    const g = [...el.querySelectorAll('[data-wday]')].sort((a, b) => Math.abs(a.dataset.x - at) - Math.abs(b.dataset.x - at))[0];
+    if (g) weightSheet(+d.p, g.dataset.wday); return;
+  }
+  if (d.wnav) { weightSheet(+d.p, d.wnav); return; }
+  if (d.wmark) { weightMark(+d.p, d.day, d.wmark); return; }
+  if (d.act === 'wcheck') { weightCheck(); return; }
   if (d.bowl) { editBowl = d.bowl; editVal = null; render(); return; }
   if (d.fillon !== undefined) { const f = fillOf(+d.fillon); saveFill(+d.fillon, { on: !(f && f.on) }); return; }
   if (d.step) {

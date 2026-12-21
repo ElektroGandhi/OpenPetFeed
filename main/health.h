@@ -66,9 +66,16 @@ typedef struct {
     uint16_t day;                  // days since 2020-01-01 (local)
     uint16_t weight_g;             // lowest body weight of the day (litter box or entered), 0 = none
     uint8_t visits, urine, feces;  // litter visits; urine/feces when the box tells (else 0)
-    uint8_t src;                   // bit 0: weight from the litter box, bit 1: weight entered by hand
+    uint8_t src;                   // HEALTH_SRC_*: where the weight came from and whether it counts
     uint16_t secs;                 // time in the box, sum of the day
 } health_day_t;
+#define HEALTH_SRC_BOX 1    // weight from the litter box
+#define HEALTH_SRC_HAND 2   // weight entered by hand
+#define HEALTH_SRC_OFF 4    // since 1.14.0: discarded by hand - the weight does not count
+#define HEALTH_SRC_OK 8     // since 1.14.0: confirmed by hand - counts although the check finds it implausible
+#define HEALTH_SRC_SUS 16   // never stored, only set in the copies of health_days*(): the automatic check finds the
+                            // box weight implausible (more than 5 % off the median of up to 7 earlier weights of the
+                            // 14 days before that are not discarded, when there are at least 3)
 // one visit: weight 0 = unknown; kind 0 unknown, 1 urine, 2 feces, 3 both. Also appended to the SD card if present.
 // Adds to the record of the local day of t: visits+1, urine/feces by kind, secs summed (counters saturate).
 // Weight of a day: a weight entered by hand (health_weight_manual) wins; the last one entered that day counts.
@@ -85,10 +92,19 @@ bool health_litter_weight(int pet, uint32_t t, uint16_t weight_g);
 bool health_weight_manual(int pet, uint32_t t, uint16_t weight_g);   // weight_g 1..65000
 int health_days(int pet, health_day_t *out, int max);    // newest first
 int health_days_from(int pet, int skip, health_day_t *out, int max);   // newest first, from the skip-th record on
-uint16_t health_last_weight(int pet, uint16_t *day);    // weight of the newest day that has one (0 = none)
+uint16_t health_last_weight(int pet, uint16_t *day);    // weight of the newest day whose weight counts (0 = none)
 // since 1.9.0: the litter box weight of the local day of t for the profile, 0 if that day has none or a weight by hand
 uint16_t health_scale_weight(int pet, uint32_t t);
 uint32_t health_litter_version(void);
+// since 1.14.0 (health_weight.c): a weight counts (curve, trend, profile, Home Assistant) unless discarded, or found
+// implausible while the check is on and not confirmed. The functions above that return a weight only return one
+// that counts. A new box weight on a discarded day starts the day afresh (also over a discarded weight by hand);
+// a changed one drops the confirmation; a weight by hand clears both marks.
+bool health_day_counts(const health_day_t *d);              // d: a copy from health_days*()
+bool health_weight_mark(int pet, int day, uint8_t mark);    // 0 automatic, HEALTH_SRC_OFF or HEALTH_SRC_OK; false:
+                                                            // no weight that day, invalid mark/animal, nvs2 failed
+bool health_weight_check(void);                             // automatic check on (nvs2 "wchk", default on)
+bool health_set_weight_check(bool on);                      // false: nvs2 failed, nothing changed
 
 void health_clear(int pet);   // animal deleted: extras, plans, dose time and litter days go
 

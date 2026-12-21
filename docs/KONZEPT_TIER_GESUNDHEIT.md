@@ -72,9 +72,10 @@ ohne SD-Karte HTTP 409 „Keine SD-Karte“.
 | POST | `/api/extras?pet=N` | `{extras: [...]}` ersetzt die Liste → wie GET |
 | GET | `/api/meds?pet=N` | `{pet, v, med_on, next, due, meds: [{name, dose, times: ["08:00"], every_days, active, start, end}]}` – höchstens 6 Pläne, je 4 Uhrzeiten; `next` nächste Gabe (0 = keine), `due` eine Gabe ist überfällig |
 | POST | `/api/meds?pet=N` | `{meds: [...]}` ersetzt die Pläne → wie GET |
-| GET | `/api/litter?pet=N` | `{pet, v, days: [{day, weight_g, visits, urine, feces, secs, src}]}`, neueste zuerst, höchstens 180; `src`: 1 Klo, 2 von Hand, 3 beides |
+| GET | `/api/litter?pet=N` | `{pet, v, check, days: [{day, weight_g, visits, urine, feces, secs, src, flag, counts}]}`, neueste zuerst, höchstens 180; `src`: 1 Klo, 2 von Hand, 3 beides; seit 1.14.0 `flag`/`counts`/`check` (Ausreißer, `docs/API.md`) |
 | POST | `/api/litter` | ein Klo-Besuch `{pet, t?, weight_g?, secs?, kind?}` (`kind` aus `urine`, `feces`, `both`) → wie GET (dasselbe nimmt MQTT an) |
 | POST | `/api/weight` | `{pet, weight_g, t?}` Gewicht von Hand: Tageswert und Profil (Tagesziel) → wie `GET /api/litter` |
+| POST | `/api/weight/mark`, `/api/weight/check` | seit 1.14.0: Gewicht eines Tages verwerfen/bestätigen, automatische Prüfung an/aus (`docs/API.md`) |
 | GET | `/api/diary?pet=N&before=ID&limit=K` | `{ready, more, entries: [{id, t, pet, kind ("obs"/"med"), cat, text, dose, photo}]}`, neueste zuerst; `pet` weglassen = alle Tiere; ohne Karte `ready: false` |
 | POST | `/api/diary` | `{pet, kind, t?, cat, text, dose?}` → der Eintrag; `kind: "med"` zählt als Gabe für alle Pläne des Tiers (eine Gabe bis 1 h vor der geplanten Zeit zählt mit); ohne SD-Karte: `POST /api/meds/given {pet, t?}` |
 | POST | `/api/diary/delete` | `{id}` → `{ok}` (Foto wird mit gelöscht) |
@@ -85,7 +86,7 @@ ohne SD-Karte HTTP 409 „Keine SD-Karte“.
 
 MQTT je Tier (Gerät „Milow“, Basis `opencatfeed/<id>/tierN`):
 - neu: `binary_sensor` „Medikament fällig“ und `sensor` „Nächste Gabe“ (Zeitstempel), nur mit `med_on`;
-  `sensor` „Gewicht (Klo)“ (g, letzter Tageswert), „Klo-Besuche heute“.
+  `sensor` „Gewicht (Klo)“ (g, neuester Tageswert, der zählt), „Klo-Besuche heute“.
 - Befehl `…/tierN/klo/set` ← JSON wie `POST /api/litter` (ohne `pet`); `weight_kg` wird auch angenommen. MQTT prüft enger
   (Gewicht bis 30 kg, Dauer bis 3600 s, Zeit höchstens 1 h voraus, `kind` nur als Text, retained wird ignoriert).
 

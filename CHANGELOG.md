@@ -3,6 +3,21 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.13.0 – 2026-12-21
+Firmware 1.14.0. **Weight outliers** – a crooked litter box no longer bends the weight curve.
+- **Discard a weight:** tap a point in the weight chart → "Wert verwerfen" (and back with "Wieder zählen"). Stored on
+  the hub (`POST /api/weight/mark`), so the curve, the trend, the profile weight (daily goal) and the Home Assistant
+  sensor "Gewicht (Klo)" all leave it out.
+- **Automatic check (Settings, on by default):** a litter box weight more than 5 % off the median of up to 7 earlier
+  weights of the 14 days before (at least 3) does not count until confirmed ("Trotzdem zählen"). Weights by hand are
+  never flagged; earlier flagged days stay in the median, so a real lasting change gets through after a few days.
+  Before, one wrong reading of 8.2 kg after 7.6 kg went straight into the profile and raised the daily goal.
+- **API:** `GET /api/litter` adds `flag` (`off`/`ok`/`sus`), `counts` and `check`; new `POST /api/weight/mark` and
+  `POST /api/weight/check`. The marks are two spare bits of the stored day, older firmware ignores them.
+- **Less RAM in the MQTT task:** the state no longer copies all 180 litter days (1.8 KB) to find the newest weight.
+- **Code:** `health.c` and `web_health.c` split (`health_weight.c`, `web_fields.c`, `web_weight.c`), the shared test
+  bench in `tools/host_stubs/health/test_board.h`; new `tools/test_weight.sh` replays the real December data.
+
 ## 3.12.0 – 2026-12-20
 Firmware 1.13.6. **Hardening and RAM** – after a review against the project's secure-coding rules (16 reviewers).
 - **Foreign web pages can no longer change the hub (CSRF):** every write request that carries an `Origin` header must

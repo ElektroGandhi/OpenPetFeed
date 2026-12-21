@@ -428,7 +428,7 @@ static int local_day(uint32_t t)
 // changes, once a minute (a planned time passes without any change) and as soon as the planned time is reached.
 typedef struct {
     bool lok, mok, due;
-    uint16_t weight_g;      // newest day with a weight (0 = none)
+    uint16_t weight_g;      // newest weight that counts (0 = none)
     int16_t day;            // local day the visits belong to (-1 = clock not set: no "today")
     uint8_t visits;         // visits on that day
     uint32_t lver, mver, at, next;   // versions read, time of the medication values, next planned dose
@@ -442,21 +442,14 @@ static void health_state(cJSON *j, int pet)
     const int today = today_t ? local_day(today_t) : -1;
     const uint32_t lver = health_litter_version();
     if (!h->lok || h->lver != lver || h->day != today) {
-        health_day_t *d = malloc(HEALTH_DAYS * sizeof *d);   // 1.8 KB, only while reading
-        if (d) {
-            const int n = health_days(pet, d, HEALTH_DAYS);
-            int wday = -1;
-            h->weight_g = 0;
-            h->visits = 0;
-            for (int i = 0; i < n; i++) {
-                if (d[i].weight_g && d[i].day > wday) { wday = d[i].day; h->weight_g = d[i].weight_g; }
-                if (d[i].day == today) h->visits = d[i].visits;
-            }
-            free(d);
-            h->lver = lver;
-            h->day = (int16_t)today;
-            h->lok = true;
-        }
+        health_day_t d[3];   // newest first: today is one of the first three (visits may be stamped up to a day ahead)
+        const int n = health_days(pet, d, 3);
+        h->weight_g = health_last_weight(pet, NULL);   // since 1.14.0 only a weight that counts (no 1.8 KB copy)
+        h->visits = 0;
+        for (int i = 0; i < n; i++) if (d[i].day == today) h->visits = d[i].visits;
+        h->lver = lver;
+        h->day = (int16_t)today;
+        h->lok = true;
     }
     if (h->lok) {
         if (h->weight_g) cJSON_AddNumberToObject(j, "litter_weight_g", h->weight_g);

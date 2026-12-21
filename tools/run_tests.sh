@@ -24,6 +24,7 @@ run "Kalorien (Board = Web-App)"     sh tools/test_kcal.sh
 run "Name/Foto/Chip-Speicher"        sh tools/test_catinfo.sh
 run "Tiere, Futterverlauf, kcal/Tier" sh tools/test_pets.sh
 run "Gesundheit (Klo, Medikamente)" sh tools/test_health.sh
+run "Gewicht (Ausreißer)"          sh tools/test_weight.sh
 run "Tagebuch (SD-Karte)"           sh tools/test_diary.sh
 run "Speicherwächter"               sh tools/test_memwatch.sh
 run "MQTT / Home Assistant"          sh tools/test_mqtt_ha.sh

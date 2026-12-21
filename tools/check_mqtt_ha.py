@@ -177,6 +177,7 @@ check(sv('litter', 'litter_visits_today', 'litter_weight_g') == [(4, 4210)], f'K
 check(steps.get('before_midnight') == [] and sv('midnight', 'litter_visits_today', 'litter_weight_g') == [(0, 4210)],
       f'Mitternacht in Berlin (23:00 UTC): Besuche heute auf 0, Gewicht bleibt {steps.get("before_midnight")} {sv("midnight", "litter_visits_today", "litter_weight_g")}')
 check(sv('noclock', 'litter_visits_today', 'litter_weight_g') == [(None, 4210)], 'Uhr nicht von NTP: kein "heute" (Besuche unbekannt), Gewicht bleibt')
+check(sv('discarded', 'litter_weight_g') == [(4300,)], f'seit 1.14.0: verworfenes Gewicht geht nicht an HA, das vorige gilt {sv("discarded", "litter_weight_g")}')
 # ---- litter visits from Home Assistant: .../tierN/klo/set
 klo, cur = {}, None
 for l in alle[:alle.index('KLO_END')]:

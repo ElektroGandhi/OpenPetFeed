@@ -6,6 +6,7 @@
 #   GET /__board, /__down, /__up   state of the mock / board off / on
 import http.server, json, sys, time, os, datetime, zlib
 from urllib.parse import parse_qs
+import mock_weight as MW   # which weights count (firmware 1.14.0)
 WEB, PORT = sys.argv[1], int(sys.argv[2])
 now = int(time.time())
 STATE0 = {'paired': True, 'online': True, 'decoded': True, 'need_restart': False, 'battery_v': 5.6, 'fw': 406, 'bowls': 2,
@@ -29,8 +30,7 @@ COMP = ('p', 'f', 'fi', 'a', 'm')
 def hl(pet): return HEALTH.setdefault(pet, {'extras': [], 'meds': [], 'litter': {}, 'given': 0})
 def day_of(t): return datetime.date.fromtimestamp(t).isoformat()
 def litter_out(pet):
-    days = sorted(hl(pet)['litter'].values(), key=lambda d: d['day'], reverse=True)[:180]
-    return {'pet': pet, 'v': board['v'], 'days': days}
+    return {'pet': pet, 'v': board['v'], 'check': MW.CHECK['on'], 'days': MW.days_out(hl(pet)['litter'])}
 def med_state(pet):   # health_med_next (simplified like the board: daily plans, due within 12 h after a planned time)
     now, h = time.time(), hl(pet); nxt, due = 0, False
     for m in h['meds']:
@@ -191,7 +191,7 @@ def state(dev):
     kon = SETTINGS['kcal_on']
     j = {'dev': dev, 'devs': [{'dev': d, 'online': True, 'pets': sorted(devs[d]['pets'])} for d in sorted(DEVS)], 'pets': [], 'kcal_on': kon,
          'pairing': board['pairing'], 'now': int(time.time()),
-         'v': zlib.crc32(json.dumps([PETS, CHIPS, FOOD, SORTS, HEALTH, SETTINGS['med_on']], sort_keys=True, default=str).encode())}   # like the board: changes with every change
+         'v': zlib.crc32(json.dumps([PETS, CHIPS, FOOD, SORTS, HEALTH, SETTINGS['med_on'], MW.CHECK], sort_keys=True, default=str).encode())}   # like the board: changes with every change
     for p in sorted(pets):
         x = pets[p]
         o = {'pet': p, 'name': PETS[p]['name'], 'species': PETS[p]['species'], 'photo': bool(PETS[p]['jpg']), 'g_today': x['g10'] / 10,
@@ -389,6 +389,10 @@ class H(http.server.BaseHTTPRequestHandler):
             j = json.loads(body or b'{}'); pet = j.get('pet', -1)
             if not exists(pet): return bad(b'Tier unbekannt')
             hl(pet)['given'] = int(j.get('t') or time.time()); board['log'].append('med_given'); return self.send(200, med_state(pet))
+        if p in ('/api/weight/mark', '/api/weight/check'):
+            code, out = MW.post(p, json.loads(body or b'{}'), PETS, lambda k: hl(k)['litter'], exists)
+            if code != 200: return self.send(code, out, 'text/plain')
+            board['v'] += 1; board['log'].append(p[12:]); return self.send(200, out or litter_out(json.loads(body)['pet']))
         if p in ('/api/litter', '/api/weight'):
             j = json.loads(body or b'{}'); pet = j.get('pet', -1)
             if not exists(pet): return bad(b'kein Tier')
@@ -396,17 +400,14 @@ class H(http.server.BaseHTTPRequestHandler):
             w = int(j.get('weight_g') or 0)
             if p == '/api/weight':
                 if not 0 < w <= 65000: return bad(b'Gewicht ungueltig')
-                d['weight_g'] = w; d['src'] |= 2; PETS[pet]['weight_g'] = w; board['log'].append('weight')
+                MW.hand_weight(d, w); PETS[pet]['weight_g'] = w; board['log'].append('weight')
             else:
                 kind = {'urine': 1, 'feces': 2, 'both': 3}.get(j.get('kind'), 0)
                 d['visits'] += 1; d['urine'] += kind & 1; d['feces'] += kind >> 1; d['secs'] += int(j.get('secs') or 0)
-                if w and not d['src'] & 2 and (not d['weight_g'] or w < d['weight_g']): d['weight_g'] = w
-                if w: d['src'] |= 1
+                if w: MW.box_weight(d, w)
                 x = PETS[pet]   # 1.9.0: a recent scale weight becomes the profile weight unless "by hand" (pets_weight_from_scale)
-                w = d['weight_g'] if d['src'] == 1 else 0   # the scale value of the day, not when the day has a weight by hand
-                if w >= 500 and t + 86400 >= time.time() and (x.get('det') or {}).get('weight_auto', True) is not False \
-                        and (not x['weight_g'] or 0.8 * x['weight_g'] <= w <= 1.2 * x['weight_g']):
-                    x['weight_g'] = w; board['log'].append('weight_scale')
+                w = MW.scale_weight(hl(pet)['litter'], d['day'])   # the box value of the day if it counts, not by hand
+                if t + 86400 >= time.time() and MW.from_scale(x, w): board['log'].append('weight_scale')
                 board['log'].append('litter')
             board['v'] += 1; return self.send(200, litter_out(pet))
         if p == '/api/diary' or p == '/api/diary/delete':

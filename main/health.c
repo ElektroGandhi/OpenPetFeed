@@ -1,6 +1,7 @@
-// Health of the animals: extras, medication plans, litter days (health.h). All data in nvs2, read on demand into
+// Health of the animals: extras, medication plans, the list of litter days (health.h; what goes into a day and
+// which weights count: health_weight.c). All data in nvs2, read on demand into
 // static buffers under one mutex (RAM is tight: no copies per animal kept, only the litter days of one animal).
-#include "health.h"
+#include "health_int.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -8,7 +9,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "net.h"
-#include "storage.h"
 #include "store2.h"
 
 #define PETS 4                          // = PETS_MAX (pets.h); kept here so the module stays free of pets.c
@@ -35,6 +35,10 @@ static void key(char *k, char c, int pet) { k[0] = 'h'; k[1] = c; k[2] = (char)(
 static bool pet_ok(int pet) { return pet >= 0 && pet < PETS; }
 static void lock(void) { xSemaphoreTake(s_lock, portMAX_DELAY); }
 static void unlock(void) { xSemaphoreGive(s_lock); }
+void health_lock(void) { lock(); }   // health_int.h: for health_weight.c
+void health_unlock(void) { unlock(); }
+bool health_pet_ok(int pet) { return s_lock && pet_ok(pet); }
+void health_litter_touch(void) { s_ver_litter++; }
 
 // ---------------------------------------------------------------- local days
 // Howard Hinnant's civil calendar algorithms (proleptic Gregorian), days since 1970-01-01
@@ -344,15 +348,15 @@ uint32_t health_med_given_last(int pet) { return pet_ok(pet) ? s_given[pet] : 0;
 uint32_t health_med_version(void) { return s_ver_med; }
 
 // ---------------------------------------------------------------- litter days
-static void days_load(int pet)   // under s_lock
+health_day_t *health_days_load(int pet, int *n)   // under s_lock
 {
-    if (s_days_pet == pet) return;
-    s_days_n = list_read('l', pet, s_days, sizeof s_days[0], HEALTH_DAYS);
-    s_days_pet = pet;
+    if (s_days_pet != pet) { s_days_n = list_read('l', pet, s_days, sizeof s_days[0], HEALTH_DAYS); s_days_pet = pet; }
+    *n = s_days_n;
+    return s_days;
 }
 
 // Record of local day `day` (inserted in order, newest first), NULL = older than all kept days while the list is full
-static health_day_t *day_rec(int day)
+health_day_t *health_day_rec(int day)
 {
     int i = 0;
     while (i < s_days_n && s_days[i].day > day) i++;
@@ -366,136 +370,12 @@ static health_day_t *day_rec(int day)
     return &s_days[i];
 }
 
-static bool days_save(int pet)   // under s_lock
+bool health_days_save(int pet)   // under s_lock
 {
     const bool ok = list_write('l', pet, s_days, sizeof s_days[0] * (size_t)s_days_n);
     if (!ok) s_days_pet = -1;    // reload what nvs2 really holds
     s_ver_litter++;
     return ok;
-}
-
-static int sat_add(int a, int b, int max) { return a + b > max ? max : a + b; }
-
-// Day of t for a new value; -1 = invalid (before 2020, or more than a day ahead of the clock once NTP has set it;
-// before that the clock is the build time)
-static int value_day(uint32_t t)
-{
-    if (net_time_synced() && t > (uint32_t)time(NULL) + 86400u) return -1;
-    return health_day_of(t);
-}
-
-static void card_append(int pet, uint32_t t, uint16_t weight_g, uint16_t secs, uint8_t kind)
-{
-    static const char *const kinds[4] = {"null", "\"urine\"", "\"feces\"", "\"both\""};
-    const char *root = storage_card_take(200);
-    if (!root) return;
-    char path[96], line[112];
-    snprintf(path, sizeof path, "%s/klo.jsonl", root);
-    const int n = snprintf(line, sizeof line, "{\"t\":%lu,\"pet\":%d,\"weight_g\":%u,\"secs\":%u,\"kind\":%s}\n",
-                           (unsigned long)t, pet, (unsigned)weight_g, (unsigned)secs, kinds[kind & 3]);
-    FILE *f = fopen(path, "a");
-    if (f) {
-        fwrite(line, 1, (size_t)n, f);
-        fclose(f);
-    }
-    storage_card_release();
-}
-
-bool health_litter_visit(int pet, uint32_t t, uint16_t weight_g, uint16_t secs, uint8_t kind)
-{
-    if (!pet_ok(pet) || !s_lock || kind > 3) return false;
-    const int day = value_day(t);
-    if (day < 0) return false;
-    lock();
-    days_load(pet);
-    health_day_t *d = day_rec(day);
-    bool ok = d != NULL;
-    if (ok) {
-        d->visits = (uint8_t)sat_add(d->visits, 1, 255);
-        if (kind & 1) d->urine = (uint8_t)sat_add(d->urine, 1, 255);
-        if (kind & 2) d->feces = (uint8_t)sat_add(d->feces, 1, 255);
-        d->secs = (uint16_t)sat_add(d->secs, secs, 65535);
-        if (weight_g) {
-            if (!(d->src & 2) && (!(d->src & 1) || weight_g < d->weight_g)) d->weight_g = weight_g;   // by hand wins
-            d->src |= 1;
-        }
-        ok = days_save(pet);
-    }
-    unlock();
-    if (ok) card_append(pet, t, weight_g, secs, kind);   // after unlock: the card may be busy for a while
-    return ok;
-}
-
-bool health_litter_weight(int pet, uint32_t t, uint16_t weight_g)
-{
-    if (!pet_ok(pet) || !s_lock || !weight_g) return false;
-    const int day = value_day(t);
-    if (day < 0) return false;
-    lock();
-    days_load(pet);
-    health_day_t *d = day_rec(day);
-    bool ok = d != NULL;
-    if (ok) {
-        if (!(d->src & 2) && (!(d->src & 1) || weight_g < d->weight_g)) d->weight_g = weight_g;   // by hand wins
-        d->src |= 1;
-        ok = days_save(pet);
-    }
-    unlock();
-    return ok;
-}
-
-bool health_weight_manual(int pet, uint32_t t, uint16_t weight_g)
-{
-    if (!pet_ok(pet) || !s_lock || !weight_g || weight_g > 65000) return false;
-    const int day = value_day(t);
-    if (day < 0) return false;
-    lock();
-    days_load(pet);
-    health_day_t *d = day_rec(day);
-    bool ok = d != NULL;
-    if (ok) {
-        d->weight_g = weight_g;   // the last weight entered that day counts
-        d->src |= 2;
-        ok = days_save(pet);
-    }
-    unlock();
-    return ok;
-}
-
-int health_days_from(int pet, int skip, health_day_t *out, int max)
-{
-    if (!pet_ok(pet) || !s_lock || skip < 0 || max <= 0) return 0;
-    lock();
-    days_load(pet);
-    int n = s_days_n - skip;
-    if (n < 0) n = 0;
-    if (n > max) n = max;
-    memcpy(out, &s_days[skip < s_days_n ? skip : 0], sizeof s_days[0] * (size_t)n);
-    unlock();
-    return n;
-}
-
-int health_days(int pet, health_day_t *out, int max) { return health_days_from(pet, 0, out, max); }
-
-uint16_t health_last_weight(int pet, uint16_t *day)
-{
-    uint16_t w = 0, dd = 0;
-    if (pet_ok(pet) && s_lock) {
-        lock();
-        days_load(pet);
-        for (int i = 0; i < s_days_n && !w; i++) if (s_days[i].weight_g) { w = s_days[i].weight_g; dd = s_days[i].day; }
-        unlock();
-    }
-    if (day) *day = dd;
-    return w;
-}
-
-uint16_t health_scale_weight(int pet, uint32_t t)
-{
-    health_day_t d;
-    const int day = health_day_of(t);
-    if (day < 0 || health_days(pet, &d, 1) != 1 || d.day != day || (d.src & 2) || !(d.src & 1)) return 0;
-    return d.weight_g;
 }
 
 uint32_t health_litter_version(void) { return s_ver_litter; }

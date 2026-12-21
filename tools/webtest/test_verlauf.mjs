@@ -1,6 +1,6 @@
 // Web-App-Test für 3.10.0: Verläufe. Tierseite: Gewicht mit Trend und Idealgewicht, Kalorien pro Tag gegen das Ziel,
 // Klo-Besuche pro Tag; Einblicke: Rekord-Kacheln mit Datum, Klo-Kacheln und -Balken, „Verlauf seit“; Reiter Verlauf:
-// Klo-Besuche in der Tageszeile. Antippen eines Punkts zeigt Datum und Wert. Läuft gegen den Board-Mock.
+// Klo-Besuche in der Tageszeile. Antippen eines Balkens zeigt Datum und Wert, eines Gewichts ein Blatt. Läuft gegen den Board-Mock.
 //   node test_verlauf.mjs <base> <chrome> [bilder-ordner]
 import { createRequire } from 'module';
 const require = createRequire(process.env.OCF_NODE_MODULES ? process.env.OCF_NODE_MODULES + '/package.json' : import.meta.url);
@@ -41,9 +41,13 @@ check((await pg.$$('[data-history] svg rect[fill="var(--right)"][width="8"]')).l
 check(/ideal/.test(tx), 'Idealgewicht als Linie beschriftet');
 check(/Kalorien pro Tag/.test(tx) && /Tage im Ziel/.test(tx), 'Kalorien pro Tag mit „Tage im Ziel“');
 check(/Klo-Besuche/.test(tx) && /Ø Zeit pro Besuch/.test(tx), 'Klo-Besuche mit Ø Zeit');
+await pg.click('[data-history] [data-wday]', { force: true }); await pg.waitForTimeout(300);   // since 3.13 a sheet (test_ausreisser)
+const sheetTx = await pg.textContent('.sheet').catch(() => '');
+check(/kg/.test(sheetTx) && /\d+\.\d+\./.test(sheetTx) && /zählt/.test(sheetTx), 'Gewicht antippen: Datum, Gewicht, Status (' + sheetTx.replace(/\s+/g, ' ').trim().slice(0, 60) + ')');
+await pg.click('.sheet [data-act="close"]');
 await pg.click('[data-history] [data-act="tip"]'); await pg.waitForTimeout(300);
 const toastTx = await pg.textContent('.toast').catch(() => '');
-check(/kg/.test(toastTx) && /\d+\.\d+\./.test(toastTx), 'Punkt antippen: Datum und Gewicht (' + toastTx.trim() + ')');
+check(/kcal/.test(toastTx) && /\d+\.\d+\./.test(toastTx), 'Balken antippen: Datum und Kalorien (' + toastTx.trim() + ')');
 await pg.click('[data-hrange="14"]'); await pg.waitForTimeout(400);
 check(await pg.evaluate(() => localStorage.getItem('ocf.hrange')) === '14' && (await pg.$('[data-hrange="14"].on')), 'Zeitraum 2 Wochen gewählt und gemerkt');
 if (shots) await (await pg.$('[data-history]')).screenshot({ path: shots + '/verlauf_tier.png' });

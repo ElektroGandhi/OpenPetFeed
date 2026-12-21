@@ -96,9 +96,11 @@ liegt nur auf der SD-Karte. Ohne Karte antworten alle Tagebuch-Aufrufe außer `G
 | GET | `/api/meds?pet=N` | Medikamentenpläne: `{pet, v, med_on, next, due, meds: [{name, dose, times: ["08:00", …], every_days, active, start: "JJJJ-MM-TT", end: "JJJJ-MM-TT" oder null}]}` – `next`: nächste geplante Gabe (Unixzeit, 0 = keine), `due`: eine Gabe ist fällig (siehe unten), `end: null` = ohne Ende |
 | POST | `/api/meds?pet=N` | `{meds: [...]}` ersetzt die Pläne → wie GET. Höchstens 6; je Plan `name` 1…23 Byte, `dose` höchstens 15 Byte, `times` 1…4 Uhrzeiten (sortiert, doppelte fallen weg), `every_days` 1…255 (Standard 1), `active` (Standard an), `start` (fehlt oder leer: heute; ohne gestellte Uhr 400), `end` (fehlt, leer oder `null`: ohne Ende; nicht vor `start`). Ein Plan mit neuem Namen, der heute beginnt, gilt ab dem Speichern: Frühere Uhrzeiten von heute sind nicht fällig |
 | POST | `/api/meds/given` | `{pet, t?}` – eine Gabe ohne Tagebuch (z. B. ohne SD-Karte); `t` fehlt = jetzt → wie `GET /api/meds` |
-| GET | `/api/litter?pet=N` | Klo- und Gewichtstage: `{pet, v, days: [{day, weight_g, visits, urine, feces, secs, src}]}`, neueste zuerst, höchstens 180 Tage mit Daten. `weight_g`: das letzte Gewicht von Hand, sonst das niedrigste vom Klo, 0 = keins; `secs`: Zeit auf dem Klo, Summe des Tages; `src`: 1 Klo, 2 von Hand, 3 beides |
+| GET | `/api/litter?pet=N` | Klo- und Gewichtstage: `{pet, v, check, days: [{day, weight_g, visits, urine, feces, secs, src, flag, counts}]}`, neueste zuerst, höchstens 180 Tage mit Daten. `weight_g`: das letzte Gewicht von Hand, sonst das niedrigste vom Klo, 0 = keins; `secs`: Zeit auf dem Klo, Summe des Tages; `src`: 1 Klo, 2 von Hand, 3 beides. Seit 1.14.0: `flag` `"off"` (von Hand verworfen), `"ok"` (von Hand bestätigt), `"sus"` (die automatische Prüfung hält den Klo-Wert für unplausibel), sonst `""`; `counts`: das Gewicht zählt (Verlauf, Trend, Profil, Home Assistant); `check`: automatische Prüfung an. Regel unter „Welche Gewichte zählen“ |
 | POST | `/api/litter` | ein Klo-Besuch `{pet, t?, weight_g? (0…65 000) oder weight_kg? (0…65), secs? (0…65 535), kind? ("urine", "feces", "both" oder 0…3)}` → wie GET. `t` fehlt = jetzt (ohne gestellte Uhr 400); ab 2020, höchstens einen Tag in der Zukunft. Mit SD-Karte zusätzlich eine Zeile in `opencatfeed/klo.jsonl` |
-| POST | `/api/weight` | Gewicht von Hand `{pet, weight_g (1…65 000) oder weight_kg, t?}` → wie `GET /api/litter`. Ist es der neueste Tag mit Gewicht, übernimmt auch das Profil das Gewicht (Tagesziel) |
+| POST | `/api/weight` | Gewicht von Hand `{pet, weight_g (1…65 000) oder weight_kg, t?}` → wie `GET /api/litter`. Ist es der neueste Tag mit einem Gewicht, das zählt, übernimmt auch das Profil das Gewicht (Tagesziel). Löscht `off`/`ok` dieses Tages |
+| POST | `/api/weight/mark` | seit 1.14.0: `{pet, day: "JJJJ-MM-TT", mark: "off" \| "ok" \| "auto"}` – Gewicht eines Tages verwerfen, trotz Prüfung zählen lassen oder wieder der Prüfung überlassen → wie `GET /api/litter`. Danach übernimmt das Profil das neueste Gewicht, das zählt – nur mit `weight_auto` und wenn es höchstens 7 Tage alt ist, aber ohne die 20-%-Grenze der Klo-Werte (ein Tippfehler von Hand lässt sich so zurücknehmen). 400: an dem Tag kein Gewicht |
+| POST | `/api/weight/check` | seit 1.14.0: `{on: bool}` – automatische Prüfung der Klo-Gewichte an/aus, für alle Tiere (ab Werk an) → `{ok, check}`. Die Profile folgen wie bei `mark` |
 | GET | `/api/diary?pet=N&before=ID&limit=K` | `{ready, entries: [{id, t, pet, kind, cat, text, dose, photo}], more}`, neueste zuerst; `pet` weglassen = alle Tiere; `limit` 1…30 (Standard 20); die nächste Seite mit `before` = `id` des letzten Eintrags. `kind`: `"obs"` Auffälligkeit, `"med"` Gabe; `cat`: Art (z. B. „Erbrechen“), bei einer Gabe der Name des Plans. Ohne Karte `{ready: false, more: false, entries: []}` |
 | POST | `/api/diary` | `{pet, kind ("obs" oder "med"), t?, cat (höchstens 23 Byte), text? (höchstens 239 Byte), dose? (höchstens 15 Byte)}` → der Eintrag; `t` fehlt = jetzt. `kind: "med"` zählt als Gabe für die Medikamentenpläne des Tiers |
 | POST | `/api/diary/delete` | `{id}` → `{ok}`; das Foto wird mit gelöscht. 404, wenn es den Eintrag nicht gibt |
@@ -156,7 +158,7 @@ gespeicherte Tara bei jedem Neuverbinden erneut.
 |---|---|
 | `opencatfeed/<id>/status` | `online` / `offline` (Last Will), retained |
 | `opencatfeed/<id>/state` | JSON, retained, bei Änderung und alle 5 min: `online, left_g, right_g, target_l, target_r, battery_v, lid_open, cat_present`, nach der ersten Mahlzeit auch `last_meal_g, last_meal_secs, last_meal_iso`, mit Kalorien-Tracking und bekanntem Futter `kcal_today` (alle eigenen Tiere an diesem Napf) und `last_meal_kcal` |
-| `opencatfeed/<id>/tier<N>/state` | JSON je Tier, retained: `g_today, meals_today, last_meal_iso, last_feeder` (Napf 1…4), mit Kalorien-Tracking `kcal_goal`, bei bekanntem Futter `kcal_today, kcal_goal_pct`. Seit 1.7.0: `litter_weight_g` (Gewicht des neuesten Tages mit Gewicht, vom Klo oder von Hand), `litter_visits_today` (sobald die Uhr gestellt ist), mit `med_on` auch `med_due` und `med_next_iso` (fehlt ohne geplante Gabe) |
+| `opencatfeed/<id>/tier<N>/state` | JSON je Tier, retained: `g_today, meals_today, last_meal_iso, last_feeder` (Napf 1…4), mit Kalorien-Tracking `kcal_goal`, bei bekanntem Futter `kcal_today, kcal_goal_pct`. Seit 1.7.0: `litter_weight_g` (Gewicht des neuesten Tages mit Gewicht, vom Klo oder von Hand; seit 1.14.0 nur eines, das zählt), `litter_visits_today` (sobald die Uhr gestellt ist), mit `med_on` auch `med_due` und `med_next_iso` (fehlt ohne geplante Gabe) |
 | `opencatfeed/<id>/meal` | JSON je Mahlzeit (kein fremdes Tier): `t, secs, eaten_g, eaten_l, eaten_r`, dazu `chip`, wenn der Napf eine Chipnummer gemeldet hat, `pet` (1…4) und `pet_name`, wenn die Mahlzeit einem Tier gehört, und mit Kalorien-Tracking `kcal`, wenn das Futter beider Schalen bekannt ist |
 | `opencatfeed/<id>/cmd/tare` | `PRESS` → Tara |
 | `opencatfeed/<id>/cmd/target_l`, `…/target_r` | Zahl 0…500 → Zielgewicht |
@@ -169,6 +171,16 @@ Mahlzeiten heute, Letzte Mahlzeit (Zeit), Letzter Napf, mit Kalorien-Tracking Ka
 Kalorienziel erreicht (%). Das Tagesziel gehört seit 1.5.0 zum Tier, nicht mehr zum Napf. Seit 1.7.0 je Tier: Gewicht
 (Klo) (g), Klo-Besuche heute, mit Medikamenten-Schalter Medikament fällig (`binary_sensor`, Klasse „Problem“) und
 Nächste Gabe (Zeitstempel).
+
+**Welche Gewichte zählen** (seit 1.14.0): Ein Tag mit Gewicht zählt, außer er ist von Hand verworfen (`off`) oder
+die automatische Prüfung hält seinen Klo-Wert für unplausibel (`sus`) und er ist nicht bestätigt (`ok`). Unplausibel:
+mehr als 5 % neben dem Median von bis zu 7 früheren, nicht verworfenen Gewichten der 14 Tage davor, wenn es mindestens
+3 gibt. Frühere unplausible Tage bleiben im Median, damit eine echte, bleibende Änderung nach wenigen Tagen durchkommt.
+Gewichte von Hand sind nie unplausibel. Ein neuer Klo-Wert an einem verworfenen Tag fängt den Tag neu an (derselbe Wert
+noch einmal bleibt verworfen), ein geänderter Wert verliert die Bestätigung. Nur Gewichte, die zählen, gehen ins Profil
+und als `litter_weight_g` an Home Assistant. Die Prüfung rechnet beim Lesen; gespeichert werden nur `off` und `ok`
+(Bits 2 und 3 von `src` in `hl<N>`). Ältere Firmware übersieht sie: Dort zählen verworfene Gewichte wieder, und was sie
+in der Zeit einträgt, löscht die Marken nicht – nach dem Rückweg auf 1.14.0 die Kurve einmal ansehen.
 
 **Klo-Besuch von Home Assistant** (`…/tier<N>/klo/set`): Eine Nachricht ist ein Besuch und wird gespeichert wie
 `POST /api/litter`. Die Grenzen sind enger als bei HTTP:

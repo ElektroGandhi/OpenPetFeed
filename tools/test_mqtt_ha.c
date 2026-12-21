@@ -128,6 +128,10 @@ int health_days(int pet, health_day_t *out, int max) {
     int n = g_days_n[pet] < max ? g_days_n[pet] : max;
     memcpy(out, g_days[pet], n * sizeof *out);
     return n; }
+uint16_t health_last_weight(int pet, uint16_t *day) {   // since 1.14.0: the newest weight that counts (not discarded)
+    for (int i = 0; i < g_days_n[pet]; i++)
+        if (g_days[pet][i].weight_g && !(g_days[pet][i].src & HEALTH_SRC_OFF)) { if (day) *day = g_days[pet][i].day; return g_days[pet][i].weight_g; }
+    return 0; }
 bool health_litter_visit(int pet, uint32_t t, uint16_t w, uint16_t s, uint8_t k) {
     printf("LITTER\tpet=%d t=%u g=%u secs=%u kind=%u\n", pet, (unsigned)t, w, s, k); return true; }
 bool health_litter_weight(int pet, uint32_t t, uint16_t w) { printf("WEIGHT\tpet=%d t=%u g=%u\n", pet, (unsigned)t, w); return true; }
@@ -312,6 +316,8 @@ int main(void) {
     g_synced = false;                                                            // clock not from NTP: no "today"
     health_step("noclock");
     g_synced = true;
+    g_days[0][1].src |= HEALTH_SRC_OFF; g_litter_ver++;                         // since 1.14.0: yesterday discarded
+    health_step("discarded");
     printf("HEALTH_END\n");
     // new broker settings: the task stops the old client (offline) and starts a new one
     mqtt_cfg_t c = {.uri = "mqtt://192.0.2.11:1883"};
