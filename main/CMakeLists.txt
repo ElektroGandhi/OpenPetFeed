@@ -5,19 +5,20 @@ idf_component_register(SRCS "main.c" "board.c" "lang.c" "lang_en.c" "radio.c" "s
                                 esp_wifi esp_netif esp_event esp_http_server esp_coex json esp_partition mqtt esp_app_format
                                 app_update fatfs sdmmc esp_driver_sdspi
                                 esp_lcd_jd9853 esp_lcd_touch_axs5106
-                       EMBED_FILES "../web/index.html" "../web/manifest.webmanifest"
+                       EMBED_FILES "../web/manifest.webmanifest"
                                    "../web/icon-180.png" "../web/icon-512.png")
 
-# since 1.10.2: the web app also gzip-compressed (185 KB -> about 45 KB over Wi-Fi); "/" sends it to browsers that
-# accept gzip (all do), the plain copy stays for anything else.
-set(INDEX_GZ "${CMAKE_CURRENT_BINARY_DIR}/index.html.gz")
-add_custom_command(OUTPUT "${INDEX_GZ}"
-    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/../web/index.html" "${CMAKE_CURRENT_BINARY_DIR}/index.html"
-    COMMAND gzip -9 -n -f "${CMAKE_CURRENT_BINARY_DIR}/index.html"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../web/index.html"
+# The web app: gzip only (since 1.15.0; 280 KB -> 90 KB over Wi-Fi, all browsers take it) and its tag, see tools/web_pack.py
+idf_build_get_property(python PYTHON)
+set(APP_GZ "${CMAKE_CURRENT_BINARY_DIR}/index.html.gz")
+set(APP_TAG "${CMAKE_CURRENT_BINARY_DIR}/app.tag")
+add_custom_command(OUTPUT "${APP_GZ}" "${APP_TAG}"
+    COMMAND ${python} "${CMAKE_CURRENT_SOURCE_DIR}/../tools/web_pack.py" "${CMAKE_CURRENT_SOURCE_DIR}/../web/index.html" "${CMAKE_CURRENT_BINARY_DIR}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../web/index.html" "${CMAKE_CURRENT_SOURCE_DIR}/../tools/web_pack.py"
     VERBATIM)
-add_custom_target(index_gz DEPENDS "${INDEX_GZ}")
-target_add_binary_data(${COMPONENT_LIB} "${INDEX_GZ}" BINARY DEPENDS index_gz)
+add_custom_target(web_app DEPENDS "${APP_GZ}" "${APP_TAG}")
+target_add_binary_data(${COMPONENT_LIB} "${APP_GZ}" BINARY DEPENDS web_app)
+target_add_binary_data(${COMPONENT_LIB} "${APP_TAG}" TEXT DEPENDS web_app)
 
 # The eye renderer runs per pixel on a CPU without FPU: always optimise it for speed,
 # also in debug builds (-Og would make it ~3x slower and the animation choppy).

@@ -29,6 +29,7 @@ bool catinfo_set_name(int pet, const char *name);   // "" removes the name
 
 uint32_t catinfo_version(void);               // changes whenever name or photo change (kept across restarts)
 size_t catinfo_photo_len(int pet, catinfo_kind_t kind); // 0 = none
+uint32_t catinfo_photo_tag(int pet);   // 0 = no photo; changes with every photo saved, survives a restart
 size_t catinfo_jpg_max(int pet);                 // largest JPEG this partition takes (0 = no photo partition)
 
 // Streaming upload: begin (prepares the free slot), write chunks in order, end (validates, switches over).

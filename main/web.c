@@ -47,8 +47,8 @@ static const char *TAG = "web";
 #define EMBED(name) \
     extern const uint8_t name##_start[] asm("_binary_" #name "_start"); \
     extern const uint8_t name##_end[] asm("_binary_" #name "_end");
-EMBED(index_html)
-EMBED(index_html_gz)   // since 1.10.2, built by main/CMakeLists.txt
+EMBED(index_html_gz)   // the app, gzip only since 1.15.0 (tools/web_pack.py, called by main/CMakeLists.txt)
+EMBED(app_tag)         // 8 hex digits, tag of that app (NUL-terminated)
 EMBED(manifest_webmanifest)
 EMBED(icon_180_png)
 EMBED(icon_512_png)
@@ -220,13 +220,19 @@ static bool via_setup_net(httpd_req_t *req)
 static esp_err_t h_index(httpd_req_t *req)
 {
     if (via_setup_net(req)) return h_setup_page(req);
-    char ae[64] = "";
-    if (httpd_req_get_hdr_value_str(req, "Accept-Encoding", ae, sizeof ae) != ESP_ERR_NOT_FOUND && strstr(ae, "gzip")) {
-        httpd_resp_set_hdr(req, "Content-Encoding", "gzip");   // since 1.10.2: a quarter of the bytes over Wi-Fi
-        httpd_resp_set_hdr(req, "Vary", "Accept-Encoding");
-        return send_blob(req, "text/html; charset=utf-8", index_html_gz_start, index_html_gz_end, false);
+    // since 1.15.0 the browser keeps the app for a week and starts without the board; after an update the app sees another
+    // `app` in /api/state and renews itself. A reload asks with If-None-Match: 304 instead of 90 KB.
+    char etag[12], have[64] = "";
+    snprintf(etag, sizeof etag, "\"%.8s\"", (const char *)app_tag_start);
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "max-age=604800");
+    httpd_resp_set_hdr(req, "ETag", etag);
+    if (httpd_req_get_hdr_value_str(req, "If-None-Match", have, sizeof have) == ESP_OK && strstr(have, etag)) {
+        httpd_resp_set_status(req, "304 Not Modified");
+        return httpd_resp_send(req, NULL, 0);
     }
-    return send_blob(req, "text/html; charset=utf-8", index_html_start, index_html_end, false);
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");   // every browser takes it
+    return httpd_resp_send(req, (const char *)index_html_gz_start, index_html_gz_end - index_html_gz_start);
 }
 static esp_err_t h_manifest(httpd_req_t *req)
 {
@@ -286,6 +292,7 @@ static esp_err_t h_state(httpd_req_t *req)
     // changes with every change of names, photos, profiles, food, own sorts or chips: the app reloads /api/cat and /api/food only then
     cJSON_AddNumberToObject(j, "v", catinfo_version() + pets_version() + catinfo_chips_version() + health_extras_version() +
                                        health_med_version() + health_litter_version());
+    cJSON_AddStringToObject(j, "app", (const char *)app_tag_start);   // tag of the embedded app (h_index)
     cJSON_AddBoolToObject(j, "paired", have);
     cJSON_AddBoolToObject(j, "online", have && d.online);
     cJSON_AddBoolToObject(j, "decoded", have && d.decoded);
@@ -720,6 +727,7 @@ static esp_err_t send_cat_pet(httpd_req_t *req, int pet)
     cJSON_AddNumberToObject(j, "pet", pet);
     cJSON_AddStringToObject(j, "name", name);
     cJSON_AddBoolToObject(j, "photo", catinfo_photo_len(pet, CATINFO_JPG) > 0);
+    cJSON_AddNumberToObject(j, "photo_v", catinfo_photo_tag(pet));   // another number with every new photo, also after a restart
     cJSON_AddBoolToObject(j, "thumb", catinfo_photo_len(pet, CATINFO_THUMB) > 0);
     cJSON_AddNumberToObject(j, "v", catinfo_version() + pets_version() + catinfo_chips_version());
     cJSON_AddNumberToObject(j, "jpg_max", (double)catinfo_jpg_max(pet));
@@ -1197,8 +1205,11 @@ static esp_err_t h_photo_get(httpd_req_t *req)
     const int dev = web_query_pet(req);
     size_t len = catinfo_photo_len(dev, CATINFO_JPG);
     if (!len) return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "kein Foto");
+    char q[48], t[12];   // since 1.15.0: ?t=<photo_v> names this very photo, the browser may keep it
+    const bool keep = httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK && httpd_query_key_value(q, "t", t, sizeof t) == ESP_OK &&
+                      strtoul(t, NULL, 10) == catinfo_photo_tag(dev);
     httpd_resp_set_type(req, "image/jpeg");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    httpd_resp_set_hdr(req, "Cache-Control", keep ? "max-age=2592000" : "no-cache");
     char *buf = s_io;
     for (size_t off = 0; off < len;) {
         size_t n = len - off < sizeof s_io ? len - off : sizeof s_io;

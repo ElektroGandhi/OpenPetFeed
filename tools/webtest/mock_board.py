@@ -4,7 +4,7 @@
 #   OCF_MOCK_CHIPS=1     the feeder reports microchips (one own cat, one visitor), no animal yet
 #   GET /__scenario      two feeders, Milow (cat) and Aayla (dog), food change at feeder 1 in the middle of today
 #   GET /__board, /__down, /__up   state of the mock / board off / on
-import http.server, json, sys, time, os, datetime, zlib
+import hashlib, http.server, json, sys, time, os, datetime, zlib
 from urllib.parse import parse_qs
 import mock_weight as MW   # which weights count (firmware 1.14.0)
 WEB, PORT = sys.argv[1], int(sys.argv[2])
@@ -17,6 +17,12 @@ SETTINGS = {'display_flip': False, 'brightness': 80, 'night_on': False, 'night_f
             'lang': 'de'}   # since 1.13: 'de' or 'en' (the real board restarts after a change; the mock does not)
 STORAGE = {'sd': True, 'sd_total_mb': 7600, 'sd_free_mb': 7480, 'sd_error': '', 'archive_on': False, 'archive_active': False,
            'archived': 0, 'pending': 0, 'flash_records': 120, 'flash_capacity': 32640, 'version': '1.2.0', 'build': 'b1'}
+HITS = {'index': 0}
+APP = {'n': ''}                             # /__app?n=2: new firmware with another app
+def app_html():   # like tools/web_pack.py: the app knows its own tag
+    html = open(os.path.join(WEB, 'index.html'), 'rb').read()
+    tag = hashlib.sha256(html + str(APP['n']).encode()).hexdigest()[:8]
+    return tag, html.replace(b'@APP@', tag.encode())
 board = {'v': 0, 'log': [], 'down': False, 'pairing': 0, 'forgot': []}
 PETS = {}                                   # pet -> {name, species, weight_g, factor_pct, goal_set, jpg, thumb}
 FOOD = {d: [[], []] for d in range(4)}      # feeder -> [[left], [right]] of {since, kcal, name}, oldest first
@@ -178,7 +184,7 @@ def summary():   # pets_summary: 14 days, today's figures per animal and feeder
     return pets, devs
 def cat(p):
     x = PETS.get(p) or {**NEW_PET(), 'factor_pct': 0}
-    return {'pet': p, 'name': x['name'], 'photo': bool(x['jpg']), 'thumb': bool(x['thumb']), 'v': board['v'], 'jpg_max': 40960,
+    return {'pet': p, 'name': x['name'], 'photo': bool(x['jpg']), 'photo_v': zlib.crc32(x['jpg']) if x['jpg'] else 0, 'thumb': bool(x['thumb']), 'v': board['v'], 'jpg_max': 40960,
             'species': x['species'], 'weight_g': x['weight_g'], 'factor_pct': x['factor_pct'], 'goal_set': x['goal_set'],
             'goal': goal(p) if p in PETS else 0, 'chips': [c['chip'] for c in CHIPS if c['pet'] == p],
             **details_out(x)}
@@ -190,7 +196,7 @@ def state(dev):
     pets, devs = summary()
     kon = SETTINGS['kcal_on']
     j = {'dev': dev, 'devs': [{'dev': d, 'online': True, 'pets': sorted(devs[d]['pets'])} for d in sorted(DEVS)], 'pets': [], 'kcal_on': kon,
-         'pairing': board['pairing'], 'now': int(time.time()),
+         'pairing': board['pairing'], 'now': int(time.time()), 'app': app_html()[0],
          'v': zlib.crc32(json.dumps([PETS, CHIPS, FOOD, SORTS, HEALTH, SETTINGS['med_on'], MW.CHECK], sort_keys=True, default=str).encode())}   # like the board: changes with every change
     for p in sorted(pets):
         x = pets[p]
@@ -216,9 +222,11 @@ def chips_out(): return [{'chip': x['chip'], 'name': PETS[x['pet']]['name'], 'pe
 
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
-    def send(self, code, body, ctype='application/json'):
+    def send(self, code, body, ctype='application/json', **hdr):
         if isinstance(body, (dict, list)): body = json.dumps(body).encode()
-        self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+        self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body)))
+        for k, v in hdr.items(): self.send_header(k.replace('_', '-'), v)
+        self.end_headers(); self.wfile.write(body)
     def q(self, key, default):
         v = parse_qs((self.path.split('?') + [''])[1]).get(key)
         return int(v[0]) if v else default
@@ -229,7 +237,12 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/__up': board['down'] = False; return self.send(200, {'down': False})
         if p == '/__scenario': scenario_zwei(); return self.send(200, {'ok': True})
         if board['down'] and p.startswith('/api/'): return self.send(503, b'', 'text/plain')   # board switched off
-        if p in ('/', '/index.html'): return self.send(200, open(os.path.join(WEB, 'index.html'), 'rb').read(), 'text/html; charset=utf-8')
+        if p == '/__hits': return self.send(200, HITS)
+        if p == '/__app': APP['n'] = self.q('n', 0); return self.send(200, {'app': app_html()[0]})
+        if p in ('/', '/index.html'):   # main/web.c h_index
+            HITS['index'] += 1; tag, html = app_html(); hdr = {'ETag': f'"{tag}"', 'Cache_Control': 'max-age=604800'}
+            if tag in self.headers.get('If-None-Match', ''): return self.send(304, b'', 'text/html; charset=utf-8', **hdr)
+            return self.send(200, html, 'text/html; charset=utf-8', **hdr)
         if p == '/api/state': return self.send(200, state(self.dev()))
         if p == '/api/events': return self.send(200, [{**e, 'pet': pet_of(e)} for e in EVENTS[:self.q('limit', 3000)]])   # newest first, like the board
         if p == '/api/settings': return self.send(200, SETTINGS)
@@ -264,7 +277,7 @@ class H(http.server.BaseHTTPRequestHandler):
                                    'foods': FOOD, 'pets': {k: cat(k) for k in PETS if exists(k)}, 'devs': sorted(DEVS),
                                    'bowls': (DEVS.get(0) or STATE0)['bowls'], 'chips': chips_out(), 'sorts': SORTS, 'health': HEALTH, 'diary': DIARY, 'photos': sorted(PHOTOS), 'card': CARD['in'], 'settings': SETTINGS, 'build': STORAGE['build']})
         fp, root = os.path.realpath(os.path.join(WEB, p.lstrip('/'))), os.path.realpath(WEB)
-        if fp.startswith(root + os.sep) and os.path.isfile(fp): return   # never outside web/ ("/../") self.send(200, open(fp, 'rb').read(), 'application/octet-stream')
+        if fp.startswith(root + os.sep) and os.path.isfile(fp): return self.send(200, open(fp, 'rb').read(), 'application/octet-stream')   # never outside web/ ("/../")
         self.send(404, b'', 'text/plain')
     def authed(self):   # web_auth_ok: header "Bearer <token>" or cookie ocf_token
         t = TOKEN['t']

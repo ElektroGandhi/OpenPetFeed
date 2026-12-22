@@ -247,6 +247,12 @@ size_t catinfo_photo_len(int pet, catinfo_kind_t kind)
     return kind == CATINFO_JPG ? h.jpg_len : h.thumb_len;
 }
 
+uint32_t catinfo_photo_tag(int pet)
+{
+    photo_t *P = pp(pet);
+    return P && P->hdr.jpg_len ? hdr_get(P).check : 0;   // over the whole header with its running number
+}
+
 bool catinfo_photo_begin(int pet, catinfo_kind_t kind, size_t len)
 {
     photo_t *P = pp(pet);

@@ -3,6 +3,20 @@
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Die Firmware-Version steht auf der Hub-Seite des
 Displays, in der Web-App (Napf; Einstellungen → Firmware) und in `/api/state` (`version`).
 
+## 3.14.0 – 2026-12-22
+Firmware 1.15.0. **The app opens at once** – before, about 4 s on a good day and much longer with a weak Wi-Fi signal.
+- **Last values first:** the app keeps its last values in the browser and shows them right away, with their age ("Stand
+  von …") until the board has answered. Changes wait for the fresh values, so an old copy never overwrites a newer one.
+- **App file from the browser cache:** the 90 KB no longer travel at every start (one week, `ETag`/304 on reload). After a
+  firmware update the app notices the new tag (`app` in `/api/state`) and renews itself, once and never while a window is open.
+- **Order of loading:** state and the newest 48 entries first, the full history (100 KB and more) last. The first visit
+  ever shows placeholders and has content after a few small requests.
+- **Animal photo:** kept in the browser (`photo_v` in `/api/cat`, `/api/photo?pet=N&t=…`).
+- **Smaller firmware:** the uncompressed copy of the app is gone (−280 KB), updates over Wi-Fi are quicker.
+- **Look:** an empty bowl is drawn empty; sniffing several times in a row is one line in the history (tap = one by one);
+  filters in one row; axis numbers beside the charts instead of on the bars, weekdays below the litter bars; the active
+  tab is marked; soft transitions (off with "reduce motion").
+
 ## 3.13.0 – 2026-12-21
 Firmware 1.14.0. **Weight outliers** – a crooked litter box no longer bends the weight curve.
 - **Discard a weight:** tap a point in the weight chart → "Wert verwerfen" (and back with "Wieder zählen"). Stored on

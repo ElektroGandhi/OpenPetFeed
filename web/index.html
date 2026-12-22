@@ -248,10 +248,9 @@ input[type=range].set-in { width: 100%; padding: 0; border: 0; background: none;
 
 /* tab bar */
 nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; background: var(--card); border-top: 1px solid var(--line);
-  display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
 nav button { background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px;
   font-size: .78rem; font-weight: 650; padding: 6px 0; }
-nav button svg { width: 28px; height: 28px; }
 nav button.on { color: var(--ink); }
 nav button[hidden] { display: none; }
 
@@ -290,7 +289,8 @@ h1 .catlogo { width: 40px; height: 40px; flex: none; }
 .empty { text-align: center; padding: 26px 10px; color: var(--muted); }
 .empty svg { width: 120px; height: 80px; display: block; margin: 0 auto 10px; }
 .tile .ti { width: 26px; height: 26px; color: var(--ink); }
-nav button svg { width: 30px; height: 30px; }
+nav button svg.i { width: 52px; height: 30px; padding: 2px 0; border-radius: 15px; transition: background .2s; }
+nav button.on svg.i { background: var(--accent-soft); }
 /* animals: small avatars side by side, food history, chips, shared page */
 .avatar.sm { width: 48px; height: 48px; font-size: 1.4rem; }
 .avatar.sm::before, .avatar.sm::after { top: -7px; border-left-width: 10px; border-right-width: 10px; border-bottom-width: 16px; }
@@ -309,6 +309,27 @@ nav button svg { width: 30px; height: 30px; }
 .share i { display: block; height: 100%; }
 .sharelg { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .sharelg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+/* since 3.14: placeholders at the very first start, age of the values shown from the browser's memory, soft transitions */
+.skel i { display: block; height: 18px; margin: 12px 0; border-radius: 9px; background: var(--line); animation: pulse 1.4s ease-in-out infinite; }
+.skel i.xl { height: 64px; border-radius: 18px; }
+.stale { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex;
+  align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--text);
+  box-shadow: var(--shadow); font-size: .88rem; font-weight: 650; white-space: nowrap; }
+.stale[hidden] { display: none; }
+.stale i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+.seg.fit { display: flex; }
+.seg.fit button { flex: auto; min-width: 44px; padding: 10px 4px; font-size: .92rem; }
+@media (max-width: 370px) { .seg.fit { gap: 0; } .seg.fit button { padding: 10px 1px; font-size: .8rem; } }
+.ev.group { width: 100%; background: none; color: inherit; text-align: left; border-radius: 0; }
+button { transition: transform .1s; }
+button:active:not(:disabled) { transform: scale(.97); }
+button:focus-visible, .field:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+main.in { animation: fadein .18s ease-out; }
+.sheet { animation: slidein .2s ease-out; }
+@keyframes pulse { 50% { opacity: .45; } }
+@keyframes fadein { from { opacity: .3; } }
+@keyframes slidein { from { transform: translateY(24px); opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 </style>
 </head>
@@ -323,6 +344,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
   <button data-tab="tier"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M8.5 11.5h2l1-2 1.5 4 1-2h1.5"/></svg><span>Tier</span></button>
   <button data-tab="feeder"><svg class="i" viewBox="0 0 24 24"><path d="M3 11h18l-2 7a2 2 0 0 1-2 1.5H7A2 2 0 0 1 5 18z"/><path d="M6 11 L7 6 L10 9 M18 11 L17 6 L14 9"/></svg><span>Napf</span></button>
 </nav>
+<div id="stale" class="stale" role="status" hidden></div>
 <div id="overlay"></div>
 
 <script>
@@ -965,8 +987,6 @@ const I18N = {
     'Heute hat noch niemand gefuttert.': 'Nobody has eaten today yet.',
     'Alle Tiere': 'All pets',
     'Ansicht': 'View',
-    'Stand von eben': 'as of just now',
-    'Stand von vor {n} min': 'as of {n} min ago',
     'Nochmal versuchen': 'Try again',
     'dein Hund': 'your dog',
     'deine Katze': 'your cat',
@@ -983,6 +1003,11 @@ const I18N = {
     'Kein Kontakt zum Napf-Hub. Die App klappt nur im eigenen WLAN – zu Hause unter <b>http://opencatfeed.local</b>': 'No contact with the feeder hub. The app only works in your own Wi-Fi – at home under <b>http://opencatfeed.local</b>',
     'oder der IP-Adresse, die das Display auf der Hub-Seite zeigt.': 'or the IP address the display shows on the hub page.',
     'Verbinde mit dem Napf …': 'Connecting to the feeder …',
+    'Stand von {ago}': 'as of {ago}',
+    'wird aktualisiert …': 'updating …',
+    'Einen Moment – die aktuellen Werte werden noch geladen': 'One moment – the current values are still loading',
+    '{n}× nur geschnuppert': 'only sniffed {n}×',
+    'zusammen {d}': '{d} in total',
     'Einen Moment … {n}': 'One moment … {n}',
     'Warte auf den Napf …': 'Waiting for the feeder …',
     'Waage steht auf null': 'Scale is at zero',
@@ -1247,7 +1272,8 @@ function tokenSheet() {
 // since 3.10.1 20 s for reading too: with a weak signal the hub sometimes needs 10-25 s just to accept a connection
 // (Wi-Fi shares the antenna with the feeder radio); once connected it answers in milliseconds. since 3.12 also photo uploads
 async function ask(path, opt) {
-  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), opt.ms || 20000);   // photos: 2 min
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), opt.ms || 20000), change = opt.method && opt.method !== 'GET';   // photos: 2 min
+  if (change) posting++;
   try {
     const r = await fetch(path, Object.assign({ cache: 'no-store', signal: ac.signal }, opt, { headers: Object.assign(authHdr(), opt.headers) }));
     if (r.status === 401) { tokenSheet(); throw new Error(t('Zugangsschlüssel fehlt')); }   // board 1.12.0: protection on
@@ -1255,7 +1281,7 @@ async function ask(path, opt) {
     return await r.json();   // the body counts too: the limit ends after it
   } catch (e) {
     throw ac.signal.aborted ? new Error('408') : e;   // "408": callers show "Senden fehlgeschlagen" / the offline page
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); if (change) posting--; }
 }
 function api(path, body) {
   if (body) got = {};   // a change: settings, fill, storage, token and chips again at the next load
@@ -1270,6 +1296,8 @@ let profV, foodV;   // state.v of the profiles and food lists loaded last
 // since 3.12 (one httpd task, ~25 KB free heap): the full history (up to 3000 entries, ~0.5 MB) only at the start, after a
 // change on the board (state.v) and every 10 min, else the newest 48; chips only after a change; settings, fill, storage and
 // token at most once a minute (`got`: when each was loaded; a change through api() or a new state.v empties it); not while hidden
+// since 3.14: `live` = everything below is from the board; before that the page shows the values kept in the browser (snapshot)
+let live = false, snapAt = 0, posting = 0, fullBusy = false, fullTry = 0;
 let loadBusy = null, loadAgain = false, otaBusy = false, evAt = 0, evV, got = {};
 const due = (g, k) => !(Date.now() - (g[k] || 0) < 60000);
 const evKey = e => [e.t, e.dev, e.action, e.secs, e.chip].join();   // no id on the board; grams (tare) and pet (chips) may change
@@ -1280,6 +1308,7 @@ function load() {
   return loadBusy;
 }
 async function loadOnce() {
+  const shown = state && (state.dev || 0);
   try {
     state = await api(withDev('/api/state'));
     devs = state.devs || [];
@@ -1289,16 +1318,16 @@ async function loadOnce() {
       devs = state.devs || [];
     }
     const g = state.v !== undefined && got.v === state.v ? got : (got = { v: state.v });   // a change during this load: next one again
-    if (state.v === undefined || state.v !== evV || Date.now() - evAt > 600000) { allEvents = await api('/api/events'); evAt = Date.now(); evV = state.v; }
-    else {   // the newest 48 replace their copies (same key), older ones stay; fewer than 48: that is all there is
-      const head = await api('/api/events?limit=48'), seen = new Set(head.map(evKey));
-      allEvents = head.length < 48 ? head : head.concat(allEvents.filter(e => !seen.has(evKey(e))));
-    }
-    allEvents.sort((a, b) => b.t - a.t);   // entries from before the first NTP sync can be out of order
+    if (shown !== null && shown !== curDev) editVal = null;   // a target typed for the other feeder
+    // the newest 48 replace their copies (same key), older ones stay; fewer than 48: that is all there is. The full history
+    // (if due) follows on its own since 3.14 (loadFull): it is most of the bytes and nothing on the first screen waits for it
+    const full = state.v === undefined || state.v !== evV || Date.now() - evAt > 600000;
+    const head = await api('/api/events?limit=48'), seen = new Set(head.map(evKey));
+    setEvents(head.length < 48 ? head : head.concat(allEvents.filter(e => !seen.has(evKey(e)))));
     if (allEvents.length && evKey(allEvents[0]) !== g.top) { g.top = evKey(allEvents[0]); g.fill = 0; }   // a new meal: new fill plan
-    events = allEvents.filter(e => (e.dev || 0) === curDev);
     demo = false; offline = false; lastOk = Date.now(); failN = 0;
     if ('kcal_on' in state) settings.kcal_on = state.kcal_on;   // every load: switched on another phone
+    if (!live) { pets = (state.pets || []).map(p => Object.assign({}, petById(p.pet), p)); applyLook(); calmRender(); }
     if (due(g, 'settings')) try {
       const s = await api('/api/settings');
       settings = Object.assign({}, settings, s); g.settings = Date.now();
@@ -1329,10 +1358,15 @@ async function loadOnce() {
     }
     migrateCat();
     store.set('names', pets.map(p => ({ n: p.name, s: speciesOf(p) })));
+    live = true;
     if (tab === 'settings' && due(g, 'storage')) try { storage = await api('/api/storage'); g.storage = Date.now(); } catch (e) { }
     if (tab === 'settings' && due(g, 'token')) try { tokenInfo = await api('/api/token'); g.token = Date.now(); } catch (e) { }
     if (tab === 'tier') await loadHealth();
     if (tab === 'insights' || tab === 'timeline') await loadLitter();
+    if (full && head.length < 48) { evAt = Date.now(); evV = state.v; }
+    else if (full) loadFull(state.v);
+    if (Date.now() - snapAt > 60000) saveSnap();
+    renewApp();
   } catch (e) {
     if (DEMO_OK && (demoD || !state)) {
       if (!demoD) {
@@ -1354,6 +1388,66 @@ async function loadOnce() {
   document.getElementById('demo').hidden = !demo;
   applyLook();
   calmRender();
+}
+async function loadFull(v) {   // beside the polls; after a failure again after a minute
+  if (fullBusy || Date.now() - fullTry < 60000) return;
+  fullBusy = true;
+  try {
+    const l = await ask('/api/events', { ms: 120000 }), top = l.length ? l[0].t : 0, seen = new Set(l.map(evKey));
+    setEvents(l.concat(allEvents.filter(e => e.t > top && !seen.has(evKey(e)))));   // what a poll brought meanwhile
+    evAt = Date.now(); evV = v; saveSnap(); applyLook(); calmRender();
+  } catch (e) { fullTry = Date.now(); }
+  fullBusy = false;
+}
+function setEvents(l) {
+  allEvents = l.sort((a, b) => b.t - a.t);   // entries from before the first NTP sync can be out of order
+  events = allEvents.filter(e => (e.dev || 0) === curDev);
+}
+// since 3.14: the last values stay in the browser and are on screen at the next start before the board answers. Only for
+// showing: versions are not kept, so the first load asks for everything again, and changes wait for it (`live`)
+let saveSnap = () => {
+  if (!live || demo) return;
+  snapAt = Date.now();
+  store.set('snap', { n: 1, t: lastOk, state, allEvents, pets, foods, sorts, chips, fills, settings, wCheck,
+    health: Object.fromEntries(Object.entries(health).map(([k, h]) => [k, Object.assign({}, h, { v: undefined, litV: undefined, fresh: false })])) });
+};
+function restoreSnap() {
+  const s = store.get('snap', null);
+  try {
+    if (!s || s.n !== 1 || !(Date.now() - s.t < 30 * 86400000) || (s.state.dev || 0) !== curDev) return;
+    if (startOfDay(s.t / 1000) !== today0()) {   // sums and fill plan of another day
+      for (const p of s.pets.concat(s.state.pets, s.state)) Object.assign(p, { g_today: 0, meals_today: 0, kcal_today: 0 });
+      s.fills = {};
+    }
+    ({ state, pets, foods, sorts, chips, fills, health, wCheck } = s);
+    devs = state.devs || []; Object.assign(settings, s.settings); lastOk = s.t; setEvents(s.allEvents);
+    applyLook(); render();
+  } catch (e) { state = null; pets = []; foods = {}; sorts = []; chips = []; fills = {}; health = {}; devs = []; lastOk = 0; setEvents([]); store.set('snap', null); }
+}
+function staleNote() {
+  const el = document.getElementById('stale'), on = !!state && !live && !demo && !offline && Date.now() - lastOk > 15000;
+  el.hidden = !on;
+  if (on) el.innerHTML = `<i></i><span>${t('Stand von {ago}', { ago: ago(lastOk / 1000) })} · ${t('wird aktualisiert …')}</span>`;
+}
+// the browser keeps this file for a week (board 1.15.0); another tag in /api/state = new firmware: fetch it anew, once per tag
+const APP = '@APP@';
+let fetched = '';   // tag already in the browser cache, the reload waits for a quiet moment
+const mayRenew = () => !demo && !otaBusy && !posting && !tareTimer && !learnTimer && !tierEdit && !document.getElementById('overlay').innerHTML
+  && !(document.activeElement && document.activeElement.matches('input, select, textarea'));
+async function renewApp() {
+  const want = state.app || 'none';   // none: firmware before 1.15.0 (went back to an older one)
+  if (APP[0] === '@' || want === APP || !mayRenew()) return;
+  try {
+    if (sessionStorage.getItem('ocf.app') === want) return;
+    if (fetched !== want) {
+      const r = await fetch('/', { cache: 'reload' });
+      if (!(await r.text()).includes(want) && want !== 'none') return;
+      fetched = want;
+      if (!mayRenew()) return;   // something was opened meanwhile: at one of the next loads
+    }
+    sessionStorage.setItem('ocf.app', want);
+    saveSnap(); location.reload();
+  } catch (e) { }
 }
 // do not rebuild the page while a setting is being edited (slider, time field)
 const calmRender = () => { const a = document.activeElement; if (!a || !a.matches('input[data-set], input[data-pet], select[data-pet], input[data-profin], input[data-fillcan]')) render(); };
@@ -1488,7 +1582,7 @@ function bowlPic(pct, color, id) {
     ${species() === 'cat' ? `<path d="M30 42 L40 14 L58 36 Z M130 42 L120 14 L102 36 Z" fill="${color}"/>` : ''}
     <ellipse cx="80" cy="44" rx="60" ry="14" fill="${color}"/>
     <path d="M22 44 Q26 104 80 106 Q134 104 138 44 Z" fill="var(--line)"/>
-    <g clip-path="url(#c${id})"><rect x="0" y="${top}" width="160" height="120" fill="#e0a05e"/>${kib}</g>
+    <g clip-path="url(#c${id})">${pct > .01 ? `<rect x="0" y="${top}" width="160" height="120" fill="#e0a05e"/>${kib}` : ''}</g>
     <path d="M22 44 Q26 104 80 106 Q134 104 138 44" fill="none" stroke="${color}" stroke-width="6"/>
     <ellipse cx="80" cy="44" rx="60" ry="14" fill="none" stroke="${color}" stroke-width="6"/>
     <path d="M54 76 l0 0 M106 76 l0 0" stroke="${color}"/></svg>`;
@@ -1706,7 +1800,7 @@ const WORD = {                        // words that depend on the animal
 };
 
 /* ------------------------------------------------------------------ views */
-const petPhoto = p => !p ? null : demo ? (p.pet === 0 ? store.get('photo', null) : null) : p.photo ? `/api/photo?pet=${p.pet}&v=${p.v || 0}` : null;
+const petPhoto = p => !p ? null : demo ? (p.pet === 0 ? store.get('photo', null) : null) : p.photo ? `/api/photo?pet=${p.pet}&${p.photo_v ? 't=' + p.photo_v : 'v=' + (p.v || 0)}` : null;
 // round picture of an animal (photo or initial); act = data-act when it is a button
 function avatar(p, cls = '', act = '', n = '') {
   const photo = petPhoto(p), inner = `<div class="face">${photo ? `<img src="${photo}" alt="">` : esc((p.name || '?')[0])}</div>`;
@@ -1803,7 +1897,7 @@ function eventRow(e, withDev) {
     sub = at + fmtDur(e.secs) + (meal && state.bowls !== 1 && !e.big
       ? ` · L ${g(Math.max(0, e.l_from - e.l_to))} · R ${g(Math.max(0, e.r_from - e.r_to))}` : '');
     const kk = meal && kcalOn() ? mealKcal(e) : null;
-    if (kk !== null && who !== null) sub += ' · ' + kc(kk);
+    if (kk !== null && who !== null) sub += ` · <span style="white-space:nowrap">${kc(kk)}</span>`;
     if (who === null) {
       title = meal ? t('{who} hat gefuttert!', { who: WORD.stranger() }) : t('{who} am Napf!', { who: WORD.stranger() }); cls = 'warm';
       if (e.chip) sub += ` · Chip ${chipShort(e.chip)}`;
@@ -1831,17 +1925,23 @@ function eventRow(e, withDev) {
     <div class="ev-time">${showG ? `<div class="ev-g">−${g(eat)}</div>` : addG ? `<div class="ev-g" style="color:var(--ok)">+${g(addG)}</div>` : ''}${fmtTime(e.t)}</div></div>`;
 }
 
+const sniffRow = l => `<button class="ev group" data-filter="visits"><div class="ev-ico off">${icon.sniff}</div>
+  <div class="grow"><div class="ev-title">${t('{n}× nur geschnuppert', { n: l.length })}</div><div class="ev-sub">${pets.length > 1 ? esc(whoAte(l[0])) + ' · ' : ''}${t('zusammen {d}', { d: fmtDur(l.reduce((a, e) => a + e.secs, 0)) })}</div></div>
+  <div class="ev-time">${fmtTime(l[l.length - 1].t)}–${fmtTime(l[0].t)}</div></button>`;
 let tlFilter = 'all';
 function viewTimeline() {
   const f = { all: () => true, meals: e => isVisit(e) && isMeal(e),
     visits: e => e.action === ACT.ANIMAL_CLOSED && !isMeal(e), refill: e => e.action === ACT.MANUAL_CLOSED }[tlFilter];
   const list = events.filter(e => e.action !== ACT.ANIMAL_OPEN && e.action !== ACT.MANUAL_OPEN).filter(f).slice(0, 300);
-  let html = `<h1>${logo()}${t('Verlauf')}</h1><div class="chips">
+  let html = `<h1>${logo()}${t('Verlauf')}</h1><div class="seg fit">
     ${[['all', t('Alle')], ['meals', t('Gefuttert')], ['visits', t('Geschnuppert')], ['refill', t('Aufgefüllt')]]
-      .map(([k, l]) => `<button class="chip ${tlFilter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}</div>`;
+      .map(([k, l]) => `<button class="${tlFilter === k ? 'on' : ''}" aria-pressed="${tlFilter === k}" data-filter="${k}">${l}</button>`).join('')}</div>`;
   if (!list.length) return html + `<section class="card empty">${sleepPic()}${t('Hier ist noch nichts passiert.')}</section>`;
   let cur = null;
-  for (const e of list) {
+  // since 3.14: own animals sniffing several times in a row are one line; a tap shows them one by one
+  const sniff = e => tlFilter === 'all' && e && e.action === ACT.ANIMAL_CLOSED && !isMeal(e) && !e.refill && whoAte(e) !== null;
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
     const d0 = startOfDay(e.t);
     if (d0 !== cur) {
       if (cur !== null) html += '</section>';
@@ -1851,7 +1951,10 @@ function viewTimeline() {
       const extra = [kd ? t('{k} von {goal}', { k: Math.round(kd), goal: kc(petGoal(gp)) }) : '', k ? (k === 1 ? t('1× Klo') : t('{n}× Klo', { n: k })) : ''].filter(Boolean);
       html += `<div class="day">${dayLabel(d0)}${extra.length ? ` <span style="font-weight:600">· ${extra.join(' · ')}</span>` : ''}</div><section class="card" style="padding:4px 18px">`;
     }
-    html += eventRow(e);
+    let n = 1;
+    while (sniff(e) && sniff(list[i + n]) && petOf(list[i + n]) === petOf(e) && startOfDay(list[i + n].t) === d0) n++;
+    html += n > 1 ? sniffRow(list.slice(i, i + n)) : eventRow(e);
+    i += n - 1;
   }
   return html + '</section>';
 }
@@ -1927,7 +2030,7 @@ function viewInsights() {
 // stacked bars: left bowl at the bottom (teal), right bowl on top (orange)
 function bars(valsL, valsR, n) {
   const vals = valsL.map((v, i) => v + valsR[i]);
-  const W = 340, H = 190, pad = 22, side = 8, max = Math.max(10, ...vals) * 1.1;   // since 3.10.2 symmetric: `side` left and right
+  const W = 340, H = 190, pad = 22, side = 26, max = Math.max(10, ...vals) * 1.1;   // since 3.10.2 symmetric: `side` left and right
   const bw = (W - 2 * side) / vals.length;
   const marks = n <= 7 ? null : new Set(Array.from({ length: 6 }, (_, k) => Math.round(k * (n - 1) / 5)));   // first and last day included
   const t0 = today0() - (n - 1) * 86400;
@@ -1936,7 +2039,7 @@ function bars(valsL, valsR, n) {
   [0, .5, 1].forEach(f => {
     const y = H - pad - f * (H - pad - 10);
     s += `<line x1="${side}" x2="${W - side}" y1="${y}" y2="${y}" stroke="var(--line)"/>`;
-    lbl += `<text x="${side + 2}" y="${f === 1 ? y + 12 : y - 4}" font-size="10" fill="var(--muted)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${Math.round(max * f)}</text>`;
+    lbl += `<text x="${side - 5}" y="${y + 3.5}" font-size="10" text-anchor="end" fill="var(--muted)">${Math.round(max * f)}</text>`;
   });
   vals.forEach((v, i) => {
     const k = (H - pad - 10) / max, hl = valsL[i] * k, hr = valsR[i] * k, x = side + i * bw + bw * .15;
@@ -2221,8 +2324,10 @@ async function loadHealth(force) {
   const q = '?pet=' + p.pet;   // one after the other: the board answers one request at a time
   let okAll = true;
   if (force || h.v !== state.v) {
-    try { h.extras = (await api('/api/extras' + q)).extras || []; } catch (e) { okAll = false; }
-    try { h.meds = await api('/api/meds' + q); } catch (e) { okAll = false; }
+    let lists = true;   // the sheets send whole lists: only open them with lists read in this session
+    try { h.extras = (await api('/api/extras' + q)).extras || []; } catch (e) { okAll = lists = false; }
+    try { h.meds = await api('/api/meds' + q); } catch (e) { okAll = lists = false; }
+    h.fresh = lists;
     try { h.litter = litIn(await api('/api/litter' + q)); } catch (e) { okAll = false; }
   }
   try { h.diary = await api('/api/diary' + q + '&limit=20'); } catch (e) { okAll = false; h.diary = h.diary || { ready: false, entries: [] }; }
@@ -2304,20 +2409,20 @@ function tierHead(p) {
 // Only data the board already keeps: /api/litter (up to 180 days) and /api/events (meals of all feeders).
 // The lanes share width and padding, so the same day sits at the same x in each of them. Tap a point or bar: toast.
 let hRange = store.get('hrange', 30);
-const HW = 340, HPL = 8, HPR = 8;   // since 3.10.2 the same margin on both sides; axis labels sit inside the plot
+const HW = 340, HPL = 26, HPR = 26;   // the same margin on both sides (3.10.2); since 3.14 wide enough for the axis labels
 const dayList = n => Array.from({ length: n }, (_, i) => isoDay(new Date((today0() - (n - 1 - i) * 86400 + 43200) * 1000)));
 const dayOf = ts => isoDay(new Date(ts * 1000));
 const kg1 = gr => (gr / 1000).toLocaleString(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const laneX = n => { const bw = (HW - HPL - HPR) / n; return { bw, x: i => HPL + (i + .5) * bw }; };
 const tipG = (txt, inner) => `<g data-act="tip" data-tip="${esc(txt)}" style="cursor:pointer"><title>${esc(txt)}</title>${inner}</g>`;
-function dayTicks(days, H) {   // first, middle and last day below a lane
-  const { x } = laneX(days.length), last = days.length - 1;
-  return [[0, 'start'], [Math.round(last / 2), 'middle'], [last, 'end']].filter(([i], k, a) => k === 0 || i !== a[k - 1][0])
-    .map(([i, a]) => `<text x="${x(i)}" y="${H - 2}" font-size="10" fill="var(--muted)" text-anchor="${a}">${dayStr(days[i])}</text>`).join('');
+function dayTicks(days, H) {   // up to a week: every weekday like bars(); longer: first, middle and last day
+  const { x } = laneX(days.length), last = days.length - 1, week = last < 7;
+  return (week ? days.map((_, i) => i) : [0, Math.round(last / 2), last])
+    .map(i => `<text x="${x(i)}" y="${H - 2}" font-size="10" fill="var(--muted)" text-anchor="middle">${week ? new Date(days[i] + 'T12:00').toLocaleDateString(LOC, { weekday: 'short' }) : dayStr(days[i])}</text>`).join('');
 }
 const hGrid = vals => vals.map(([, y]) => `<line x1="${HPL}" x2="${HW - HPR}" y1="${y}" y2="${y}" stroke="var(--line)"/>`).join('');
-// labels of the guide lines: inside the plot, just above their line, with a halo in the card colour (drawn after the marks)
-const hLabels = (vals, fmt) => vals.map(([v, y]) => `<text x="${HPL + 2}" y="${y - 4}" font-size="10" fill="var(--muted)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${fmt(v)}</text>`).join('');
+// labels of the guide lines, in the left margin
+const hLabels = (vals, fmt) => vals.map(([v, y]) => `<text x="${HPL - 5}" y="${y + 3.5}" font-size="10" text-anchor="end" fill="var(--muted)">${fmt(v)}</text>`).join('');
 // daily bars; vals[i] = null: no data that day (no bar). opts: {max, goal, color, tip(i), faint(i)}
 function dayBars(days, vals, o) {
   const H = o.h || 110, top = 10, bot = 16, ph = H - top - bot, { bw, x } = laneX(days.length);
@@ -3225,8 +3330,7 @@ let tab = store.get('tab', 'home'), homeMode = 'napf', backTab = 'home';
 const homeSwitch = () => `<div class="seg" style="grid-template-columns:1fr 1fr;margin-top:12px" role="group" aria-label="${t('Ansicht')}">
   <button class="${homeMode === 'napf' ? 'on' : ''}" data-home="napf" aria-pressed="${homeMode === 'napf'}">${t('Napf')}</button><button class="${homeMode === 'alle' ? 'on' : ''}" data-home="alle" aria-pressed="${homeMode === 'alle'}">${t('Alle Tiere')}</button></div>`;
 function offlineBanner() {
-  const min = Math.round((Date.now() - lastOk) / 60000);
-  return `<div class="offline" role="status"><span class="grow">${esc(awaySaying())} <span class="muted">(${min < 1 ? t('Stand von eben') : t('Stand von vor {n} min', { n: min })})</span></span>
+  return `<div class="offline" role="status"><span class="grow">${esc(awaySaying())} <span class="muted">(${t('Stand von {ago}', { ago: ago(lastOk / 1000) })})</span></span>
     <button data-act="retry">${t('Nochmal versuchen')}</button></div>`;
 }
 // Not at home (board not reachable, e.g. the home-screen app outside the home Wi-Fi): a cheeky line instead of an
@@ -3254,11 +3358,10 @@ function viewNoBoard() {
 function render() {
   const view = document.getElementById('view');
   if (!state) {
-    view.innerHTML = offline ? viewNoBoard() : `<h1>${logo()}OpenCatFeed</h1><section class="card"><div class="muted">${t('Verbinde mit dem Napf …')}</div></section>`; return;
+    view.innerHTML = offline ? viewNoBoard() : `<h1>${logo()}OpenCatFeed</h1><section class="card skel"><div class="muted">${t('Verbinde mit dem Napf …')}</div><i class="xl"></i><i></i><i style="width:70%"></i></section><section class="card skel"><i class="xl"></i><i></i></section>`; return;
   }
   // since 3.0: five buttons below (Heute, Verlauf, Einblicke, Tier, Napf), the settings behind the gear at the top.
   // "Alle" (two or more animals) is a switch on "Heute"
-  document.getElementById('tabs').style.gridTemplateColumns = 'repeat(5, 1fr)';
   if (tab === 'alle') { tab = 'home'; homeMode = 'alle'; }
   const shared = pets.length >= 2;
   if (!shared) homeMode = 'napf';
@@ -3266,6 +3369,8 @@ function render() {
   const v = allView ? viewAll : { home: viewHome, timeline: viewTimeline, insights: viewInsights, tier: viewTier, feeder: viewFeeder,
     settings: viewSettings }[tab] || viewHome;
   const sel = tab === 'settings' || tab === 'tier' || allView ? '' : devSelector();
+  if (view.dataset.tab !== tab) { view.dataset.tab = tab; view.classList.remove('in'); void view.offsetWidth; view.classList.add('in'); }
+  staleNote();
   view.innerHTML = (offline ? offlineBanner() : '') + (tab === 'home' && shared ? homeSwitch() : '') + sel + v();
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   const gear = document.getElementById('gear');
@@ -3459,10 +3564,16 @@ function confirmTap(key, el, msg) {
 }
 const cleanText = v => v.replace(/[\u0000-\u001f\u007f]/g, '').trim();
 
+// kept values on screen, the board has not answered yet: looking around works, changes would overwrite newer ones
+const LOOK = ['close', 'retry', 'tip', 'wpick', 'settings', 'back', 'theme', 'token-enter', 'token-save'];
+const notYet = () => !!state && !demo && (!live || (state.dev || 0) !== curDev);
+const listsMissing = d => !demo && (['extras', 'meds', 'extras-save', 'meds-save'].includes(d.act) || d.medgive !== undefined) && !!tierPet() && !hOf(tierPet()).fresh;
 document.addEventListener('click', ev => {
   const el = ev.target.closest('button, [data-act]');
   if (!el) return;
   const d = el.dataset;
+  if (listsMissing(d) || notYet() && !(d.tab || d.home || d.range || d.hrange || d.filter || d.tierpet !== undefined || el.closest('.devsel') || LOOK.includes(d.act))) {
+    toast(t('Einen Moment – die aktuellen Werte werden noch geladen')); return; }
   if (d.tab) { tierEdit = false; tab = d.tab; store.set('tab', tab); window.scrollTo(0, 0); render(); if (tab === 'feeder' || tab === 'tier' || tab === 'insights' || tab === 'timeline') load(); return; }
   if (d.home) { homeMode = d.home; render(); return; }
   if (d.dev !== undefined && el.closest('.devsel')) {   // other feeder
@@ -3737,6 +3848,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => {
   if (ev.target.matches('select[data-lang]')) { chooseLang(ev.target.value); return; }
+  if (notYet() && !ev.target.closest('#overlay')) { toast(t('Einen Moment – die aktuellen Werte werden noch geladen')); render(); return; }
   if (ev.target.dataset && ev.target.dataset.profin) {   // birth month, feline BMI in cm
     const el = ev.target, k = el.dataset.profin, pet = +el.dataset.p;
     if (k === 'birth') { saveProfile(pet, { birth: el.value || null }); return; }
@@ -3785,8 +3897,14 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pawBg);
 applyTheme();
 pawBg();
 render();   // since 3.4.2: something on screen right away, never a white page while the board answers
+restoreSnap();   // since 3.14: the last values
 load();
 setInterval(load, 10000);
+setInterval(staleNote, 3000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveSnap();
+  else if (Date.now() - lastOk > 60000) { live = false; staleNote(); }   // back after a while: old values again until the board answers
+});
 document.addEventListener('visibilitychange', load);   // since 3.12: hidden no polling (load() skips), visible at once
 </script>
 </body>
